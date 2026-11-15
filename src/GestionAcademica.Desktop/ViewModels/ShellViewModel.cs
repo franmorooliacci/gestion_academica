@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using GestionAcademica.Desktop.Services;
 using GestionAcademica.Desktop.ViewModels.Infrastructure;
 using GestionAcademica.Shared.Contracts.DTOs;
@@ -43,6 +44,17 @@ public partial class ShellViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _hasError;
+
+    /// <summary>Refleja el tema aplicado para alternar el ícono del botón.</summary>
+    [ObservableProperty]
+    private bool _isDarkTheme = ThemeService.IsDark;
+
+    [RelayCommand]
+    private void ToggleTheme()
+    {
+        ThemeService.Apply(!ThemeService.IsDark);
+        IsDarkTheme = ThemeService.IsDark;
+    }
 
     public async Task InitializeAsync(CancellationToken ct)
     {

@@ -73,6 +73,14 @@ public static class EnumTextos
         _ => valor.ToString(),
     };
 
+    public static string EstadoInscripcionCarrera(Enums.EstadoInscripcionCarrera valor) => valor switch
+    {
+        Enums.EstadoInscripcionCarrera.Activa => "Activa",
+        Enums.EstadoInscripcionCarrera.Inactiva => "Inactiva",
+        Enums.EstadoInscripcionCarrera.Graduado => "Graduado",
+        _ => valor.ToString(),
+    };
+
     public static string EstadoInscripcionComision(Enums.EstadoInscripcionComision valor) => valor switch
     {
         Enums.EstadoInscripcionComision.Inscripto => "Inscripto",

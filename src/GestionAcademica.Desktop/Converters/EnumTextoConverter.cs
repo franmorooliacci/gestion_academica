@@ -19,6 +19,7 @@ public sealed class EnumTextoConverter : IValueConverter
             ModalidadDictado modalidad => EnumTextos.ModalidadDictado(modalidad),
             CargoDocente cargo => EnumTextos.CargoDocente(cargo),
             TipoRequisito requisito => EnumTextos.TipoRequisito(requisito),
+            EstadoInscripcionCarrera estado => EnumTextos.EstadoInscripcionCarrera(estado),
             null => string.Empty,
             _ => value.ToString() ?? string.Empty,
         };

@@ -5,7 +5,7 @@ Sistema de gestión académica. Backend unificado (ASP.NET Core Web API) + clien
 > Fuente de arquitectura: `docs/Arquitectura Seminario.docx` (Clean Architecture, API-first).
 > El nombre del proyecto/solución es **GestionAcademica** (no `SistemaAcademico` ni `Academic`).
 
-> **Estado (2026-11-04)**: **Fase 1 completa** (hitos 1.1 a 1.7). **Fase 2 completa** (hitos 2.1 a 2.4). El escritorio cubre toda la operación administrativa: personas/roles, carreras, materias + correlatividades, períodos (apertura de ventanas), comisiones (cupo/lista de espera), asignaciones docentes, mesas de examen, consulta de inscripciones y actas, y contexto de sesión con carrera activa y refresh de token. No quedan hitos pendientes de Fase 2; el próximo objetivo es la **Fase 3 (web)**, fuera del alcance actual.
+> **Estado (2026-11-14)**: **Fase 1 completa** (hitos 1.1 a 1.7). **Fase 2 completa** (hitos 2.1 a 2.5). El escritorio cubre toda la operación administrativa: personas/roles, inscripciones a carrera, carreras, materias + correlatividades, períodos (apertura de ventanas), comisiones (cupo/lista de espera), asignaciones docentes, mesas de examen, consulta de inscripciones y actas, contexto de sesión con carrera activa, refresh de token y tema oscuro. No quedan hitos pendientes de Fase 2; el próximo objetivo es la **Fase 3 (web)**, fuera del alcance actual.
 
 ---
 
@@ -213,6 +213,16 @@ tests/
 - El escritorio sigue operando exclusivamente con el rol `administrativo`; el cambio de rol activo continúa siendo responsabilidad de la web (alumno/profesor).
 - Verificación: build de la solución con **0 warnings / 0 errores**, **32 tests unitarios + 3 de integración** en verde (se agregaron tests de lectura de JWT vencido/válido y rechazo de tokens inválidos) y prueba end-to-end del refresh contra MySQL real.
 - *(Opcional futuro: auto-update con Velopack.)*
+
+### Hito 2.5 — Inscripciones a carrera y tema oscuro ✅
+- **Inscripciones a carrera** (`InscripcionesCarreraPage` / `InscripcionesCarreraViewModel`): administración del expediente del alumno en su carrera, el último módulo administrativo que faltaba en el escritorio.
+  - Grilla con alumno, carrera, fecha de inscripción, año de última reinscripción y estado (`activa`/`inactiva`/`graduado`).
+  - Filtros por texto (alumno o carrera), carrera y estado; la carrera activa del shell se usa como filtro inicial y se actualiza al cambiarla.
+  - **Alta** (persona + carrera) y **cambio de estado** desde el editor lateral, con validación `ObservableValidator` y errores de la API en `InfoBar`. La API sigue siendo la única que valida duplicados y reglas de negocio.
+  - `IInscripcionesCarreraApi` sobre `GET /api/inscripciones-carrera`, `POST /api/inscripciones-carrera` y `PATCH /api/inscripciones-carrera/{id}/estado`. La reinscripción anual (`POST .../reinscribir`) queda reservada al alumno en la web.
+  - Atajos `Enter` (cambiar estado), `Ctrl+N`, `Ctrl+S`, `Esc` y `F5`, foco inicial en el buscador y estado vacío explícito.
+- **Tema oscuro**: botón en la barra de estado del shell que alterna `ThemeService.Apply` en caliente (íconos luna/sol), completando la deuda visual de Fase 2. La preferencia vive en memoria, igual que el JWT.
+- Verificación: build de la solución con **0 warnings / 0 errores** y **32 tests unitarios + 3 de integración** en verde.
 
 ---
 
