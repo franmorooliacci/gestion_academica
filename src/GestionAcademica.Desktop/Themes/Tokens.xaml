@@ -76,6 +76,7 @@
   <Thickness x:Key="GA.Gap.Page">32,0,32,24</Thickness>
   <Thickness x:Key="GA.Gap.StatusBar">12,8</Thickness>
   <Thickness x:Key="GA.Gap.FilterItem">0,0,8,8</Thickness>
+  <Thickness x:Key="GA.Gap.Shortcut">0,0,16,4</Thickness>
 
   <!-- ===================== Tamaños ===================== -->
   <sys:Double x:Key="GA.Size.Control">32</sys:Double>
