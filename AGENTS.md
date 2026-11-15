@@ -20,7 +20,7 @@ Guía para agentes de IA y desarrolladores que trabajen en este repositorio.
 - `src/GestionAcademica.Shared.Contracts` → enums + DTOs + roles compartidos API ↔ clientes (proyecto hoja, sin dependencias).
 - `src/GestionAcademica.Domain`           → entidades (POCOs), excepciones y reglas de dominio puras.
 - `src/GestionAcademica.Application`      → casos de uso CQRS + validadores + interfaces.
-- `src/GestionAcademica.Infrastructure`   → DbContext + configuraciones EF (Fluent API), JWT, BCrypt, QuestPDF, seeding.
+- `src/GestionAcademica.Infrastructure`   → DbContext + configuraciones EF (Fluent API), servicios transaccionales (inscripción a comisiones), JWT, BCrypt, QuestPDF, seeding.
 - `src/GestionAcademica.Api`              → backend único (controllers, middlewares, `Program.cs`).
 - `src/GestionAcademica.Desktop`          → cliente WPF (fase 2).
 - `tests/`                                → unit + integration.
@@ -41,7 +41,10 @@ Guía para agentes de IA y desarrolladores que trabajen en este repositorio.
 - Columnas con `ñ` (`año`, `duracion_años`, `año_en_carrera`, `año_ultima_reinscripcion`):
   mapear con Fluent API (`HasColumnName("año")`) y propiedades `Anio`/`DuracionAnios`.
   Nunca usar identificadores con ñ en C#.
-- Soft delete: columnas `activo`/`activa` con `HasQueryFilter`.
+- Soft delete: columnas `activo`/`activa` con `HasQueryFilter`. El borrado lógico **no** borra
+  historial académico: las consultas que calculan regularizadas/aprobadas, habilitación a finales y
+  certificados usan `IgnoreQueryFilters()`, porque una materia o comisión desactivada sigue contando
+  para quien ya la cursó. Una `InscripcionComision` en estado `baja` **no** cuenta como regularizada.
 - Roles: `administrativo` (escritorio), `alumno` y `profesor` (web). Los nombres viven en
   `AppRoles`; las policies validan el rol activo del token, no cualquier rol de la persona.
 - En `UpdatePersona`, `IdsRoles = null` significa "no modificar los roles"; una lista los sincroniza.
@@ -71,7 +74,7 @@ Guía para agentes de IA y desarrolladores que trabajen en este repositorio.
 
 ## Comandos
 - `dotnet build GestionAcademica.slnx`
-- `dotnet test GestionAcademica.slnx` (32 unitarios + 3 de integración; los de integración requieren MySQL local y usan la base `gestion_academica_test`)
+- `dotnet test GestionAcademica.slnx` (64 unitarios + 13 de integración; los de integración requieren MySQL local y usan la base `gestion_academica_test`)
 - `dotnet test tests/GestionAcademica.UnitTests`
 - `dotnet test tests/GestionAcademica.IntegrationTests` (conexión: `GESTIONACADEMICA_TEST_CONNECTION` o `appsettings.Development.json`)
 - Levantar primero la API: `dotnet run --project src/GestionAcademica.Api --launch-profile http`

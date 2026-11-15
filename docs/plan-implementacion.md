@@ -163,11 +163,11 @@ tests/
 
 ### Hito 1.7 — Tests y endurecimiento ✅
 15. UnitTests (correlativas, cupos) + IntegrationTests (concurrencia de cupos). ✅
-    - `tests/GestionAcademica.UnitTests`: 26 tests de `CorrelatividadService`, `CupoService`, generación de JWT (roles, rol activo, cliente y carreras), alcance de roles por cliente y reglas de asignación de roles.
-    - `tests/GestionAcademica.IntegrationTests`: 3 tests contra MySQL real que verifican que la inscripción concurrente no sobrevende el cupo, usa la lista de espera y promueve al primero ante una baja. La base de test es `gestion_academica_test` (se recrea y se le aplica `database/schema.sql` en cada corrida).
+    - `tests/GestionAcademica.UnitTests`: **64 tests** de `CorrelatividadService`, `CupoService`, `EstadoAcademicoService`, contrato del modelo EF, validadores de requests, generación y lectura de JWT (roles, rol activo, cliente y carreras), alcance de roles por cliente y reglas de asignación de roles.
+    - `tests/GestionAcademica.IntegrationTests`: **13 tests** contra MySQL real: concurrencia de cupos (3, verifican que no se sobrevende el cupo, se usa la lista de espera y se promueve al primero ante una baja), correlatividades al inscribir (5, incluye materias dadas de baja lógica), consultas del estado académico y borrado RESTRICT de exámenes (4) e historial de certificados con materias inactivas (1). La base de test es `gestion_academica_test` (se recrea y se le aplica `database/schema.sql` en cada corrida).
 16. Middleware global de errores → `ProblemDetails` ✅ (implementado en `Api/Middlewares/ExceptionHandlingMiddleware`). Header `X-Client-Version`: no implementado (opcional).
 
-**Entregable al cierre del hito**: `dotnet test GestionAcademica.slnx` ejecuta **29 tests** (26 unitarios + 3 de integración) sin fallos. ✅ (La suite creció a **35 tests** al sumar los tests de refresh de token del hito 2.4.)
+**Entregable al cierre del hito**: `dotnet test GestionAcademica.slnx` ejecuta la suite completa sin fallos. ✅ (Estado actual: **77 tests** — 64 unitarios + 13 de integración.)
 
 > La conexión de los tests de integración se toma de `GESTIONACADEMICA_TEST_CONNECTION`, o de `src/GestionAcademica.Api/appsettings.Development.json`, o del default local `Server=localhost;Port=3306;Uid=root;Pwd=1234;`.
 
@@ -191,7 +191,7 @@ tests/
   - **Mesas de examen** (`ExamenesPage`): materia, período, fecha/hora y aula.
 - Todas las pantallas siguen el molde `PersonasPage`/`PersonasViewModel`: editor lateral, `InfoBar`, estado vacío, contador, `ProgressRing` y atajos `Enter`, `Delete`, `Ctrl+N`, `Ctrl+S`, `Esc`, `F5`.
 - Navegación del shell actualizada (todos los módulos habilitados) y registro por DI.
-- Verificación: build de la solución con **0 warnings / 0 errores**, 26 tests unitarios + 3 de integración, y prueba de humo del escritorio (login, navegación por las siete pantallas y apertura/cierre de cada editor).
+- Verificación: build de la solución con **0 warnings / 0 errores** y la suite completa (64 unitarios + 13 de integración), y prueba de humo del escritorio (login, navegación por las siete pantallas y apertura/cierre de cada editor).
 
 ### Hito 2.3 — Consulta de la operación ✅
 - Consulta de inscripciones y actas. El cierre de actas y la carga de notas se realizan desde la web del profesor; la solicitud de certificados, desde la web del alumno.
@@ -199,7 +199,7 @@ tests/
   - **Actas** (`ActasPage`): grilla de mesas de examen (`GET /api/examenes`) y, al seleccionar una, el acta correspondiente (`GET /api/examenes/{id}/inscripciones`) con alumno, estado (`inscripto`/`presente`/`ausente`), nota y resumen de presentes/ausentes/sin cerrar. Sin edición ni cierre de acta desde el escritorio.
 - Ambas pantallas son de solo consulta: no exponen alta, edición ni borrado, y respetan el molde `PersonasPage`/`PersonasViewModel` (filtros arriba, contador, estado vacío, `ProgressRing`, `InfoBar` y atajos `F5`; en Actas además `Enter` para ver/recargar el acta y `Esc` para cerrarla).
 - Clientes tipados nuevos/extendidos: `IInscripcionesComisionApi` y `IExamenesApi.GetInscripcionesAsync`.
-- Verificación: build de todos los proyectos (API, escritorio y tests) con **0 warnings / 0 errores**, 26 tests unitarios + 3 de integración en verde y prueba de humo del escritorio (login y navegación a las pantallas nuevas).
+- Verificación: build de todos los proyectos (API, escritorio y tests) con **0 warnings / 0 errores** y la suite completa (64 unitarios + 13 de integración) en verde y prueba de humo del escritorio (login y navegación a las pantallas nuevas).
 
 ### Hito 2.4 — Contexto de sesión ✅
 - **Carrera activa**: selector en la barra de estado del shell (`ShellViewModel`) con “Todas las carreras” más las carreras activas (`GET /api/carreras`). La selección se guarda en `SessionService` y se comparte con las pantallas.
@@ -211,7 +211,7 @@ tests/
   - Si el refresh ya no es posible (`401`/`403`), `SessionService` invalida la sesión y el shell vuelve al login sin reiniciar la aplicación.
 - **Manejo de errores de API**: se mantiene la traducción centralizada de `ProblemDetails` en `ApiException` → `InfoBar`; el `401` de sesión dispara el refresh y, si falla, el retorno al login.
 - El escritorio sigue operando exclusivamente con el rol `administrativo`; el cambio de rol activo continúa siendo responsabilidad de la web (alumno/profesor).
-- Verificación: build de la solución con **0 warnings / 0 errores**, **32 tests unitarios + 3 de integración** en verde (se agregaron tests de lectura de JWT vencido/válido y rechazo de tokens inválidos) y prueba end-to-end del refresh contra MySQL real.
+- Verificación: build de la solución con **0 warnings / 0 errores**, **64 unitarios + 13 de integración** en verde (se agregaron tests de lectura de JWT vencido/válido y rechazo de tokens inválidos) y prueba end-to-end del refresh contra MySQL real.
 - *(Opcional futuro: auto-update con Velopack.)*
 
 ### Hito 2.5 — Inscripciones a carrera y tema oscuro ✅
@@ -222,7 +222,7 @@ tests/
   - `IInscripcionesCarreraApi` sobre `GET /api/inscripciones-carrera`, `POST /api/inscripciones-carrera` y `PATCH /api/inscripciones-carrera/{id}/estado`. La reinscripción anual (`POST .../reinscribir`) queda reservada al alumno en la web.
   - Atajos `Enter` (cambiar estado), `Ctrl+N`, `Ctrl+S`, `Esc` y `F5`, foco inicial en el buscador y estado vacío explícito.
 - **Tema oscuro**: botón en la barra de estado del shell que alterna `ThemeService.Apply` en caliente (íconos luna/sol), completando la deuda visual de Fase 2. La preferencia vive en memoria, igual que el JWT.
-- Verificación: build de la solución con **0 warnings / 0 errores** y **32 tests unitarios + 3 de integración** en verde.
+- Verificación: build de la solución con **0 warnings / 0 errores** y **64 unitarios + 13 de integración** en verde.
 
 ---
 

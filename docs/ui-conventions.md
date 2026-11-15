@@ -137,6 +137,13 @@ La app es de operación administrativa: **densa, teclado primero**.
 - **NEVER** mostrar `ex.ToString()`, stack traces ni códigos HTTP crudos al usuario.
 - **NEVER** usar `MessageBox` salvo para confirmar una acción destructiva, y solo vía `IConfirmationService`.
 
+#### Excepción: fallos de arranque (`App.xaml.cs`)
+
+Si falla el arranque del host o la creación de la ventana de login/shell, todavía no existe ninguna
+vista donde mostrar un `InfoBar` (la excepción justamente impide crearla). En ese único caso se
+permite un `MessageBox` con el mensaje de error, y solo ahí: cualquier error con una ventana viva va
+por `InfoBar`.
+
 ## 7. Teclado y accesibilidad
 
 - **MUST** estos atajos en toda pantalla de operación:
@@ -216,7 +223,8 @@ GestionAcademica.Desktop/
 
 - Enforcement activo en el proyecto Desktop: `.editorconfig` raíz, `TreatWarningsAsErrors` y
   `EnforceCodeStyleInBuild`. Formato XAML: `dotnet tool restore` y
-  `dotnet xstyler -r -d src/GestionAcademica.Desktop -c .xamlstyler.json`.
+  `dotnet xstyler -r -d src/GestionAcademica.Desktop -c .xamlstyler.json`. Los 17 XAML del proyecto
+  pasan `dotnet xstyler -p -r -d src/GestionAcademica.Desktop -c .xamlstyler.json`.
 - `switch-role` (cambio de rol activo): aplica a la web (fase 3); el escritorio opera siempre
   como `administrativo`.
 - Tema oscuro: `ThemeService.Apply(true)` ya funciona y el shell expone el toggle claro/oscuro.
