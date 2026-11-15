@@ -77,6 +77,9 @@ Guía para agentes de IA y desarrolladores que trabajen en este repositorio.
 - Levantar primero la API: `dotnet run --project src/GestionAcademica.Api --launch-profile http`
 - Luego el escritorio (con la API corriendo): `dotnet run --project src/GestionAcademica.Desktop`
   (login: `administrativo` / `Administrativo1234!`)
+- Si el escritorio queda colgado y bloquea el build (p. ej. `Ctrl+C` no le llegó):
+  `Get-Process GestionAcademica.Desktop | Stop-Process -Force`
+  (cerrar la ventana del shell ya apaga el proceso: `ShellWindow.Closed` llama a `Shutdown()`)
 - Re-aplicar schema (desde `cmd`):
   `"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" --user=root --password=1234 --default-character-set=utf8mb4 gestion_academica < database\schema.sql`
 - Scaffold de referencia (opcional, para inspeccionar el schema):

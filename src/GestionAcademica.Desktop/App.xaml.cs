@@ -60,8 +60,22 @@ public partial class App : Application
     private void ShowShell()
     {
         var shell = _host!.Services.GetRequiredService<ShellWindow>();
+        shell.Closed += OnShellClosed;
         MainWindow = shell;
         shell.Show();
+    }
+
+    /// <summary>
+    /// Cerrar el shell apaga la aplicación: con <c>OnExplicitShutdown</c> la ventana se cerraría
+    /// pero el proceso seguiría vivo, sin UI y reteniendo sus archivos. El cierre durante un
+    /// re-login se ignora porque ese shell lo cierra <see cref="HandleSessionExpired"/>.
+    /// </summary>
+    private void OnShellClosed(object? sender, EventArgs e)
+    {
+        if (_handlingExpiration)
+            return;
+
+        Shutdown();
     }
 
     /// <summary>
@@ -149,6 +163,7 @@ public partial class App : Application
         AddAuthenticatedApi<IAsignacionesDocentesApi, AsignacionesDocentesApi>(services, apiUri);
         AddAuthenticatedApi<IExamenesApi, ExamenesApi>(services, apiUri);
         AddAuthenticatedApi<IInscripcionesComisionApi, InscripcionesComisionApi>(services, apiUri);
+        AddAuthenticatedApi<IInscripcionesCarreraApi, InscripcionesCarreraApi>(services, apiUri);
 
         services.AddTransient<LoginViewModel>();
         services.AddTransient<ShellViewModel>();
@@ -160,6 +175,7 @@ public partial class App : Application
         services.AddTransient<AsignacionesDocentesViewModel>();
         services.AddTransient<ExamenesViewModel>();
         services.AddTransient<InscripcionesViewModel>();
+        services.AddTransient<InscripcionesCarreraViewModel>();
         services.AddTransient<ActasViewModel>();
 
         services.AddTransient<LoginWindow>();
@@ -172,6 +188,7 @@ public partial class App : Application
         services.AddTransient<AsignacionesDocentesPage>();
         services.AddTransient<ExamenesPage>();
         services.AddTransient<InscripcionesPage>();
+        services.AddTransient<InscripcionesCarreraPage>();
         services.AddTransient<ActasPage>();
     }
 
