@@ -4,10 +4,13 @@
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       xmlns:vm="clr-namespace:GestionAcademica.Desktop.ViewModels"
       xmlns:conv="clr-namespace:GestionAcademica.Desktop.Converters"
+      xmlns:behaviors="clr-namespace:GestionAcademica.Desktop.Behaviors"
+      xmlns:controls="clr-namespace:GestionAcademica.Desktop.Controls"
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance Type=vm:CarrerasViewModel}"
+      ScrollViewer.CanContentScroll="False"
       Title="Carreras"
       PreviewKeyDown="OnPreviewKeyDown">
 
@@ -109,6 +112,8 @@
           <ui:DataGrid x:Name="DataGridCarreras"
                        ItemsSource="{Binding Carreras}"
                        SelectedItem="{Binding SelectedCarrera}"
+                       behaviors:DataGridRowActions.EditCommand="{Binding EditarCommand}"
+                       behaviors:DataGridRowActions.DeleteCommand="{Binding EliminarCommand}"
                        AutoGenerateColumns="False"
                        CanUserAddRows="False"
                        CanUserDeleteRows="False"
@@ -288,12 +293,41 @@
 
     <!-- ===================== Pie ===================== -->
     <Grid Grid.Row="4" Margin="{StaticResource GA.Gap.Top12}">
-      <TextBlock Style="{StaticResource GA.Text.Caption}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <TextBlock Grid.Column="0" Style="{StaticResource GA.Text.Caption}" VerticalAlignment="Center">
         <Run Text="{Binding VisibleCount, Mode=OneWay}" /><Run Text=" de " /><Run Text="{Binding TotalCount, Mode=OneWay}" /><Run Text=" carreras" />
       </TextBlock>
-      <TextBlock HorizontalAlignment="Right"
-                 Style="{StaticResource GA.Text.Caption}"
-                 Text="Enter editar · Ctrl+N nueva · Ctrl+S guardar · F5 actualizar" />
+
+      <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Margin="{StaticResource GA.Gap.Shortcut}">
+          <controls:KeyCap Text="Enter" />
+          <TextBlock Text="o" Style="{StaticResource GA.Shortcut.Or}" />
+          <controls:KeyCap Text="Doble clic" />
+          <TextBlock Text="Editar" Style="{StaticResource GA.Shortcut.Action}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="{StaticResource GA.Gap.Shortcut}">
+          <controls:KeyCap Text="Supr" />
+          <TextBlock Text="o" Style="{StaticResource GA.Shortcut.Or}" />
+          <controls:KeyCap Text="Clic derecho" />
+          <TextBlock Text="Eliminar" Style="{StaticResource GA.Shortcut.Action}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="{StaticResource GA.Gap.Shortcut}">
+          <controls:KeyCap Text="Ctrl+N" />
+          <TextBlock Text="Nueva" Style="{StaticResource GA.Shortcut.Action}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="{StaticResource GA.Gap.Shortcut}">
+          <controls:KeyCap Text="Ctrl+S" />
+          <TextBlock Text="Guardar" Style="{StaticResource GA.Shortcut.Action}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="{StaticResource GA.Gap.Shortcut}">
+          <controls:KeyCap Text="F5" />
+          <TextBlock Text="Actualizar" Style="{StaticResource GA.Shortcut.Action}" />
+        </StackPanel>
+      </WrapPanel>
     </Grid>
   </Grid>
 </Page>
