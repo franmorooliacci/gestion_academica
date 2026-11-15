@@ -49,6 +49,9 @@ Nomenclatura: `GA.<Categoría>.<Nombre>` (`GA.Brush.Layer`, `GA.Text.Title`, `GA
 - **NEVER** escribir literales de color (`#RRGGBB`, `Red`, `Black`) en una vista.
 - **NEVER** inventar un color/tamaño/espaciado nuevo en una vista: se agrega el token en `Tokens.xaml`
   **y** en `Tokens.Dark.xaml` si es color.
+- **MAY** `Themes/Styles.Controls.xaml` sobrescribir claves internas de WPF-UI cuando un control de
+  32 px recorta su contenido (p. ej. `TextControlThemePadding` y `ComboBoxPadding`). Documentar el
+  motivo en el propio archivo.
 - **MAY** que un estilo de `Styles.Controls.xaml` fije su propio `Margin`/`Padding` interno.
 
 #### Excepciones permitidas (solo layout, nunca tokens visuales)
@@ -82,6 +85,11 @@ Radios: `GA.Radius.Control` (4) y `GA.Radius.Card` (8).
   (`PaneDisplayMode="Left"`, ancho `GA.Size.SidebarWidth`).
 - **MUST** navegar por tipo de página: `NavigationViewItem.TargetPageType` + `NavigationView.SetServiceProvider`
   (las páginas se resuelven por DI). Ver `Views/ShellWindow.xaml`.
+- **MUST** que el `<Page>` raíz declare `ScrollViewer.CanContentScroll="False"`. WPF-UI fuerza
+  `CanContentScroll = true` en `Page` y con eso envuelve la página en un `DynamicScrollViewer`: la
+  mide con alto infinito, la grilla y el editor pierden su scroll interno, se pierde la virtualización
+  y la rueda del mouse deja de funcionar salvo arrastrando la barra lateral. Con el atributo, la
+  página queda limitada al alto del shell y los `ScrollViewer` internos scrollean normalmente.
 - **MUST** que la barra de estado inferior muestre el usuario de la sesión.
 - **NEVER** abrir una pantalla de la operación en una ventana nueva: todo ocurre en el shell,
   salvo el login y los diálogos de confirmación.
@@ -98,6 +106,8 @@ La app es de operación administrativa: **densa, teclado primero**.
 - **MUST** que la grilla tenga: filtros arriba, contador de resultados abajo, estado vacío explícito
   y `ui:ProgressRing` superpuesto mientras carga.
 - **MUST** que toda acción de la grilla exista también como atajo de teclado.
+- **MUST** que toda grilla con editor adjunte `behaviors:DataGridRowActions` para ofrecer el
+  equivalente con mouse: doble clic para editar/ver y menú contextual para editar/eliminar.
 - **SHOULD** columnas en este orden: identificador corto → nombre → datos de contacto → estado → metadatos (roles, etc.).
 - **MAY** los anchos de columna (fijos y proporcionales) sean literales: es la excepción de layout permitida (ver §2).
 - **NEVER** usar colores de fila para comunicar estado; usar texto + indicador (punto/badge).
@@ -155,6 +165,8 @@ GestionAcademica.Desktop/
   ViewModels/                # XxxViewModel
   Services/                  # API clients, sesión, tema, confirmación
   Converters/                # IValueConverter
+  Behaviors/                 # attached behaviors (p. ej. DataGridRowActions)
+  Controls/                  # UserControls reutilizables (p. ej. KeyCap)
 ```
 
 - **MUST** `XxxView` ↔ `XxxViewModel` (mismo nombre base).
@@ -192,6 +204,8 @@ GestionAcademica.Desktop/
 
 - [ ] No hay colores, tamaños ni márgenes literales en el XAML de la vista (salvo las excepciones de layout de §2: anchos de columna y dimensiones de ventana).
 - [ ] Título único con `GA.Text.Title`; acciones primarias con `Appearance="Primary"`.
+- [ ] `<Page ScrollViewer.CanContentScroll="False">` en el raíz: el encabezado y el pie quedan fijos y
+      la rueda del mouse scrollea la grilla y el editor (no la página entera).
 - [ ] Grilla con contador, estado vacío, progreso y atajos de teclado.
 - [ ] Errores de API en `InfoBar`; ninguna excepción cruda visible.
 - [ ] ViewModel sin `System.Windows`, sin `HttpClient` y sin lógica de negocio.
@@ -205,4 +219,4 @@ GestionAcademica.Desktop/
   `dotnet xstyler -r -d src/GestionAcademica.Desktop -c .xamlstyler.json`.
 - `switch-role` (cambio de rol activo): aplica a la web (fase 3); el escritorio opera siempre
   como `administrativo`.
-- Tema oscuro: `ThemeService.Apply(true)` ya funciona; falta el toggle en la UI.
+- Tema oscuro: `ThemeService.Apply(true)` ya funciona y el shell expone el toggle claro/oscuro.
