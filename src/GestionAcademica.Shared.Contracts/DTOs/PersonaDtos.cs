@@ -40,4 +40,5 @@ public sealed record ActualizarPersonaRequest(
     string? Domicilio,
     string Email,
     string Username,
-    IReadOnlyList<int>? IdsRoles);
+    IReadOnlyList<int>? IdsRoles,
+    bool? Activo = null);

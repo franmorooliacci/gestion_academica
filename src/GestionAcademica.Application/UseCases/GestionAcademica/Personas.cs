@@ -180,6 +180,14 @@ public sealed class UpdatePersonaCommandHandler : IRequestHandler<UpdatePersonaC
         persona.Email = req.Email;
         persona.Username = req.Username;
 
+        // La baja lógica de una cuenta administrativa sigue la misma regla que el DELETE:
+        // el rol de gestión no se desactiva desde la API.
+        if (req.Activo == false)
+            RoleAssignmentPolicy.ValidarBaja(tieneRolAdministrativo);
+
+        if (req.Activo is bool activo)
+            persona.Activo = activo;
+
         await _db.SaveChangesAsync(ct);
 
         if (req.IdsRoles is not null)

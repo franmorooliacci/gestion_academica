@@ -55,6 +55,7 @@ public partial class PersonaEditorViewModel : EditorViewModelBase
             Domicilio = persona.Domicilio;
             Email = persona.Email;
             Username = persona.Username;
+            Activo = persona.Activo;
         }
         else
         {
@@ -111,6 +112,10 @@ public partial class PersonaEditorViewModel : EditorViewModelBase
     [ObservableProperty]
     private string _password = string.Empty;
 
+    /// <summary>Permite reactivar una persona dada de baja desde el editor.</summary>
+    [ObservableProperty]
+    private bool _activo = true;
+
     partial void OnNombreChanged(string value) => Revalidate(value, nameof(Nombre));
 
     partial void OnApellidoChanged(string value) => Revalidate(value, nameof(Apellido));
@@ -161,7 +166,8 @@ public partial class PersonaEditorViewModel : EditorViewModelBase
         NullIfEmpty(Domicilio),
         Email.Trim(),
         Username.Trim(),
-        SelectedRoleIds());
+        SelectedRoleIds(),
+        Activo);
 
     private IReadOnlyList<int> SelectedRoleIds()
         => Roles.Where(rol => rol.Seleccionado).Select(rol => rol.Rol.Id).ToArray();

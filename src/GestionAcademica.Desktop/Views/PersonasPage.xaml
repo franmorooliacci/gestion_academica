@@ -54,7 +54,7 @@
           </ui:TextBox.Icon>
         </ui:TextBox>
 
-        <CheckBox Grid.Column="1" Content="Solo activos" IsChecked="{Binding SoloActivos}" VerticalAlignment="Center" Margin="{StaticResource GA.Gap.Left16}" />
+        <CheckBox Grid.Column="1" Content="Solo activas" IsChecked="{Binding SoloActivos}" VerticalAlignment="Center" Margin="{StaticResource GA.Gap.Left16}" />
 
         <ui:Button Grid.Column="2" Appearance="Secondary" Command="{Binding RefrescarCommand}" ToolTip="Actualizar (F5)" AutomationProperties.Name="Actualizar" Height="{StaticResource GA.Size.Control}" Margin="{StaticResource GA.Gap.Left16}">
           <ui:SymbolIcon Symbol="ArrowClockwise24" />
@@ -114,10 +114,10 @@
                       <TextBlock Margin="{StaticResource GA.Gap.Left8}" VerticalAlignment="Center">
                         <TextBlock.Style>
                           <Style TargetType="TextBlock" BasedOn="{StaticResource GA.Text.Body}">
-                            <Setter Property="Text" Value="Activo" />
+                            <Setter Property="Text" Value="Activa" />
                             <Style.Triggers>
                               <DataTrigger Binding="{Binding Activo}" Value="False">
-                                <Setter Property="Text" Value="Inactivo" />
+                                <Setter Property="Text" Value="Inactiva" />
                                 <Setter Property="Foreground" Value="{DynamicResource GA.Brush.Text.Secondary}" />
                               </DataTrigger>
                             </Style.Triggers>
@@ -222,6 +222,9 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+
+              <CheckBox Content="Activa" IsChecked="{Binding Activo}" Margin="{StaticResource GA.Gap.Field}" Visibility="{Binding EsAlta, Converter={StaticResource GA.InverseBoolToVisibility}}" />
+              <TextBlock Text="Desmarcá para dar de baja lógica; volvé a marcarla para reactivar la persona." Style="{StaticResource GA.Text.Caption}" Margin="{StaticResource GA.Gap.Top4}" Visibility="{Binding EsAlta, Converter={StaticResource GA.InverseBoolToVisibility}}" />
 
             </StackPanel>
           </ScrollViewer>
