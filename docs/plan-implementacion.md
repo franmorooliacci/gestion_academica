@@ -5,7 +5,7 @@ Sistema de gestión académica. Backend unificado (ASP.NET Core Web API) + clien
 > Fuente de arquitectura: `docs/Arquitectura Seminario.docx` (Clean Architecture, API-first).
 > El nombre del proyecto/solución es **GestionAcademica** (no `SistemaAcademico` ni `Academic`).
 
-> **Estado (2026-11-14)**: **Fase 1 completa** (hitos 1.1 a 1.7). **Fase 2 completa** (hitos 2.1 a 2.5). El escritorio cubre toda la operación administrativa: personas/roles, inscripciones a carrera, carreras, materias + correlatividades, períodos (apertura de ventanas), comisiones (cupo/lista de espera), asignaciones docentes, mesas de examen, consulta de inscripciones y actas, contexto de sesión con carrera activa, refresh de token y tema oscuro. No quedan hitos pendientes de Fase 2; el próximo objetivo es la **Fase 3 (web)**, fuera del alcance actual.
+> **Estado (2026-11-14)**: **Fase 1 completa** (hitos 1.1 a 1.7). **Fase 2 completa** (hitos 2.1 a 2.5). El escritorio cubre toda la operación administrativa: personas/roles, inscripciones a carrera, carreras, materias + correlatividades, períodos (apertura de ventanas), comisiones (cupo/lista de espera), asignaciones docentes, mesas de examen, consulta de inscripciones y actas, contexto de sesión con carrera activa, refresh de token y tema oscuro. Incluye un **seed SQL de demostración** (`database/seed_demo.sql`) con tres carreras de IT, materias, comisiones, docentes, alumnos, inscripciones y actas. No quedan hitos pendientes de Fase 2; el próximo objetivo es la **Fase 3 (web)**, fuera del alcance actual.
 
 ---
 
@@ -33,7 +33,7 @@ Sistema de gestión académica. Backend unificado (ASP.NET Core Web API) + clien
 
 1. **API-First**: ningún cliente (Desktop ni futura Web) accede directamente a MySQL. Todo pasa por la API. La lógica crítica (cupos, correlatividades, actas) vive solo en el backend.
 2. **No agregar tablas** al schema; solo se permiten campos a tablas existentes.
-3. **No hardcodear credenciales** en el repo (usar user-secrets / `appsettings.Development.json` gitignoreado).
+3. **Credenciales**: no hardcodear credenciales reales. Las credenciales locales de demo (`root`/`1234`, el secreto JWT de desarrollo y los usuarios seed) están versionadas a propósito para que el proyecto se pueda ejecutar sin configuración adicional en la máquina de la demo. No deben reutilizarse en un entorno real.
 4. **No duplicar lógica de negocio** en el cliente de escritorio.
 5. **No escribir archivos** (en `/plan` ni en ningún lado) sin pedido explícito.
 6. **Autorización por cliente**: el login recibe `client` (`desktop`/`web`). El escritorio emite tokens solo con el rol `administrativo`; la web, solo con `alumno`/`profesor`. Las policies validan el rol activo (`active_role`) y que ese rol esté presente en el token. El rol `administrativo` no se asigna desde la API: las cuentas administrativas se gestionan por seed/BD.
@@ -81,14 +81,17 @@ src/
   GestionAcademica.Application/       # Casos de uso CQRS (MediatR) + validaciones
     Interfaces/                       # IApplicationDbContext, ICertificadoPdfGenerator, ICertificadoFileStorage, IJwtTokenGenerator, IPasswordHasher
     Models/                           # Modelos internos (CertificadoPdfModel, CertificadoArchivo)
-    UseCases/                         # Auth, InscripcionesCursada, MesasExamen, GestionAcademica, Certificados
+    UseCases/                         # Auth, Certificados y GestionAcademica (personas, carreras, materias,
+                                      # comisiones, exámenes, inscripciones, correlatividades, ...)
     Validators/                       # FluentValidation
   GestionAcademica.Infrastructure/    # Persistencia (DbContext + Fluent API) y servicios externos
     Persistence/                      # GestionAcademicaDbContext (HasKey, columnas, relaciones, query filters, enums)
-    Security/                         # JwtTokenGenerator, PasswordHasher (BCrypt)
+    Security/                         # JwtTokenGenerator, JwtTokenParser, PasswordHasher (BCrypt)
     FileStorage/                      # QuestPDF + guardado de certificados
-    Seeding/                          # Datos de desarrollo (roles, usuario administrativo, carrera demo)
+    Services/                         # InscripcionComisionService (transacción + bloqueo de cupo)
+    Seeding/                          # Roles y usuario administrativo de Development
   GestionAcademica.Api/               # Backend único (ASP.NET Core Web API)
+    Authorization/                    # Policies por rol activo/cliente
     Controllers/
     Middlewares/                      # Manejo global de errores (ProblemDetails)
     Program.cs
@@ -97,9 +100,13 @@ src/
     ViewModels/Infrastructure/        # PageViewModelBase, EditorViewModelBase, OpcionSeleccion, EnumTextos
     Themes/                           # Tokens claros/oscuros y estilos compartidos
     Converters/                       # Converters de presentación (enums, visibilidad, roles)
+    Behaviors/  Controls/             # DataGridRowActions y controles reutilizables (KeyCap)
 tests/
   GestionAcademica.UnitTests/         # Correlatividades, cupos y JWT (sin BD)
   GestionAcademica.IntegrationTests/  # MySQL real: concurrencia de cupos (base gestion_academica_test)
+database/
+  schema.sql                          # Schema fuente de verdad (MySQL)
+  seed_demo.sql                       # Datos de demostración (3 carreras de IT)
 ```
 
 ### Paquetes clave
@@ -164,10 +171,10 @@ tests/
 ### Hito 1.7 — Tests y endurecimiento ✅
 15. UnitTests (correlativas, cupos) + IntegrationTests (concurrencia de cupos). ✅
     - `tests/GestionAcademica.UnitTests`: **64 tests** de `CorrelatividadService`, `CupoService`, `EstadoAcademicoService`, contrato del modelo EF, validadores de requests, generación y lectura de JWT (roles, rol activo, cliente y carreras), alcance de roles por cliente y reglas de asignación de roles.
-    - `tests/GestionAcademica.IntegrationTests`: **13 tests** contra MySQL real: concurrencia de cupos (3, verifican que no se sobrevende el cupo, se usa la lista de espera y se promueve al primero ante una baja), correlatividades al inscribir (5, incluye materias dadas de baja lógica), consultas del estado académico y borrado RESTRICT de exámenes (4) e historial de certificados con materias inactivas (1). La base de test es `gestion_academica_test` (se recrea y se le aplica `database/schema.sql` en cada corrida).
+    - `tests/GestionAcademica.IntegrationTests`: **14 tests** contra MySQL real: concurrencia de cupos (3, verifican que no se sobrevende el cupo, se usa la lista de espera y se promueve al primero ante una baja), correlatividades al inscribir (5, incluye materias dadas de baja lógica), consultas del estado académico y borrado RESTRICT de exámenes (4), historial de certificados con materias inactivas (1) y reactivación de personas dadas de baja (1). La base de test es `gestion_academica_test` (se recrea y se le aplica `database/schema.sql` en cada corrida).
 16. Middleware global de errores → `ProblemDetails` ✅ (implementado en `Api/Middlewares/ExceptionHandlingMiddleware`). Header `X-Client-Version`: no implementado (opcional).
 
-**Entregable al cierre del hito**: `dotnet test GestionAcademica.slnx` ejecuta la suite completa sin fallos. ✅ (Estado actual: **77 tests** — 64 unitarios + 13 de integración.)
+**Entregable al cierre del hito**: `dotnet test GestionAcademica.slnx` ejecuta la suite completa sin fallos. ✅ (Estado actual: **78 tests** — 64 unitarios + 14 de integración.)
 
 > La conexión de los tests de integración se toma de `GESTIONACADEMICA_TEST_CONNECTION`, o de `src/GestionAcademica.Api/appsettings.Development.json`, o del default local `Server=localhost;Port=3306;Uid=root;Pwd=1234;`.
 
@@ -182,7 +189,7 @@ tests/
 
 ### Hito 2.2 — Operación administrativa ✅
 - Pantallas de personas/roles, carreras/materias/correlatividades, periodos (apertura de ventanas), comisiones (cupo/lista de espera), asignaciones docentes y mesas de examen. Grillas densas + entrada por teclado. ✅
-  - **Personas** (`PersonasPage`): alta/edición, búsqueda y asignación de roles `alumno`/`profesor`.
+  - **Personas** (`PersonasPage`): alta/edición, búsqueda, asignación de roles `alumno`/`profesor` y baja/reactivación lógica desde el editor.
   - **Carreras** (`CarrerasPage`): ABM con tipo, título y duración.
   - **Materias** (`MateriasPage`): ABM por carrera y gestión de **correlatividades** (`regularizada`/`aprobada`) desde el editor lateral.
   - **Períodos** (`PeriodosPage`): calendario y apertura de ventanas de inscripción a cursadas y finales.
@@ -191,7 +198,7 @@ tests/
   - **Mesas de examen** (`ExamenesPage`): materia, período, fecha/hora y aula.
 - Todas las pantallas siguen el molde `PersonasPage`/`PersonasViewModel`: editor lateral, `InfoBar`, estado vacío, contador, `ProgressRing` y atajos `Enter`, `Delete`, `Ctrl+N`, `Ctrl+S`, `Esc`, `F5`.
 - Navegación del shell actualizada (todos los módulos habilitados) y registro por DI.
-- Verificación: build de la solución con **0 warnings / 0 errores** y la suite completa (64 unitarios + 13 de integración), y prueba de humo del escritorio (login, navegación por las siete pantallas y apertura/cierre de cada editor).
+- Verificación: build de la solución con **0 warnings / 0 errores** y la suite completa (64 unitarios + 14 de integración), y prueba de humo del escritorio (login, navegación por las pantallas de operación y apertura/cierre de cada editor).
 
 ### Hito 2.3 — Consulta de la operación ✅
 - Consulta de inscripciones y actas. El cierre de actas y la carga de notas se realizan desde la web del profesor; la solicitud de certificados, desde la web del alumno.
@@ -199,7 +206,7 @@ tests/
   - **Actas** (`ActasPage`): grilla de mesas de examen (`GET /api/examenes`) y, al seleccionar una, el acta correspondiente (`GET /api/examenes/{id}/inscripciones`) con alumno, estado (`inscripto`/`presente`/`ausente`), nota y resumen de presentes/ausentes/sin cerrar. Sin edición ni cierre de acta desde el escritorio.
 - Ambas pantallas son de solo consulta: no exponen alta, edición ni borrado, y respetan el molde `PersonasPage`/`PersonasViewModel` (filtros arriba, contador, estado vacío, `ProgressRing`, `InfoBar` y atajos `F5`; en Actas además `Enter` para ver/recargar el acta y `Esc` para cerrarla).
 - Clientes tipados nuevos/extendidos: `IInscripcionesComisionApi` y `IExamenesApi.GetInscripcionesAsync`.
-- Verificación: build de todos los proyectos (API, escritorio y tests) con **0 warnings / 0 errores** y la suite completa (64 unitarios + 13 de integración) en verde y prueba de humo del escritorio (login y navegación a las pantallas nuevas).
+- Verificación: build de todos los proyectos (API, escritorio y tests) con **0 warnings / 0 errores** y la suite completa (64 unitarios + 14 de integración) en verde y prueba de humo del escritorio (login y navegación a las pantallas nuevas).
 
 ### Hito 2.4 — Contexto de sesión ✅
 - **Carrera activa**: selector en la barra de estado del shell (`ShellViewModel`) con “Todas las carreras” más las carreras activas (`GET /api/carreras`). La selección se guarda en `SessionService` y se comparte con las pantallas.
@@ -211,7 +218,7 @@ tests/
   - Si el refresh ya no es posible (`401`/`403`), `SessionService` invalida la sesión y el shell vuelve al login sin reiniciar la aplicación.
 - **Manejo de errores de API**: se mantiene la traducción centralizada de `ProblemDetails` en `ApiException` → `InfoBar`; el `401` de sesión dispara el refresh y, si falla, el retorno al login.
 - El escritorio sigue operando exclusivamente con el rol `administrativo`; el cambio de rol activo continúa siendo responsabilidad de la web (alumno/profesor).
-- Verificación: build de la solución con **0 warnings / 0 errores**, **64 unitarios + 13 de integración** en verde (se agregaron tests de lectura de JWT vencido/válido y rechazo de tokens inválidos) y prueba end-to-end del refresh contra MySQL real.
+- Verificación: build de la solución con **0 warnings / 0 errores**, **64 unitarios + 14 de integración** en verde (se agregaron tests de lectura de JWT vencido/válido y rechazo de tokens inválidos) y prueba end-to-end del refresh contra MySQL real.
 - *(Opcional futuro: auto-update con Velopack.)*
 
 ### Hito 2.5 — Inscripciones a carrera y tema oscuro ✅
@@ -222,7 +229,7 @@ tests/
   - `IInscripcionesCarreraApi` sobre `GET /api/inscripciones-carrera`, `POST /api/inscripciones-carrera` y `PATCH /api/inscripciones-carrera/{id}/estado`. La reinscripción anual (`POST .../reinscribir`) queda reservada al alumno en la web.
   - Atajos `Enter` (cambiar estado), `Ctrl+N`, `Ctrl+S`, `Esc` y `F5`, foco inicial en el buscador y estado vacío explícito.
 - **Tema oscuro**: botón en la barra de estado del shell que alterna `ThemeService.Apply` en caliente (íconos luna/sol), completando la deuda visual de Fase 2. La preferencia vive en memoria, igual que el JWT.
-- Verificación: build de la solución con **0 warnings / 0 errores** y **64 unitarios + 13 de integración** en verde.
+- Verificación: build de la solución con **0 warnings / 0 errores** y **64 unitarios + 14 de integración** en verde.
 
 ---
 
@@ -240,7 +247,7 @@ tests/
 | Semántica de correlatividades/docentes | Resuelto con `tipo_requisito` e `id_comision` (ver sección 3) |
 | Desincronización de enums cliente/API | ENUMs como string en JSON + `Shared.Contracts` + (futuro) header `X-Client-Version` |
 | Certificados falsificados o acceso a PDFs ajenos | Código de validación aleatorio y único impreso en el QR; descarga autenticada con control de titularidad (403); PDFs fuera de `wwwroot`, servidos solo por la API |
-| Credenciales expuestas | user-secrets / `appsettings.Development.json` gitignoreado |
+| Credenciales expuestas | Las credenciales locales de demo están versionadas a propósito; en un entorno real usar user-secrets o variables de entorno y rotar el secreto JWT. |
 
 ---
 
@@ -260,10 +267,15 @@ dotnet run --project src/GestionAcademica.Api --launch-profile http
 
 # Re-aplicar schema (desde cmd)
 "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" --user=root --password=1234 --default-character-set=utf8mb4 gestion_academica < database\schema.sql
+
+# Cargar datos de demostración (sobre una base recién creada)
+"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" --user=root --password=1234 --default-character-set=utf8mb4 gestion_academica < database\seed_demo.sql
 ```
 
 > `database/schema.sql` contiene `CREATE TABLE` y **no es idempotente**. Sobre una base existente,
 > los cambios de columnas se aplican con `ALTER TABLE` (p. ej. `codigo_validacion` en `certificados`).
+> `database/seed_demo.sql` usa IDs de demo y también está pensado para una base limpia; para volver
+> a empezar, recrear la base y aplicar `schema.sql` y `seed_demo.sql`.
 
 > La persistencia es **Database First con mapeo manual**: no se usa `dotnet ef scaffold` ni migraciones en el flujo normal. El comando de scaffold queda solo como referencia para inspeccionar el schema.
 
@@ -276,4 +288,6 @@ dotnet run --project src/GestionAcademica.Api --launch-profile http
 - JWT: secret de desarrollo en `appsettings.Development.json` (`Jwt:Secret`); issuer/audience/expiración en `appsettings.json`.
 - Certificados: `Certificados:DirectorioBase` (por defecto `storage/certificados`, relativa al directorio de la API) y `Certificados:UrlPublicaBase` (por defecto `http://localhost:5125`, usada en el QR). En producción usar una ruta absoluta protegida y la URL pública real.
 - Tests de integración: base `gestion_academica_test` (se recrea y se le aplica `database/schema.sql` en cada corrida); conexión por `GESTIONACADEMICA_TEST_CONNECTION` o `appsettings.Development.json`.
-- Usuario seed: `administrativo` / `Administrativo1234!` (rol `administrativo`).
+- Usuario administrativo (lo crea `DbSeeder` al arrancar la API en Development): `administrativo` / `Administrativo1234!` (rol `administrativo`).
+- Usuarios de demo del seed SQL (docentes y alumnos): contraseña `Demo1234!`. El escritorio solo permite el rol `administrativo`; estos usuarios quedan preparados para la futura web.
+- Las credenciales locales están versionadas a propósito para la demo académica. No son credenciales de producción.

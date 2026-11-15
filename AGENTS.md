@@ -74,7 +74,7 @@ Guía para agentes de IA y desarrolladores que trabajen en este repositorio.
 
 ## Comandos
 - `dotnet build GestionAcademica.slnx`
-- `dotnet test GestionAcademica.slnx` (64 unitarios + 13 de integración; los de integración requieren MySQL local y usan la base `gestion_academica_test`)
+- `dotnet test GestionAcademica.slnx` (64 unitarios + 14 de integración; los de integración requieren MySQL local y usan la base `gestion_academica_test`)
 - `dotnet test tests/GestionAcademica.UnitTests`
 - `dotnet test tests/GestionAcademica.IntegrationTests` (conexión: `GESTIONACADEMICA_TEST_CONNECTION` o `appsettings.Development.json`)
 - Levantar primero la API: `dotnet run --project src/GestionAcademica.Api --launch-profile http`
@@ -85,10 +85,14 @@ Guía para agentes de IA y desarrolladores que trabajen en este repositorio.
   (cerrar la ventana del shell ya apaga el proceso: `ShellWindow.Closed` llama a `Shutdown()`)
 - Re-aplicar schema (desde `cmd`):
   `"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" --user=root --password=1234 --default-character-set=utf8mb4 gestion_academica < database\schema.sql`
+- Cargar datos de demo (sobre una base recién creada, desde `cmd`):
+  `"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" --user=root --password=1234 --default-character-set=utf8mb4 gestion_academica < database\seed_demo.sql`
 - Scaffold de referencia (opcional, para inspeccionar el schema):
   `dotnet ef dbcontext scaffold "Server=localhost;Port=3306;Database=gestion_academica;Uid=root;Pwd=1234" Pomelo.EntityFrameworkCore.MySql -o Persistence -f`
 
 ## Datos de desarrollo (seed)
 - Usuario administrativo: `administrativo` / `Administrativo1234!` (se crea al arrancar en Development).
 - Roles: `administrativo`, `alumno`, `profesor`.
+- `database/seed_demo.sql` agrega 3 carreras de IT, 30 materias con correlatividades, comisiones, docentes, alumnos, inscripciones, exámenes y actas. Los usuarios de demo usan la contraseña `Demo1234!`.
 - El escritorio es exclusivo del rol `administrativo`; la web es el canal de `alumno` y `profesor`. El login recibe `client` (`desktop` o `web`) y el token solo incluye los roles habilitados para ese cliente.
+- Las credenciales locales (`root`/`1234`, secreto JWT de desarrollo y usuarios seed) están versionadas a propósito para la demo académica. No reutilizarlas en un entorno real.
