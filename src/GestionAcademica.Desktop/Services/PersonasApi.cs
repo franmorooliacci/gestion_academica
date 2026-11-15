@@ -24,38 +24,30 @@ public sealed class PersonasApi(HttpClient http) : IPersonasApi
             : $"api/personas?search={Uri.EscapeDataString(search)}";
 
         using var response = await http.GetAsync(url, ct);
-        await EnsureSuccessAsync(response, ct);
+        await ApiHttp.EnsureSuccessAsync(response, ct);
 
-        return await response.Content.ReadFromJsonAsync<List<PersonaDto>>(ApiJson.Options, ct) ?? [];
+        return await ApiHttp.ReadAsync<List<PersonaDto>>(response, ct);
     }
 
     public async Task<PersonaDto> CreateAsync(CrearPersonaRequest request, CancellationToken ct)
     {
         using var response = await http.PostAsJsonAsync("api/personas", request, ApiJson.Options, ct);
-        await EnsureSuccessAsync(response, ct);
+        await ApiHttp.EnsureSuccessAsync(response, ct);
 
-        return await response.Content.ReadFromJsonAsync<PersonaDto>(ApiJson.Options, ct)
-            ?? throw new ApiException("La API devolvió una persona vacía.", response.StatusCode);
+        return await ApiHttp.ReadAsync<PersonaDto>(response, ct);
     }
 
     public async Task<PersonaDto> UpdateAsync(int id, ActualizarPersonaRequest request, CancellationToken ct)
     {
         using var response = await http.PutAsJsonAsync($"api/personas/{id}", request, ApiJson.Options, ct);
-        await EnsureSuccessAsync(response, ct);
+        await ApiHttp.EnsureSuccessAsync(response, ct);
 
-        return await response.Content.ReadFromJsonAsync<PersonaDto>(ApiJson.Options, ct)
-            ?? throw new ApiException("La API devolvió una persona vacía.", response.StatusCode);
+        return await ApiHttp.ReadAsync<PersonaDto>(response, ct);
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct)
     {
         using var response = await http.DeleteAsync($"api/personas/{id}", ct);
-        await EnsureSuccessAsync(response, ct);
-    }
-
-    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken ct)
-    {
-        if (!response.IsSuccessStatusCode)
-            throw await ApiException.FromResponseAsync(response, ct);
+        await ApiHttp.EnsureSuccessAsync(response, ct);
     }
 }
