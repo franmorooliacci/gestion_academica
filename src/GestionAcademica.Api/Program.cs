@@ -2,7 +2,6 @@ using System.Security.Claims;
 using System.Text;
 using GestionAcademica.Api.Authorization;
 using GestionAcademica.Application;
-using GestionAcademica.Application.Common;
 using GestionAcademica.Infrastructure;
 using GestionAcademica.Infrastructure.Security;
 using GestionAcademica.Shared.Contracts.Constants;

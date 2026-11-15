@@ -32,12 +32,7 @@ public sealed class GetAsignacionesDocentesQueryHandler : IRequestHandler<GetAsi
             if (request.IdPersona.HasValue && request.IdPersona.Value != request.Solicitante.IdPersona)
                 throw new AccesoDenegadoException("No puede consultar cátedras de otro docente.");
 
-            var hoy = DateOnly.FromDateTime(DateTime.Today);
-            query = query.Where(a =>
-                a.IdPersona == request.Solicitante.IdPersona
-                && a.Activo
-                && a.FechaDesde <= hoy
-                && (a.FechaHasta == null || a.FechaHasta >= hoy));
+            query = query.VigentesDe(request.Solicitante.IdPersona);
         }
         else if (!request.Solicitante.EsAdministrativo)
         {
@@ -58,7 +53,7 @@ public sealed class GetAsignacionesDocentesQueryHandler : IRequestHandler<GetAsi
 
     internal static AsignacionDocenteDto ToDto(AsignacionDocente a) =>
         new(a.IdAsignacion, a.IdMateria, a.Materia?.Nombre ?? string.Empty,
-            a.IdPersona, a.Persona is null ? string.Empty : $"{a.Persona.Apellido}, {a.Persona.Nombre}",
+            a.IdPersona, a.Persona is null ? string.Empty : a.Persona.NombreCompleto,
             a.IdComision, a.Comision?.Codigo, a.Cargo, a.FechaDesde, a.FechaHasta, a.Activo);
 }
 
@@ -72,7 +67,7 @@ public sealed class CreateAsignacionDocenteCommandHandler : IRequestHandler<Crea
     public async Task<AsignacionDocenteDto> Handle(CreateAsignacionDocenteCommand command, CancellationToken ct)
     {
         var req = command.Request;
-        await ValidateAsync(req.IdMateria, req.IdPersona, req.IdComision, null, ct);
+        await AsignacionReglas.ValidarAsync(_db, req.IdMateria, req.IdPersona, req.IdComision, null, ct);
 
         var asignacion = new AsignacionDocente
         {
@@ -87,44 +82,49 @@ public sealed class CreateAsignacionDocenteCommandHandler : IRequestHandler<Crea
         _db.AsignacionesDocentes.Add(asignacion);
         await _db.SaveChangesAsync(ct);
 
-        await LoadNavigationsAsync(asignacion, ct);
+        await AsignacionReglas.CargarNavegacionesAsync(_db, asignacion, ct);
         return GetAsignacionesDocentesQueryHandler.ToDto(asignacion);
     }
+}
 
-    private async Task ValidateAsync(int idMateria, int idPersona, int? idComision, int? idAsignacion, CancellationToken ct)
+/// <summary>Reglas compartidas por el alta y la modificación de asignaciones docentes.</summary>
+internal static class AsignacionReglas
+{
+    public static async Task ValidarAsync(
+        IApplicationDbContext db, int idMateria, int idPersona, int? idComision, int? idAsignacion, CancellationToken ct)
     {
-        if (!await _db.Materias.IgnoreQueryFilters().AnyAsync(m => m.IdMateria == idMateria, ct))
+        if (!await db.Materias.IgnoreQueryFilters().AnyAsync(m => m.IdMateria == idMateria, ct))
             throw new NotFoundException($"materia {idMateria}");
-        if (!await _db.Personas.IgnoreQueryFilters().AnyAsync(p => p.IdPersona == idPersona, ct))
+        if (!await db.Personas.IgnoreQueryFilters().AnyAsync(p => p.IdPersona == idPersona, ct))
             throw new NotFoundException($"persona {idPersona}");
 
         if (idComision.HasValue)
         {
-            var comision = await _db.Comisiones.IgnoreQueryFilters()
+            var comision = await db.Comisiones.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(c => c.IdComision == idComision.Value, ct)
                 ?? throw new NotFoundException($"comisión {idComision.Value}");
             if (comision.IdMateria != idMateria)
                 throw new ReglaDeNegocioException("La comisión no pertenece a la materia indicada.");
         }
 
-        var duplicada = await _db.AsignacionesDocentes.IgnoreQueryFilters().AnyAsync(
+        var duplicada = await db.AsignacionesDocentes.IgnoreQueryFilters().AnyAsync(
             a => a.IdMateria == idMateria && a.IdPersona == idPersona && a.IdComision == idComision
                  && (idAsignacion == null || a.IdAsignacion != idAsignacion), ct);
         if (duplicada)
             throw new ReglaDeNegocioException("Ya existe una asignación para ese docente y comisión.");
     }
 
-    private async Task LoadNavigationsAsync(AsignacionDocente asignacion, CancellationToken ct)
+    public static async Task CargarNavegacionesAsync(
+        IApplicationDbContext db, AsignacionDocente asignacion, CancellationToken ct)
     {
-        asignacion.Materia = await _db.Materias.IgnoreQueryFilters()
+        asignacion.Materia = await db.Materias.IgnoreQueryFilters()
             .FirstAsync(m => m.IdMateria == asignacion.IdMateria, ct);
-        asignacion.Persona = await _db.Personas.IgnoreQueryFilters()
+        asignacion.Persona = await db.Personas.IgnoreQueryFilters()
             .FirstAsync(p => p.IdPersona == asignacion.IdPersona, ct);
-        if (asignacion.IdComision.HasValue)
-        {
-            asignacion.Comision = await _db.Comisiones.IgnoreQueryFilters()
-                .FirstOrDefaultAsync(c => c.IdComision == asignacion.IdComision.Value, ct);
-        }
+        asignacion.Comision = asignacion.IdComision.HasValue
+            ? await db.Comisiones.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(c => c.IdComision == asignacion.IdComision.Value, ct)
+            : null;
     }
 }
 
@@ -142,25 +142,8 @@ public sealed class UpdateAsignacionDocenteCommandHandler : IRequestHandler<Upda
             .FirstOrDefaultAsync(a => a.IdAsignacion == command.Id, ct)
             ?? throw new NotFoundException($"asignación {command.Id}");
 
-        if (!await _db.Materias.IgnoreQueryFilters().AnyAsync(m => m.IdMateria == req.IdMateria, ct))
-            throw new NotFoundException($"materia {req.IdMateria}");
-        if (!await _db.Personas.IgnoreQueryFilters().AnyAsync(p => p.IdPersona == req.IdPersona, ct))
-            throw new NotFoundException($"persona {req.IdPersona}");
-
-        if (req.IdComision.HasValue)
-        {
-            var comision = await _db.Comisiones.IgnoreQueryFilters()
-                .FirstOrDefaultAsync(c => c.IdComision == req.IdComision.Value, ct)
-                ?? throw new NotFoundException($"comisión {req.IdComision.Value}");
-            if (comision.IdMateria != req.IdMateria)
-                throw new ReglaDeNegocioException("La comisión no pertenece a la materia indicada.");
-        }
-
-        var duplicada = await _db.AsignacionesDocentes.IgnoreQueryFilters().AnyAsync(
-            a => a.IdMateria == req.IdMateria && a.IdPersona == req.IdPersona && a.IdComision == req.IdComision
-                 && a.IdAsignacion != command.Id, ct);
-        if (duplicada)
-            throw new ReglaDeNegocioException("Ya existe una asignación para ese docente y comisión.");
+        await AsignacionReglas.ValidarAsync(
+            _db, req.IdMateria, req.IdPersona, req.IdComision, command.Id, ct);
 
         asignacion.IdMateria = req.IdMateria;
         asignacion.IdPersona = req.IdPersona;
@@ -172,11 +155,7 @@ public sealed class UpdateAsignacionDocenteCommandHandler : IRequestHandler<Upda
 
         await _db.SaveChangesAsync(ct);
 
-        asignacion.Materia = await _db.Materias.IgnoreQueryFilters().FirstAsync(m => m.IdMateria == asignacion.IdMateria, ct);
-        asignacion.Persona = await _db.Personas.IgnoreQueryFilters().FirstAsync(p => p.IdPersona == asignacion.IdPersona, ct);
-        asignacion.Comision = asignacion.IdComision.HasValue
-            ? await _db.Comisiones.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.IdComision == asignacion.IdComision.Value, ct)
-            : null;
+        await AsignacionReglas.CargarNavegacionesAsync(_db, asignacion, ct);
 
         return GetAsignacionesDocentesQueryHandler.ToDto(asignacion);
     }

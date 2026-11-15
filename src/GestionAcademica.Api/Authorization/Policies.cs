@@ -1,4 +1,5 @@
 using GestionAcademica.Application.Common;
+using GestionAcademica.Shared.Contracts.Constants;
 using Microsoft.AspNetCore.Authorization;
 
 namespace GestionAcademica.Api.Authorization;
@@ -6,9 +7,10 @@ namespace GestionAcademica.Api.Authorization;
 /// <summary>Políticas de autorización basadas en el rol activo del token.</summary>
 public static class Policies
 {
-    public const string Administrativo = "administrativo";
-    public const string Alumno = "alumno";
-    public const string Profesor = "profesor";
+    // El nombre de cada policy coincide con el rol para que el uso en controllers sea legible.
+    public const string Administrativo = AppRoles.Administrativo;
+    public const string Alumno = AppRoles.Alumno;
+    public const string Profesor = AppRoles.Profesor;
     public const string AdministrativoOAlumno = "administrativo_o_alumno";
     public const string AdministrativoOProfesor = "administrativo_o_profesor";
 

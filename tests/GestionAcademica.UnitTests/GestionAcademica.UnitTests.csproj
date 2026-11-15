@@ -18,6 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\GestionAcademica.Application\GestionAcademica.Application.csproj" />
     <ProjectReference Include="..\..\src\GestionAcademica.Domain\GestionAcademica.Domain.csproj" />
     <ProjectReference Include="..\..\src\GestionAcademica.Infrastructure\GestionAcademica.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\GestionAcademica.Shared.Contracts\GestionAcademica.Shared.Contracts.csproj" />

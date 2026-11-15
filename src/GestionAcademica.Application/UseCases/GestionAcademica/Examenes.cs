@@ -77,21 +77,8 @@ public sealed class CreateExamenCommandHandler : IRequestHandler<CreateExamenCom
     public async Task<ExamenDto> Handle(CreateExamenCommand command, CancellationToken ct)
     {
         var req = command.Request;
-        var materia = await _db.Materias.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(m => m.IdMateria == req.IdMateria, ct)
-            ?? throw new NotFoundException($"materia {req.IdMateria}");
-
-        Periodo? periodo = null;
-        if (req.IdPeriodo.HasValue)
-        {
-            periodo = await _db.Periodos.IgnoreQueryFilters()
-                .FirstOrDefaultAsync(p => p.IdPeriodo == req.IdPeriodo.Value, ct)
-                ?? throw new NotFoundException($"período {req.IdPeriodo.Value}");
-
-            if (req.Fecha.Date < periodo.FechaInicio.ToDateTime(TimeOnly.MinValue)
-                || req.Fecha.Date > periodo.FechaFin.ToDateTime(TimeOnly.MinValue))
-                throw new ReglaDeNegocioException("La fecha del examen no está dentro del período indicado.");
-        }
+        var materia = await ExamenReglas.CargarMateriaAsync(_db, req.IdMateria, ct);
+        var periodo = await ExamenReglas.CargarPeriodoValidadoAsync(_db, req.IdPeriodo, req.Fecha, ct);
 
         var examen = new Examen
         {
@@ -123,21 +110,8 @@ public sealed class UpdateExamenCommandHandler : IRequestHandler<UpdateExamenCom
             .FirstOrDefaultAsync(e => e.IdExamen == command.Id, ct)
             ?? throw new NotFoundException($"examen {command.Id}");
 
-        var materia = await _db.Materias.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(m => m.IdMateria == req.IdMateria, ct)
-            ?? throw new NotFoundException($"materia {req.IdMateria}");
-
-        Periodo? periodo = null;
-        if (req.IdPeriodo.HasValue)
-        {
-            periodo = await _db.Periodos.IgnoreQueryFilters()
-                .FirstOrDefaultAsync(p => p.IdPeriodo == req.IdPeriodo.Value, ct)
-                ?? throw new NotFoundException($"período {req.IdPeriodo.Value}");
-
-            if (req.Fecha.Date < periodo.FechaInicio.ToDateTime(TimeOnly.MinValue)
-                || req.Fecha.Date > periodo.FechaFin.ToDateTime(TimeOnly.MinValue))
-                throw new ReglaDeNegocioException("La fecha del examen no está dentro del período indicado.");
-        }
+        var materia = await ExamenReglas.CargarMateriaAsync(_db, req.IdMateria, ct);
+        var periodo = await ExamenReglas.CargarPeriodoValidadoAsync(_db, req.IdPeriodo, req.Fecha, ct);
 
         examen.IdMateria = req.IdMateria;
         examen.IdPeriodo = req.IdPeriodo;
@@ -165,8 +139,45 @@ public sealed class DeleteExamenCommandHandler : IRequestHandler<DeleteExamenCom
             .FirstOrDefaultAsync(e => e.IdExamen == command.Id, ct)
             ?? throw new NotFoundException($"examen {command.Id}");
 
+        // La FK de inscripciones_examen es RESTRICT: borrar la mesa dejaría registros
+        // académicos huérfanos, así que se rechaza con una regla de negocio explícita.
+        var tieneInscriptos = await _db.InscripcionesExamen
+            .AnyAsync(i => i.IdExamen == command.Id, ct);
+
+        if (tieneInscriptos)
+            throw new ReglaDeNegocioException(
+                "No se puede eliminar un examen con alumnos inscriptos.");
+
         _db.Examenes.Remove(examen);
         await _db.SaveChangesAsync(ct);
         return Unit.Value;
+    }
+}
+
+/// <summary>Reglas compartidas por el alta y la modificación de mesas de examen.</summary>
+internal static class ExamenReglas
+{
+    public static async Task<Materia> CargarMateriaAsync(
+        IApplicationDbContext db, int idMateria, CancellationToken ct)
+        => await db.Materias.IgnoreQueryFilters()
+               .FirstOrDefaultAsync(m => m.IdMateria == idMateria, ct)
+           ?? throw new NotFoundException($"materia {idMateria}");
+
+    /// <summary>Carga el período indicado y valida que la fecha del examen caiga dentro de él.</summary>
+    public static async Task<Periodo?> CargarPeriodoValidadoAsync(
+        IApplicationDbContext db, int? idPeriodo, DateTime fecha, CancellationToken ct)
+    {
+        if (!idPeriodo.HasValue)
+            return null;
+
+        var periodo = await db.Periodos.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(p => p.IdPeriodo == idPeriodo.Value, ct)
+            ?? throw new NotFoundException($"período {idPeriodo.Value}");
+
+        if (fecha.Date < periodo.FechaInicio.ToDateTime(TimeOnly.MinValue)
+            || fecha.Date > periodo.FechaFin.ToDateTime(TimeOnly.MinValue))
+            throw new ReglaDeNegocioException("La fecha del examen no está dentro del período indicado.");
+
+        return periodo;
     }
 }

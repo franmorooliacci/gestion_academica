@@ -139,6 +139,63 @@ public sealed class CreateAsignacionDocenteCommandValidator : AbstractValidator<
     }
 }
 
+public sealed class UpdateAsignacionDocenteCommandValidator : AbstractValidator<UpdateAsignacionDocenteCommand>
+{
+    public UpdateAsignacionDocenteCommandValidator()
+    {
+        RuleFor(x => x.Request.IdMateria).GreaterThan(0);
+        RuleFor(x => x.Request.IdPersona).GreaterThan(0);
+        RuleFor(x => x.Request.FechaHasta)
+            .GreaterThanOrEqualTo(x => x.Request.FechaDesde)
+            .When(x => x.Request.FechaHasta.HasValue);
+    }
+}
+
+public sealed class CreateInscripcionCarreraCommandValidator : AbstractValidator<CreateInscripcionCarreraCommand>
+{
+    public CreateInscripcionCarreraCommandValidator()
+    {
+        RuleFor(x => x.Request.IdPersona).GreaterThan(0);
+        RuleFor(x => x.Request.IdCarrera).GreaterThan(0);
+    }
+}
+
+public sealed class ReinscribirCommandValidator : AbstractValidator<ReinscribirCommand>
+{
+    public ReinscribirCommandValidator()
+    {
+        RuleFor(x => x.Request.Anio).InclusiveBetween((short)2000, (short)2100);
+    }
+}
+
+public sealed class UpdateEstadoInscripcionCarreraCommandValidator
+    : AbstractValidator<UpdateEstadoInscripcionCarreraCommand>
+{
+    public UpdateEstadoInscripcionCarreraCommandValidator()
+    {
+        RuleFor(x => x.Request.Estado).IsInEnum();
+    }
+}
+
+public sealed class RefreshTokenCommandValidator : AbstractValidator<RefreshTokenCommand>
+{
+    public RefreshTokenCommandValidator()
+    {
+        RuleFor(x => x.PersonaId).GreaterThan(0);
+        RuleFor(x => x.Client).IsInEnum();
+    }
+}
+
+public sealed class SwitchRoleCommandValidator : AbstractValidator<SwitchRoleCommand>
+{
+    public SwitchRoleCommandValidator()
+    {
+        RuleFor(x => x.PersonaId).GreaterThan(0);
+        RuleFor(x => x.Role).NotEmpty();
+        RuleFor(x => x.Client).IsInEnum();
+    }
+}
+
 public sealed class CreateCorrelatividadCommandValidator : AbstractValidator<CreateCorrelatividadCommand>
 {
     public CreateCorrelatividadCommandValidator()

@@ -17,6 +17,11 @@ public sealed class CertificadoPdfGenerator : ICertificadoPdfGenerator
 {
     public byte[] Generar(CertificadoPdfModel model)
     {
+        // La fecha viaja y se persiste en UTC; acá, en el borde de renderizado, se pasa
+        // una única vez a la zona del servidor para que el PDF muestre la hora del usuario.
+        if (model.FechaGeneracion.Kind == DateTimeKind.Utc)
+            model = model with { FechaGeneracion = model.FechaGeneracion.ToLocalTime() };
+
         var qr = GenerarQr(model.UrlValidacion);
 
         return Document.Create(document =>

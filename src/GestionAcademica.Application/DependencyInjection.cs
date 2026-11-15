@@ -1,6 +1,7 @@
 using System.Reflection;
 using FluentValidation;
 using GestionAcademica.Application.Common.Behaviors;
+using GestionAcademica.Application.Interfaces;
 using GestionAcademica.Application.Services;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;

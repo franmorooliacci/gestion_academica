@@ -3,6 +3,7 @@ using GestionAcademica.Application.Interfaces;
 using GestionAcademica.Application.Models;
 using GestionAcademica.Domain.Entities;
 using GestionAcademica.Domain.Exceptions;
+using GestionAcademica.Domain.Services;
 using GestionAcademica.Shared.Contracts.DTOs;
 using GestionAcademica.Shared.Contracts.Enums;
 using GestionAcademica.Shared.Contracts.Serialization;
@@ -48,7 +49,7 @@ public sealed class GetCertificadosQueryHandler
             c.IdCertificado,
             c.IdInscripcionCarrera,
             ic?.IdPersona ?? 0,
-            ic?.Persona is null ? string.Empty : $"{ic.Persona.Apellido}, {ic.Persona.Nombre}",
+            ic?.Persona is null ? string.Empty : ic.Persona.NombreCompleto,
             ic?.IdCarrera ?? 0,
             ic?.Carrera?.Nombre ?? string.Empty,
             c.Tipo,
@@ -107,7 +108,7 @@ public sealed class ValidarCertificadoQueryHandler
         return new ValidacionCertificadoDto(
             true,
             codigo,
-            ic.Persona is null ? null : $"{ic.Persona.Apellido}, {ic.Persona.Nombre}",
+            ic.Persona?.NombreCompleto,
             ic.Carrera?.Nombre,
             certificado.Tipo,
             certificado.FechaGeneracion);
@@ -159,9 +160,6 @@ public sealed record GenerarCertificadoCommand(GenerarCertificadoRequest Request
 public sealed class GenerarCertificadoCommandHandler
     : IRequestHandler<GenerarCertificadoCommand, CertificadoDto>
 {
-    /// <summary>Nota mínima de final aprobatoria (misma regla que el cierre de actas).</summary>
-    private const decimal NotaAprobatoria = 4m;
-
     private readonly IApplicationDbContext _db;
     private readonly ICertificadoPdfGenerator _pdf;
     private readonly ICertificadoFileStorage _storage;
@@ -200,13 +198,14 @@ public sealed class GenerarCertificadoCommandHandler
             _ => throw new ReglaDeNegocioException("Tipo de certificado inválido."),
         };
 
-        var ahora = DateTime.Now;
+        // UTC en todo el backend; la conversión a la zona del usuario se hace al renderizar.
+        var ahora = DateTime.UtcNow;
         var codigo = Guid.NewGuid().ToString("N").ToUpperInvariant();
         var modelo = new CertificadoPdfModel(
             req.Tipo,
             codigo,
             $"{_settings.UrlPublicaBase.TrimEnd('/')}/api/certificados/validar/{codigo}",
-            $"{inscripcion.Persona.Apellido}, {inscripcion.Persona.Nombre}",
+            inscripcion.Persona.NombreCompleto,
             inscripcion.Persona.Dni,
             inscripcion.Persona.Email,
             inscripcion.Carrera.Nombre,
@@ -265,11 +264,14 @@ public sealed class GenerarCertificadoCommandHandler
 
         var finales = await _db.InscripcionesExamen.AsNoTracking()
             .Include(i => i.Examen)
-            .Where(i => i.IdInscripcionCarrera == inscripcion.IdInscripcionCarrera
-                        && i.Nota != null && i.Nota >= NotaAprobatoria)
+            .Where(i => i.IdInscripcionCarrera == inscripcion.IdInscripcionCarrera)
+            .Where(EstadoAcademicoService.FinalAprobado)
             .ToListAsync(ct);
 
+        // El historial no depende del borrado lógico: una materia o comisión desactivada
+        // sigue contando para el alumno que ya la cursó.
         var cursadas = await _db.InscripcionesComision.AsNoTracking()
+            .IgnoreQueryFilters()
             .Include(i => i.Comision)
             .Where(i => i.IdInscripcionCarrera == inscripcion.IdInscripcionCarrera
                         && i.Estado != EstadoInscripcionComision.Baja)
@@ -283,7 +285,7 @@ public sealed class GenerarCertificadoCommandHandler
                 g => g.OrderByDescending(f => f.Nota).ThenByDescending(f => f.Examen.Fecha).First());
 
         var regularizadas = cursadas
-            .Where(c => c.Condicion == CondicionCursada.Regular)
+            .Where(EstadoAcademicoService.EstaRegularizada)
             .Select(c => c.Comision.IdMateria)
             .ToHashSet();
 
@@ -322,7 +324,10 @@ public sealed class GenerarCertificadoCommandHandler
     private async Task<IReadOnlyList<CertificadoMateriaPdf>> MateriasAlumnoRegularAsync(
         InscripcionCarrera inscripcion, CancellationToken ct)
     {
+        // Igual que el analítico: que la materia o el período se hayan desactivado no
+        // convierte en inexistente la cursada vigente del alumno.
         var cursadas = await _db.InscripcionesComision.AsNoTracking()
+            .IgnoreQueryFilters()
             .Include(i => i.Comision).ThenInclude(c => c.Materia)
             .Include(i => i.Comision).ThenInclude(c => c.Periodo)
             .Where(i => i.IdInscripcionCarrera == inscripcion.IdInscripcionCarrera
@@ -346,7 +351,7 @@ public sealed class GenerarCertificadoCommandHandler
                 c.Comision.Materia.Codigo,
                 c.Comision.Materia.Nombre,
                 c.Comision.Materia.AnioEnCarrera,
-                c.Condicion == CondicionCursada.Regular
+                EstadoAcademicoService.EstaRegularizada(c)
                     ? EstadoMateriaCertificado.Regular
                     : EstadoMateriaCertificado.EnCurso,
                 null,

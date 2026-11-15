@@ -1,6 +1,7 @@
 using GestionAcademica.Domain.Entities;
 using GestionAcademica.Domain.Exceptions;
 using GestionAcademica.Infrastructure.Persistence;
+using GestionAcademica.Infrastructure.Services;
 using GestionAcademica.Shared.Contracts.Enums;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -56,20 +57,36 @@ public sealed class InscripcionComisionConcurrencyTests
     }
 
     [Fact]
-    public async Task Baja_promueve_al_primero_en_espera()
+    public async Task Baja_promueve_al_en_espera_mas_antiguo_aunque_tenga_id_mayor()
     {
-        var (idComision, idsInscripcion) = await PrepararEscenarioAsync(cupo: 1, espera: 1, alumnos: 2);
+        var (idComision, idsInscripcion) = await PrepararEscenarioAsync(cupo: 1, espera: 2, alumnos: 3);
 
-        var primero = await InscribirAsync(idsInscripcion[0], idComision);
-        var segundo = await InscribirAsync(idsInscripcion[1], idComision);
-
-        Assert.Equal(EstadoInscripcionComision.Inscripto, primero.Inscripcion!.Estado);
-        Assert.Equal(EstadoInscripcionComision.EnEspera, segundo.Inscripcion!.Estado);
+        var ahora = DateTime.UtcNow;
+        int idInscripto;
 
         await using (var db = _fixture.CreateContext())
         {
-            var service = new InscripcionComisionService(db);
-            await service.DarDeBajaAsync(primero.Inscripcion.IdInscripcionComision, CancellationToken.None);
+            // Se inserta primero el "en espera" más nuevo (id menor) y después el más antiguo
+            // (id mayor): así el orden por fecha no coincide con el orden por id.
+            var inscripto = Cursada(idsInscripcion[0], idComision, EstadoInscripcionComision.Inscripto, ahora.AddHours(-3));
+            var esperaNueva = Cursada(idsInscripcion[1], idComision, EstadoInscripcionComision.EnEspera, ahora.AddHours(-1));
+            var esperaVieja = Cursada(idsInscripcion[2], idComision, EstadoInscripcionComision.EnEspera, ahora.AddHours(-2));
+
+            db.InscripcionesComision.Add(inscripto);
+            await db.SaveChangesAsync();
+            db.InscripcionesComision.Add(esperaNueva);
+            await db.SaveChangesAsync();
+            db.InscripcionesComision.Add(esperaVieja);
+            await db.SaveChangesAsync();
+
+            Assert.True(esperaVieja.IdInscripcionComision > esperaNueva.IdInscripcionComision);
+            idInscripto = inscripto.IdInscripcionComision;
+        }
+
+        await using (var db = _fixture.CreateContext())
+        {
+            await new InscripcionComisionService(db)
+                .DarDeBajaAsync(idInscripto, CancellationToken.None);
         }
 
         await using var verificacion = _fixture.CreateContext();
@@ -78,8 +95,20 @@ public sealed class InscripcionComisionConcurrencyTests
             .ToDictionaryAsync(i => i.IdInscripcionCarrera, i => i.Estado);
 
         Assert.Equal(EstadoInscripcionComision.Baja, estados[idsInscripcion[0]]);
-        Assert.Equal(EstadoInscripcionComision.Inscripto, estados[idsInscripcion[1]]);
+        // Se promueve por fecha de inscripción, no por id.
+        Assert.Equal(EstadoInscripcionComision.Inscripto, estados[idsInscripcion[2]]);
+        Assert.Equal(EstadoInscripcionComision.EnEspera, estados[idsInscripcion[1]]);
     }
+
+    private static InscripcionComision Cursada(
+        int idInscripcionCarrera, int idComision, EstadoInscripcionComision estado, DateTime fecha)
+        => new()
+        {
+            IdInscripcionCarrera = idInscripcionCarrera,
+            IdComision = idComision,
+            Estado = estado,
+            FechaInscripcion = fecha,
+        };
 
     // ---------- Helpers ----------
 

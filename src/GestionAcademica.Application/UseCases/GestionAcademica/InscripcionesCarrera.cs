@@ -52,7 +52,7 @@ public sealed class GetInscripcionesCarreraQueryHandler : IRequestHandler<GetIns
     internal static InscripcionCarreraDto ToDto(InscripcionCarrera ic) => new(
         ic.IdInscripcionCarrera,
         ic.IdPersona,
-        ic.Persona is null ? string.Empty : $"{ic.Persona.Apellido}, {ic.Persona.Nombre}",
+        ic.Persona is null ? string.Empty : ic.Persona.NombreCompleto,
         ic.IdCarrera,
         ic.Carrera?.Nombre ?? string.Empty,
         ic.FechaInscripcion,

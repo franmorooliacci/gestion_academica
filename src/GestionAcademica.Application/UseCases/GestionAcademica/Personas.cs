@@ -37,29 +37,47 @@ public sealed class GetPersonasQueryHandler : IRequestHandler<GetPersonasQuery, 
     }
 }
 
-internal static class PersonaMapper
+internal static class PersonaReglas
 {
-    public static PersonaDto ToDto(Persona p) => new(
-        p.IdPersona,
-        p.Nombre,
-        p.Apellido,
-        p.Dni,
-        p.Sexo,
-        p.FechaNacimiento,
-        p.Telefono,
-        p.Domicilio,
-        p.Email,
-        p.Username,
-        p.Activo,
-        p.PersonaRoles
-            .Where(pr => pr.Activo && pr.Rol is not null)
-            .Select(pr => new RolDto(pr.Rol.IdRol, pr.Rol.Nombre))
-            .DistinctBy(r => r.Id)
-            .ToList(),
-        p.InscripcionesCarrera
-            .Where(ic => ic.Carrera is not null)
-            .Select(ic => new CarreraActivaDto(ic.IdInscripcionCarrera, ic.IdCarrera, ic.Carrera.Nombre, ic.Estado))
-            .ToList());
+    public static async Task EnsureUniquenessAsync(
+        IApplicationDbContext db, string dni, string email, string username, int? excludeId, CancellationToken ct)
+    {
+        if (await db.Personas.IgnoreQueryFilters().AnyAsync(p => p.Dni == dni && (excludeId == null || p.IdPersona != excludeId), ct))
+            throw new ReglaDeNegocioException($"Ya existe una persona con DNI '{dni}'.");
+        if (await db.Personas.IgnoreQueryFilters().AnyAsync(p => p.Email == email && (excludeId == null || p.IdPersona != excludeId), ct))
+            throw new ReglaDeNegocioException($"Ya existe una persona con email '{email}'.");
+        if (await db.Personas.IgnoreQueryFilters().AnyAsync(p => p.Username == username && (excludeId == null || p.IdPersona != excludeId), ct))
+            throw new ReglaDeNegocioException($"Ya existe una persona con usuario '{username}'.");
+    }
+
+    /// <summary>
+    /// Sincroniza los roles de la persona: activa los indicados, desactiva el resto y
+    /// valida que los roles nuevos existan. <c>null</c> significa "no modificar".
+    /// </summary>
+    public static async Task SyncRolesAsync(
+        IApplicationDbContext db, int idPersona, IReadOnlyList<int>? idsRoles, CancellationToken ct)
+    {
+        var target = (idsRoles ?? Array.Empty<int>()).Distinct().ToHashSet();
+        var existentes = await db.PersonasRoles.IgnoreQueryFilters()
+            .Where(pr => pr.IdPersona == idPersona)
+            .ToListAsync(ct);
+
+        foreach (var pr in existentes)
+        {
+            var activo = target.Contains(pr.IdRol);
+            if (pr.Activo != activo) pr.Activo = activo;
+        }
+
+        var existentesIds = existentes.Select(pr => pr.IdRol).ToHashSet();
+        foreach (var idRol in target.Where(id => !existentesIds.Contains(id)))
+        {
+            if (!await db.Roles.IgnoreQueryFilters().AnyAsync(r => r.IdRol == idRol, ct))
+                throw new NotFoundException($"rol {idRol}");
+            db.PersonasRoles.Add(new PersonaRol { IdPersona = idPersona, IdRol = idRol, Activo = true });
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
 }
 
 public sealed record GetPersonaByIdQuery(int Id) : IRequest<PersonaDto>;
@@ -95,7 +113,7 @@ public sealed class CreatePersonaCommandHandler : IRequestHandler<CreatePersonaC
     public async Task<PersonaDto> Handle(CreatePersonaCommand command, CancellationToken ct)
     {
         var req = command.Request;
-        await EnsureUniquenessAsync(req.Dni, req.Email, req.Username, null, ct);
+        await PersonaReglas.EnsureUniquenessAsync(_db, req.Dni, req.Email, req.Username, null, ct);
 
         var idRolAdministrativo = await RolAdministrativo.GetIdAsync(_db, ct);
         RoleAssignmentPolicy.ValidarAlta(req.IdsRoles, idRolAdministrativo);
@@ -118,52 +136,9 @@ public sealed class CreatePersonaCommandHandler : IRequestHandler<CreatePersonaC
         _db.Personas.Add(persona);
         await _db.SaveChangesAsync(ct);
 
-        await SyncRolesAsync(persona.IdPersona, req.IdsRoles, ct);
+        await PersonaReglas.SyncRolesAsync(_db, persona.IdPersona, req.IdsRoles, ct);
 
-        return await LoadDtoAsync(persona.IdPersona, ct);
-    }
-
-    private async Task EnsureUniquenessAsync(string dni, string email, string username, int? excludeId, CancellationToken ct)
-    {
-        if (await _db.Personas.IgnoreQueryFilters().AnyAsync(p => p.Dni == dni && (excludeId == null || p.IdPersona != excludeId), ct))
-            throw new ReglaDeNegocioException($"Ya existe una persona con DNI '{dni}'.");
-        if (await _db.Personas.IgnoreQueryFilters().AnyAsync(p => p.Email == email && (excludeId == null || p.IdPersona != excludeId), ct))
-            throw new ReglaDeNegocioException($"Ya existe una persona con email '{email}'.");
-        if (await _db.Personas.IgnoreQueryFilters().AnyAsync(p => p.Username == username && (excludeId == null || p.IdPersona != excludeId), ct))
-            throw new ReglaDeNegocioException($"Ya existe una persona con usuario '{username}'.");
-    }
-
-    private async Task SyncRolesAsync(int idPersona, IReadOnlyList<int>? idsRoles, CancellationToken ct)
-    {
-        var target = (idsRoles ?? Array.Empty<int>()).Distinct().ToHashSet();
-        var existentes = await _db.PersonasRoles.IgnoreQueryFilters()
-            .Where(pr => pr.IdPersona == idPersona)
-            .ToListAsync(ct);
-
-        foreach (var pr in existentes)
-        {
-            var activo = target.Contains(pr.IdRol);
-            if (pr.Activo != activo) pr.Activo = activo;
-        }
-
-        var existentesIds = existentes.Select(pr => pr.IdRol).ToHashSet();
-        foreach (var idRol in target.Where(id => !existentesIds.Contains(id)))
-        {
-            if (!await _db.Roles.IgnoreQueryFilters().AnyAsync(r => r.IdRol == idRol, ct))
-                throw new NotFoundException($"rol {idRol}");
-            _db.PersonasRoles.Add(new PersonaRol { IdPersona = idPersona, IdRol = idRol, Activo = true });
-        }
-
-        await _db.SaveChangesAsync(ct);
-    }
-
-    private async Task<PersonaDto> LoadDtoAsync(int idPersona, CancellationToken ct)
-    {
-        var persona = await _db.Personas.IgnoreQueryFilters().AsNoTracking()
-            .Include(p => p.PersonaRoles).ThenInclude(pr => pr.Rol)
-            .Include(p => p.InscripcionesCarrera).ThenInclude(ic => ic.Carrera)
-            .FirstAsync(p => p.IdPersona == idPersona, ct);
-        return PersonaMapper.ToDto(persona);
+        return await PersonaMapper.LoadDtoAsync(_db, persona.IdPersona, ct);
     }
 }
 
@@ -193,12 +168,7 @@ public sealed class UpdatePersonaCommandHandler : IRequestHandler<UpdatePersonaC
         RoleAssignmentPolicy.ValidarActualizacion(
             tieneRolAdministrativo, req.IdsRoles, rolesActuales, idRolAdministrativo);
 
-        if (await _db.Personas.IgnoreQueryFilters().AnyAsync(p => p.Dni == req.Dni && p.IdPersona != command.Id, ct))
-            throw new ReglaDeNegocioException($"Ya existe una persona con DNI '{req.Dni}'.");
-        if (await _db.Personas.IgnoreQueryFilters().AnyAsync(p => p.Email == req.Email && p.IdPersona != command.Id, ct))
-            throw new ReglaDeNegocioException($"Ya existe una persona con email '{req.Email}'.");
-        if (await _db.Personas.IgnoreQueryFilters().AnyAsync(p => p.Username == req.Username && p.IdPersona != command.Id, ct))
-            throw new ReglaDeNegocioException($"Ya existe una persona con usuario '{req.Username}'.");
+        await PersonaReglas.EnsureUniquenessAsync(_db, req.Dni, req.Email, req.Username, command.Id, ct);
 
         persona.Nombre = req.Nombre;
         persona.Apellido = req.Apellido;
@@ -213,37 +183,9 @@ public sealed class UpdatePersonaCommandHandler : IRequestHandler<UpdatePersonaC
         await _db.SaveChangesAsync(ct);
 
         if (req.IdsRoles is not null)
-            await SyncRolesAsync(persona.IdPersona, req.IdsRoles, ct);
+            await PersonaReglas.SyncRolesAsync(_db, persona.IdPersona, req.IdsRoles, ct);
 
-        var updated = await _db.Personas.IgnoreQueryFilters().AsNoTracking()
-            .Include(p => p.PersonaRoles).ThenInclude(pr => pr.Rol)
-            .Include(p => p.InscripcionesCarrera).ThenInclude(ic => ic.Carrera)
-            .FirstAsync(p => p.IdPersona == persona.IdPersona, ct);
-        return PersonaMapper.ToDto(updated);
-    }
-
-    private async Task SyncRolesAsync(int idPersona, IReadOnlyList<int>? idsRoles, CancellationToken ct)
-    {
-        var target = (idsRoles ?? Array.Empty<int>()).Distinct().ToHashSet();
-        var existentes = await _db.PersonasRoles.IgnoreQueryFilters()
-            .Where(pr => pr.IdPersona == idPersona)
-            .ToListAsync(ct);
-
-        foreach (var pr in existentes)
-        {
-            var activo = target.Contains(pr.IdRol);
-            if (pr.Activo != activo) pr.Activo = activo;
-        }
-
-        var existentesIds = existentes.Select(pr => pr.IdRol).ToHashSet();
-        foreach (var idRol in target.Where(id => !existentesIds.Contains(id)))
-        {
-            if (!await _db.Roles.IgnoreQueryFilters().AnyAsync(r => r.IdRol == idRol, ct))
-                throw new NotFoundException($"rol {idRol}");
-            _db.PersonasRoles.Add(new PersonaRol { IdPersona = idPersona, IdRol = idRol, Activo = true });
-        }
-
-        await _db.SaveChangesAsync(ct);
+        return await PersonaMapper.LoadDtoAsync(_db, persona.IdPersona, ct);
     }
 }
 

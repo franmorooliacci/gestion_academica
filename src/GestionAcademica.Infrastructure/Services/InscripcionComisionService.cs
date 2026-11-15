@@ -2,10 +2,11 @@ using GestionAcademica.Application.Interfaces;
 using GestionAcademica.Domain.Entities;
 using GestionAcademica.Domain.Exceptions;
 using GestionAcademica.Domain.Services;
+using GestionAcademica.Infrastructure.Persistence;
 using GestionAcademica.Shared.Contracts.Enums;
 using Microsoft.EntityFrameworkCore;
 
-namespace GestionAcademica.Infrastructure.Persistence;
+namespace GestionAcademica.Infrastructure.Services;
 
 /// <summary>
 /// Implementación transaccional de la inscripción a comisiones. Usa bloqueo pesimista

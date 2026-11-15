@@ -87,7 +87,7 @@ public sealed class GetInscripcionesComisionQueryHandler : IRequestHandler<GetIn
         i.IdComision,
         i.Comision?.Codigo ?? string.Empty,
         i.Comision?.Materia?.Nombre ?? string.Empty,
-        i.InscripcionCarrera?.Persona is null ? string.Empty : $"{i.InscripcionCarrera.Persona.Apellido}, {i.InscripcionCarrera.Persona.Nombre}",
+        i.InscripcionCarrera?.Persona is null ? string.Empty : i.InscripcionCarrera.Persona.NombreCompleto,
         i.Estado,
         i.Condicion,
         i.FechaInscripcion);
@@ -98,9 +98,6 @@ public sealed record CreateInscripcionComisionCommand(CrearInscripcionComisionRe
 
 public sealed class CreateInscripcionComisionCommandHandler : IRequestHandler<CreateInscripcionComisionCommand, InscripcionComisionDto>
 {
-    /// <summary>Nota mínima (final) que se considera aprobatoria para satisfacer requisitos 'aprobada'.</summary>
-    private const decimal NotaAprobatoria = 4m;
-
     private readonly IApplicationDbContext _db;
     private readonly IInscripcionComisionService _service;
 
@@ -149,7 +146,7 @@ public sealed class CreateInscripcionComisionCommandHandler : IRequestHandler<Cr
             req.IdComision,
             comision.Codigo,
             comision.Materia.Nombre,
-            $"{inscripcionCarrera.Persona.Apellido}, {inscripcionCarrera.Persona.Nombre}",
+            inscripcionCarrera.Persona.NombreCompleto,
             inscripcion.Estado,
             inscripcion.Condicion,
             inscripcion.FechaInscripcion);
@@ -157,7 +154,10 @@ public sealed class CreateInscripcionComisionCommandHandler : IRequestHandler<Cr
 
     private async Task ValidarCorrelatividadesAsync(int idMateria, InscripcionCarrera inscripcionCarrera, CancellationToken ct)
     {
+        // Ignora el soft delete para conservar el nombre de la materia requisito en el
+        // mensaje de error aunque ya esté desactivada.
         var requisitos = await _db.Correlatividades.AsNoTracking()
+            .IgnoreQueryFilters()
             .Include(c => c.MateriaRequisito)
             .Where(c => c.IdMateria == idMateria)
             .ToListAsync(ct);
@@ -168,8 +168,8 @@ public sealed class CreateInscripcionComisionCommandHandler : IRequestHandler<Cr
         // Materias regularizadas por el alumno. Se resuelven las comisiones ignorando el
         // soft-delete para no perder regularizaciones de comisiones ya desactivadas.
         var comisionesRegularizadas = await _db.InscripcionesComision.AsNoTracking()
-            .Where(i => i.IdInscripcionCarrera == inscripcionCarrera.IdInscripcionCarrera
-                        && i.Condicion == CondicionCursada.Regular)
+            .Where(i => i.IdInscripcionCarrera == inscripcionCarrera.IdInscripcionCarrera)
+            .Where(EstadoAcademicoService.Regularizada)
             .Select(i => i.IdComision)
             .Distinct()
             .ToListAsync(ct);
@@ -181,8 +181,8 @@ public sealed class CreateInscripcionComisionCommandHandler : IRequestHandler<Cr
 
         // Materias aprobadas (nota de final aprobatoria) por el alumno.
         var aprobadas = await _db.InscripcionesExamen.AsNoTracking()
-            .Where(ie => ie.IdInscripcionCarrera == inscripcionCarrera.IdInscripcionCarrera
-                         && ie.Nota != null && ie.Nota >= NotaAprobatoria)
+            .Where(ie => ie.IdInscripcionCarrera == inscripcionCarrera.IdInscripcionCarrera)
+            .Where(EstadoAcademicoService.FinalAprobado)
             .Select(ie => ie.Examen.IdMateria)
             .ToHashSetAsync(ct);
 

@@ -7,15 +7,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GestionAcademica.Application.Services;
 
-public interface IUserProfileService
-{
-    Task<UserDto> BuildAsync(
-        int personaId,
-        string? activeRole,
-        ClientApp? client = null,
-        CancellationToken ct = default);
-}
-
 /// <summary>Construye el perfil completo del usuario (roles + carreras) usado por login/me/switch-role.</summary>
 public sealed class UserProfileService : IUserProfileService
 {
@@ -49,14 +40,7 @@ public sealed class UserProfileService : IUserProfileService
         if (client.HasValue)
             roles = RoleScope.Filtrar(roles, client.Value);
 
-        var carreras = persona.InscripcionesCarrera
-            .Where(ic => ic.Carrera is not null)
-            .Select(ic => new CarreraActivaDto(
-                ic.IdInscripcionCarrera,
-                ic.IdCarrera,
-                ic.Carrera.Nombre,
-                ic.Estado))
-            .ToList();
+        var carreras = PersonaMapper.ToCarreras(persona.InscripcionesCarrera);
 
         var resolved = activeRole;
         if (string.IsNullOrWhiteSpace(resolved)

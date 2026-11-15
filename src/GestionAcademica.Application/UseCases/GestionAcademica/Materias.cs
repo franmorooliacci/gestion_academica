@@ -56,11 +56,7 @@ public sealed class CreateMateriaCommandHandler : IRequestHandler<CreateMateriaC
     public async Task<MateriaDto> Handle(CreateMateriaCommand command, CancellationToken ct)
     {
         var req = command.Request;
-        if (!await _db.Carreras.IgnoreQueryFilters().AnyAsync(c => c.IdCarrera == req.IdCarrera, ct))
-            throw new NotFoundException($"carrera {req.IdCarrera}");
-
-        if (await _db.Materias.IgnoreQueryFilters().AnyAsync(m => m.IdCarrera == req.IdCarrera && m.Codigo == req.Codigo, ct))
-            throw new ReglaDeNegocioException($"Ya existe la materia con código '{req.Codigo}' en esa carrera.");
+        await MateriaReglas.ValidarAsync(_db, req.IdCarrera, req.Codigo, null, ct);
 
         var materia = new Materia
         {
@@ -92,9 +88,7 @@ public sealed class UpdateMateriaCommandHandler : IRequestHandler<UpdateMateriaC
             .FirstOrDefaultAsync(m => m.IdMateria == command.Id, ct)
             ?? throw new NotFoundException($"materia {command.Id}");
 
-        if (await _db.Materias.IgnoreQueryFilters().AnyAsync(
-                m => m.IdCarrera == req.IdCarrera && m.Codigo == req.Codigo && m.IdMateria != command.Id, ct))
-            throw new ReglaDeNegocioException($"Ya existe la materia con código '{req.Codigo}' en esa carrera.");
+        await MateriaReglas.ValidarAsync(_db, req.IdCarrera, req.Codigo, command.Id, ct);
 
         materia.IdCarrera = req.IdCarrera;
         materia.Codigo = req.Codigo;
@@ -125,5 +119,22 @@ public sealed class DeleteMateriaCommandHandler : IRequestHandler<DeleteMateriaC
         materia.Activa = false;
         await _db.SaveChangesAsync(ct);
         return Unit.Value;
+    }
+}
+
+/// <summary>Reglas compartidas por el alta y la modificación de materias.</summary>
+internal static class MateriaReglas
+{
+    public static async Task ValidarAsync(
+        IApplicationDbContext db, int idCarrera, string codigo, int? idMateria, CancellationToken ct)
+    {
+        if (!await db.Carreras.IgnoreQueryFilters().AnyAsync(c => c.IdCarrera == idCarrera, ct))
+            throw new NotFoundException($"carrera {idCarrera}");
+
+        var existe = await db.Materias.IgnoreQueryFilters().AnyAsync(
+            m => m.IdCarrera == idCarrera && m.Codigo == codigo
+                 && (idMateria == null || m.IdMateria != idMateria), ct);
+        if (existe)
+            throw new ReglaDeNegocioException($"Ya existe la materia con código '{codigo}' en esa carrera.");
     }
 }

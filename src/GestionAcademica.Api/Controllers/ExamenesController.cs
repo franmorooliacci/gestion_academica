@@ -54,7 +54,7 @@ public sealed class ExamenesController : ApiControllerBase
     [Authorize]
     public async Task<ActionResult<List<InscripcionExamenDto>>> GetInscripciones(int id, CancellationToken ct)
         => Ok(await _sender.Send(
-            new GetInscripcionesExamenQuery(id, null, SolicitanteActual), ct));
+            new GetInscripcionesExamenQuery(id, SolicitanteActual), ct));
 
     [HttpPost("{id:int}/inscripciones")]
     [Authorize(Policy = Policies.Alumno)]

@@ -54,11 +54,7 @@ public sealed class CreatePeriodoCommandHandler : IRequestHandler<CreatePeriodoC
     public async Task<PeriodoDto> Handle(CreatePeriodoCommand command, CancellationToken ct)
     {
         var req = command.Request;
-        if (req.FechaFin < req.FechaInicio)
-            throw new ReglaDeNegocioException("La fecha de fin no puede ser anterior a la de inicio.");
-
-        if (await _db.Periodos.IgnoreQueryFilters().AnyAsync(p => p.Anio == req.Anio && p.Tipo == req.Tipo, ct))
-            throw new ReglaDeNegocioException($"Ya existe un período {req.Tipo} para el año {req.Anio}.");
+        await PeriodoReglas.ValidarAsync(_db, req.Anio, req.Tipo, req.FechaInicio, req.FechaFin, null, ct);
 
         var periodo = new Periodo
         {
@@ -90,12 +86,8 @@ public sealed class UpdatePeriodoCommandHandler : IRequestHandler<UpdatePeriodoC
             .FirstOrDefaultAsync(p => p.IdPeriodo == command.Id, ct)
             ?? throw new NotFoundException($"período {command.Id}");
 
-        if (req.FechaFin < req.FechaInicio)
-            throw new ReglaDeNegocioException("La fecha de fin no puede ser anterior a la de inicio.");
-
-        if (await _db.Periodos.IgnoreQueryFilters().AnyAsync(
-                p => p.Anio == req.Anio && p.Tipo == req.Tipo && p.IdPeriodo != command.Id, ct))
-            throw new ReglaDeNegocioException($"Ya existe un período {req.Tipo} para el año {req.Anio}.");
+        await PeriodoReglas.ValidarAsync(
+            _db, req.Anio, req.Tipo, req.FechaInicio, req.FechaFin, command.Id, ct);
 
         periodo.Anio = req.Anio;
         periodo.Tipo = req.Tipo;
@@ -145,5 +137,23 @@ public sealed class DeletePeriodoCommandHandler : IRequestHandler<DeletePeriodoC
         periodo.Activo = false;
         await _db.SaveChangesAsync(ct);
         return Unit.Value;
+    }
+}
+
+/// <summary>Reglas compartidas por el alta y la modificación de períodos.</summary>
+internal static class PeriodoReglas
+{
+    public static async Task ValidarAsync(
+        IApplicationDbContext db, short anio, Shared.Contracts.Enums.TipoPeriodo tipo,
+        DateOnly fechaInicio, DateOnly fechaFin, int? idPeriodo, CancellationToken ct)
+    {
+        if (fechaFin < fechaInicio)
+            throw new ReglaDeNegocioException("La fecha de fin no puede ser anterior a la de inicio.");
+
+        var existe = await db.Periodos.IgnoreQueryFilters().AnyAsync(
+            p => p.Anio == anio && p.Tipo == tipo
+                 && (idPeriodo == null || p.IdPeriodo != idPeriodo), ct);
+        if (existe)
+            throw new ReglaDeNegocioException($"Ya existe un período {tipo} para el año {anio}.");
     }
 }

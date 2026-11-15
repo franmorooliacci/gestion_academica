@@ -2,6 +2,7 @@ using GestionAcademica.Application.Common;
 using GestionAcademica.Application.Interfaces;
 using GestionAcademica.Domain.Entities;
 using GestionAcademica.Domain.Exceptions;
+using GestionAcademica.Domain.Services;
 using GestionAcademica.Shared.Contracts.DTOs;
 using GestionAcademica.Shared.Contracts.Enums;
 using MediatR;
@@ -9,10 +10,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GestionAcademica.Application.UseCases.GestionAcademica;
 
-public sealed record GetInscripcionesExamenQuery(
-    int? IdExamen,
-    int? IdInscripcionCarrera,
-    Solicitante Solicitante) : IRequest<List<InscripcionExamenDto>>;
+public sealed record GetInscripcionesExamenQuery(int? IdExamen, Solicitante Solicitante)
+    : IRequest<List<InscripcionExamenDto>>;
 
 public sealed class GetInscripcionesExamenQueryHandler : IRequestHandler<GetInscripcionesExamenQuery, List<InscripcionExamenDto>>
 {
@@ -32,9 +31,6 @@ public sealed class GetInscripcionesExamenQueryHandler : IRequestHandler<GetInsc
                 .Where(ic => ic.IdPersona == request.Solicitante.IdPersona)
                 .Select(ic => ic.IdInscripcionCarrera)
                 .ToListAsync(ct);
-
-            if (request.IdInscripcionCarrera.HasValue && !propias.Contains(request.IdInscripcionCarrera.Value))
-                throw new AccesoDenegadoException("No puede consultar inscripciones de otra persona.");
 
             query = query.Where(i => propias.Contains(i.IdInscripcionCarrera));
         }
@@ -65,8 +61,6 @@ public sealed class GetInscripcionesExamenQueryHandler : IRequestHandler<GetInsc
 
         if (request.IdExamen.HasValue)
             query = query.Where(i => i.IdExamen == request.IdExamen.Value);
-        if (request.IdInscripcionCarrera.HasValue)
-            query = query.Where(i => i.IdInscripcionCarrera == request.IdInscripcionCarrera.Value);
 
         var items = await query
             .OrderBy(i => i.InscripcionCarrera.Persona.Apellido).ThenBy(i => i.InscripcionCarrera.Persona.Nombre)
@@ -78,7 +72,7 @@ public sealed class GetInscripcionesExamenQueryHandler : IRequestHandler<GetInsc
     internal static InscripcionExamenDto ToDto(InscripcionExamen i) => new(
         i.IdInscripcionExamen,
         i.IdInscripcionCarrera,
-        i.InscripcionCarrera?.Persona is null ? string.Empty : $"{i.InscripcionCarrera.Persona.Apellido}, {i.InscripcionCarrera.Persona.Nombre}",
+        i.InscripcionCarrera?.Persona is null ? string.Empty : i.InscripcionCarrera.Persona.NombreCompleto,
         i.IdExamen,
         i.Estado,
         i.Nota,
@@ -91,9 +85,6 @@ public sealed record CreateInscripcionExamenCommand(CrearInscripcionExamenReques
 public sealed class CreateInscripcionExamenCommandHandler
     : IRequestHandler<CreateInscripcionExamenCommand, InscripcionExamenDto>
 {
-    /// <summary>Nota mínima de final que se considera aprobatoria.</summary>
-    private const decimal NotaAprobatoria = 4m;
-
     private readonly IApplicationDbContext _db;
     public CreateInscripcionExamenCommandHandler(IApplicationDbContext db) => _db = db;
 
@@ -109,7 +100,10 @@ public sealed class CreateInscripcionExamenCommandHandler
         if (inscripcionCarrera.IdPersona != command.Solicitante.IdPersona)
             throw new AccesoDenegadoException("No puede inscribir a otra persona en una mesa de examen.");
 
+        // La materia o el período del examen pueden estar desactivados: el alumno que ya
+        // regularizó la materia igual tiene que poder rendir el final pendiente.
         var examen = await _db.Examenes.AsNoTracking()
+            .IgnoreQueryFilters()
             .Include(e => e.Materia)
             .Include(e => e.Periodo)
             .FirstOrDefaultAsync(e => e.IdExamen == req.IdExamen, ct)
@@ -153,19 +147,23 @@ public sealed class CreateInscripcionExamenCommandHandler
     private async Task<bool> EstaHabilitadoAsync(int idInscripcionCarrera, int idMateria, CancellationToken ct)
     {
         // Ya aprobó la materia con un final anterior.
-        var aprobada = await _db.InscripcionesExamen.AsNoTracking().AnyAsync(
-            i => i.IdInscripcionCarrera == idInscripcionCarrera
-                 && i.Examen.IdMateria == idMateria
-                 && i.Nota != null && i.Nota >= NotaAprobatoria, ct);
+        var aprobada = await _db.InscripcionesExamen.AsNoTracking()
+            .Where(i => i.IdInscripcionCarrera == idInscripcionCarrera
+                        && i.Examen.IdMateria == idMateria)
+            .Where(EstadoAcademicoService.FinalAprobado)
+            .AnyAsync(ct);
         if (aprobada)
             return true;
 
-        // Cursada regularizada: existe una inscripción a comisión activa en condición 'regular'.
-        var regularizada = await _db.InscripcionesComision.AsNoTracking().AnyAsync(
-            i => i.IdInscripcionCarrera == idInscripcionCarrera
-                 && i.Estado == EstadoInscripcionComision.Inscripto
-                 && i.Condicion == CondicionCursada.Regular
-                 && i.Comision.IdMateria == idMateria, ct);
+        // Cursada regularizada: existe una inscripción a comisión vigente en condición 'regular'.
+        // Se ignoran los filtros de soft delete: una comisión desactivada no borra la
+        // regularización ya obtenida por el alumno.
+        var regularizada = await _db.InscripcionesComision.AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(i => i.IdInscripcionCarrera == idInscripcionCarrera
+                        && i.Comision.IdMateria == idMateria)
+            .Where(EstadoAcademicoService.Regularizada)
+            .AnyAsync(ct);
 
         return regularizada;
     }

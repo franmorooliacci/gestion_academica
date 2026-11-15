@@ -65,7 +65,8 @@ public sealed class CreateComisionCommandHandler : IRequestHandler<CreateComisio
     public async Task<ComisionDto> Handle(CreateComisionCommand command, CancellationToken ct)
     {
         var req = command.Request;
-        await ValidateAsync(req.IdMateria, req.IdPeriodo, req.Codigo, null, req.CupoMaximo, req.ListaEsperaMaxima, ct);
+        await ComisionReglas.ValidarAsync(
+            _db, req.IdMateria, req.IdPeriodo, req.Codigo, null, req.CupoMaximo, req.ListaEsperaMaxima, ct);
 
         var comision = new Comision
         {
@@ -82,20 +83,25 @@ public sealed class CreateComisionCommandHandler : IRequestHandler<CreateComisio
         await _db.SaveChangesAsync(ct);
         return GetComisionesQueryHandler.ToDto(comision);
     }
+}
 
-    internal async Task ValidateAsync(int idMateria, int idPeriodo, string codigo, int? idComision,
+/// <summary>Reglas compartidas por el alta y la modificación de comisiones.</summary>
+internal static class ComisionReglas
+{
+    public static async Task ValidarAsync(
+        IApplicationDbContext db, int idMateria, int idPeriodo, string codigo, int? idComision,
         int? cupoMaximo, int? listaEsperaMaxima, CancellationToken ct)
     {
-        if (!await _db.Materias.IgnoreQueryFilters().AnyAsync(m => m.IdMateria == idMateria, ct))
+        if (!await db.Materias.IgnoreQueryFilters().AnyAsync(m => m.IdMateria == idMateria, ct))
             throw new NotFoundException($"materia {idMateria}");
-        if (!await _db.Periodos.IgnoreQueryFilters().AnyAsync(p => p.IdPeriodo == idPeriodo, ct))
+        if (!await db.Periodos.IgnoreQueryFilters().AnyAsync(p => p.IdPeriodo == idPeriodo, ct))
             throw new NotFoundException($"período {idPeriodo}");
         if (cupoMaximo is <= 0)
             throw new ReglaDeNegocioException("El cupo máximo debe ser mayor que cero.");
         if (listaEsperaMaxima is < 0)
             throw new ReglaDeNegocioException("La lista de espera máxima no puede ser negativa.");
 
-        var existe = await _db.Comisiones.IgnoreQueryFilters().AnyAsync(
+        var existe = await db.Comisiones.IgnoreQueryFilters().AnyAsync(
             c => c.IdPeriodo == idPeriodo && c.IdMateria == idMateria && c.Codigo == codigo
                  && (idComision == null || c.IdComision != idComision), ct);
         if (existe)
@@ -117,20 +123,8 @@ public sealed class UpdateComisionCommandHandler : IRequestHandler<UpdateComisio
             .FirstOrDefaultAsync(c => c.IdComision == command.Id, ct)
             ?? throw new NotFoundException($"comisión {command.Id}");
 
-        if (!await _db.Materias.IgnoreQueryFilters().AnyAsync(m => m.IdMateria == req.IdMateria, ct))
-            throw new NotFoundException($"materia {req.IdMateria}");
-        if (!await _db.Periodos.IgnoreQueryFilters().AnyAsync(p => p.IdPeriodo == req.IdPeriodo, ct))
-            throw new NotFoundException($"período {req.IdPeriodo}");
-        if (req.CupoMaximo is <= 0)
-            throw new ReglaDeNegocioException("El cupo máximo debe ser mayor que cero.");
-        if (req.ListaEsperaMaxima is < 0)
-            throw new ReglaDeNegocioException("La lista de espera máxima no puede ser negativa.");
-
-        var duplicada = await _db.Comisiones.IgnoreQueryFilters().AnyAsync(
-            c => c.IdPeriodo == req.IdPeriodo && c.IdMateria == req.IdMateria && c.Codigo == req.Codigo
-                 && c.IdComision != command.Id, ct);
-        if (duplicada)
-            throw new ReglaDeNegocioException($"Ya existe la comisión '{req.Codigo}' para esa materia y período.");
+        await ComisionReglas.ValidarAsync(
+            _db, req.IdMateria, req.IdPeriodo, req.Codigo, command.Id, req.CupoMaximo, req.ListaEsperaMaxima, ct);
 
         comision.IdMateria = req.IdMateria;
         comision.IdPeriodo = req.IdPeriodo;

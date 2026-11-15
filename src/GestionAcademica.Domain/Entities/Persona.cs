@@ -19,6 +19,9 @@ public sealed class Persona
     public bool Activo { get; set; } = true;
     public DateTime FechaRegistro { get; set; }
 
+    /// <summary>Nombre para mostrar en listados y documentos: "Apellido, Nombre".</summary>
+    public string NombreCompleto => $"{Apellido}, {Nombre}";
+
     public ICollection<PersonaRol> PersonaRoles { get; set; } = new List<PersonaRol>();
     public ICollection<InscripcionCarrera> InscripcionesCarrera { get; set; } = new List<InscripcionCarrera>();
     public ICollection<AsignacionDocente> AsignacionesDocentes { get; set; } = new List<AsignacionDocente>();

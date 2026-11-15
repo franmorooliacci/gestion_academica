@@ -96,4 +96,58 @@ public sealed class JwtTokenParserTests
     {
         Assert.Null(CrearParser().Parse(token));
     }
+
+    [Fact]
+    public void Rechaza_un_token_con_emisor_desconocido()
+    {
+        var token = CrearToken("Otro.Emisor", CrearSettings().Audience);
+
+        Assert.Null(CrearParser().Parse(token));
+    }
+
+    [Fact]
+    public void Rechaza_un_token_con_audiencia_desconocida()
+    {
+        var token = CrearToken(CrearSettings().Issuer, "Otra.Audiencia");
+
+        Assert.Null(CrearParser().Parse(token));
+    }
+
+    [Fact]
+    public void Rechaza_un_token_sin_identidad_de_persona()
+    {
+        var token = CrearToken(
+            CrearSettings().Issuer, CrearSettings().Audience,
+            new Claim(AppClaims.Client, "desktop"));
+
+        Assert.Null(CrearParser().Parse(token));
+    }
+
+    [Fact]
+    public void Rechaza_un_token_con_cliente_desconocido()
+    {
+        var token = CrearToken(
+            CrearSettings().Issuer, CrearSettings().Audience,
+            new Claim(JwtRegisteredClaimNames.Sub, "3"),
+            new Claim(AppClaims.Client, "movil"));
+
+        Assert.Null(CrearParser().Parse(token));
+    }
+
+    private static string CrearToken(string issuer, string audience, params Claim[] claims)
+    {
+        var settings = CrearSettings();
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.Secret));
+
+        var token = new JwtSecurityToken(
+            issuer: issuer,
+            audience: audience,
+            claims: claims.Length > 0
+                ? claims
+                : [new Claim(JwtRegisteredClaimNames.Sub, "1"), new Claim(AppClaims.Client, "desktop")],
+            expires: DateTime.UtcNow.AddHours(1),
+            signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
+
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
 }

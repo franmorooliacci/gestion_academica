@@ -57,8 +57,7 @@ public sealed class CreateCarreraCommandHandler : IRequestHandler<CreateCarreraC
     public async Task<CarreraDto> Handle(CreateCarreraCommand command, CancellationToken ct)
     {
         var req = command.Request;
-        if (await _db.Carreras.IgnoreQueryFilters().AnyAsync(c => c.Nombre == req.Nombre, ct))
-            throw new ReglaDeNegocioException($"Ya existe una carrera con nombre '{req.Nombre}'.");
+        await CarreraReglas.EnsureNombreUnicoAsync(_db, req.Nombre, null, ct);
 
         var carrera = new Carrera
         {
@@ -88,8 +87,7 @@ public sealed class UpdateCarreraCommandHandler : IRequestHandler<UpdateCarreraC
             .FirstOrDefaultAsync(c => c.IdCarrera == command.Id, ct)
             ?? throw new NotFoundException($"carrera {command.Id}");
 
-        if (await _db.Carreras.IgnoreQueryFilters().AnyAsync(c => c.Nombre == req.Nombre && c.IdCarrera != command.Id, ct))
-            throw new ReglaDeNegocioException($"Ya existe una carrera con nombre '{req.Nombre}'.");
+        await CarreraReglas.EnsureNombreUnicoAsync(_db, req.Nombre, command.Id, ct);
 
         carrera.Nombre = req.Nombre;
         carrera.Tipo = req.Tipo;
@@ -118,5 +116,18 @@ public sealed class DeleteCarreraCommandHandler : IRequestHandler<DeleteCarreraC
         carrera.Activa = false;
         await _db.SaveChangesAsync(ct);
         return Unit.Value;
+    }
+}
+
+/// <summary>Reglas compartidas por el alta y la modificación de carreras.</summary>
+internal static class CarreraReglas
+{
+    public static async Task EnsureNombreUnicoAsync(
+        IApplicationDbContext db, string nombre, int? idCarrera, CancellationToken ct)
+    {
+        var existe = await db.Carreras.IgnoreQueryFilters().AnyAsync(
+            c => c.Nombre == nombre && (idCarrera == null || c.IdCarrera != idCarrera), ct);
+        if (existe)
+            throw new ReglaDeNegocioException($"Ya existe una carrera con nombre '{nombre}'.");
     }
 }
