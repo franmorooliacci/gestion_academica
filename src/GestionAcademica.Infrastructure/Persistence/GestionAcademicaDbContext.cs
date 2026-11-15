@@ -57,6 +57,12 @@ public sealed class GestionAcademicaDbContext : DbContext, IApplicationDbContext
         builder.Entity<Materia>().Property(m => m.AnioEnCarrera).HasColumnName("año_en_carrera");
         builder.Entity<InscripcionCarrera>().Property(i => i.AnioUltimaReinscripcion).HasColumnName("año_ultima_reinscripcion");
 
+        // Relaciones. A diferencia de las PK, la convención de EF solo reconoce FKs llamadas
+        // `<Nav>Id` o `<Entidad>Id`; con el prefijo de este schema (`IdPersona`, `IdMateria`,
+        // ...) NO las detecta: si se quita el HasForeignKey, EF crea una propiedad shadow
+        // (`PersonaIdPersona`, ...) y la columna `id_persona` queda mapeada dos veces.
+        // Por eso cada relación se declara explícitamente.
+
         // personas_roles: clave compuesta
         builder.Entity<PersonaRol>().HasKey(pr => new { pr.IdPersona, pr.IdRol });
         builder.Entity<PersonaRol>()
@@ -84,11 +90,11 @@ public sealed class GestionAcademicaDbContext : DbContext, IApplicationDbContext
         builder.Entity<InscripcionCarrera>()
             .HasMany(ic => ic.Certificados).WithOne(c => c.InscripcionCarrera).HasForeignKey(c => c.IdInscripcionCarrera);
 
-        // Materia
+        // Materia (Correlatividad tiene dos relaciones hacia Materia: hay que desambiguarlas)
         builder.Entity<Materia>()
-            .HasMany(m => m.Correlatividades).WithOne(c => c.Materia).HasForeignKey(c => c.IdMateria).OnDelete(DeleteBehavior.Restrict);
+            .HasMany(m => m.Correlatividades).WithOne(c => c.Materia).HasForeignKey(c => c.IdMateria);
         builder.Entity<Materia>()
-            .HasMany(m => m.CorrelatividadesRequisito).WithOne(c => c.MateriaRequisito).HasForeignKey(c => c.IdMateriaRequisito).OnDelete(DeleteBehavior.Restrict);
+            .HasMany(m => m.CorrelatividadesRequisito).WithOne(c => c.MateriaRequisito).HasForeignKey(c => c.IdMateriaRequisito);
         builder.Entity<Materia>()
             .HasMany(m => m.AsignacionesDocentes).WithOne(a => a.Materia).HasForeignKey(a => a.IdMateria);
         builder.Entity<Materia>()
@@ -96,7 +102,7 @@ public sealed class GestionAcademicaDbContext : DbContext, IApplicationDbContext
         builder.Entity<Materia>()
             .HasMany(m => m.Examenes).WithOne(e => e.Materia).HasForeignKey(e => e.IdMateria);
 
-        // AsignacionDocente -> Comision (opcional)
+        // AsignacionDocente -> Comision (opcional: id_comision NULL = asignación a nivel materia)
         builder.Entity<AsignacionDocente>()
             .HasOne(a => a.Comision).WithMany(c => c.AsignacionesDocentes).HasForeignKey(a => a.IdComision).IsRequired(false);
 
@@ -114,6 +120,14 @@ public sealed class GestionAcademicaDbContext : DbContext, IApplicationDbContext
         builder.Entity<Examen>()
             .HasMany(e => e.InscripcionesExamen).WithOne(i => i.Examen).HasForeignKey(i => i.IdExamen);
 
+        // Borrados: `database/schema.sql` no declara ON DELETE, por lo que MySQL aplica
+        // RESTRICT en todas las FK. EF marca como Cascade las FK obligatorias (y como
+        // ClientSetNull las opcionales) por convención; se alinea el modelo con la BD
+        // para que un Remove() nunca borre ni desasocie filas que el schema protege.
+        // Excepción documentada: ninguna (los borrados físicos existentes —Examen,
+        // Correlatividad y Certificado— solo tienen dependientes lógicos o ninguno).
+        ApplyRestrictDeleteBehavior(builder);
+
         // Soft delete (borrado lógico)
         builder.Entity<Rol>().HasQueryFilter(r => r.Activo);
         builder.Entity<Persona>().HasQueryFilter(p => p.Activo);
@@ -125,6 +139,17 @@ public sealed class GestionAcademicaDbContext : DbContext, IApplicationDbContext
         builder.Entity<Comision>().HasQueryFilter(c => c.Activo);
 
         ApplyEnumConversions(builder);
+    }
+
+    private static void ApplyRestrictDeleteBehavior(ModelBuilder builder)
+    {
+        foreach (var entityType in builder.Model.GetEntityTypes())
+        {
+            foreach (var foreignKey in entityType.GetForeignKeys())
+            {
+                foreignKey.DeleteBehavior = DeleteBehavior.Restrict;
+            }
+        }
     }
 
     private static void ApplyEnumConversions(ModelBuilder builder)
