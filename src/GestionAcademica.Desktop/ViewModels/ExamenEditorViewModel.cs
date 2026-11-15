@@ -34,13 +34,16 @@ public partial class ExamenEditorViewModel : EditorViewModelBase
 
         Periodos = opcionesPeriodos;
 
+        TimeSpan? horaExistente = examen is null ? null : NormalizarHora(examen.Fecha.TimeOfDay);
+        Horas = CrearHoras(horaExistente);
+
         if (examen is not null)
         {
             MateriaSeleccionada = Materias.FirstOrDefault(opcion => opcion.Valor == examen.IdMateria);
             PeriodoSeleccionado = Periodos.FirstOrDefault(opcion => opcion.Valor == examen.IdPeriodo)
                 ?? Periodos[0];
             Fecha = examen.Fecha.Date;
-            Hora = examen.Fecha.TimeOfDay;
+            HoraSeleccionada = Horas.First(opcion => opcion.Valor == horaExistente!.Value);
             Aula = examen.Aula;
         }
         else
@@ -54,7 +57,7 @@ public partial class ExamenEditorViewModel : EditorViewModelBase
             MateriaSeleccionada ??= Materias.FirstOrDefault();
             PeriodoSeleccionado = Periodos[0];
             Fecha = DateTime.Today;
-            Hora = new TimeSpan(8, 0, 0);
+            HoraSeleccionada = Horas.First(opcion => opcion.Valor == new TimeSpan(8, 0, 0));
         }
     }
 
@@ -63,6 +66,8 @@ public partial class ExamenEditorViewModel : EditorViewModelBase
     public IReadOnlyList<OpcionSeleccion<int>> Materias { get; }
 
     public IReadOnlyList<OpcionSeleccion<int?>> Periodos { get; }
+
+    public IReadOnlyList<OpcionSeleccion<TimeSpan>> Horas { get; }
 
     [ObservableProperty]
     [Required(ErrorMessage = "La materia es obligatoria.")]
@@ -76,7 +81,7 @@ public partial class ExamenEditorViewModel : EditorViewModelBase
     private DateTime? _fecha;
 
     [ObservableProperty]
-    private TimeSpan? _hora;
+    private OpcionSeleccion<TimeSpan>? _horaSeleccionada;
 
     [ObservableProperty]
     [MaxLength(50, ErrorMessage = "El aula no puede superar los 50 caracteres.")]
@@ -104,7 +109,27 @@ public partial class ExamenEditorViewModel : EditorViewModelBase
     private DateTime FechaHora()
     {
         var fecha = Fecha!.Value.Date;
-        return fecha.Add(Hora ?? TimeSpan.Zero);
+        return fecha.Add(HoraSeleccionada?.Valor ?? TimeSpan.Zero);
+    }
+
+    private static TimeSpan NormalizarHora(TimeSpan hora)
+        => new(hora.Hours, hora.Minutes, 0);
+
+    private static IReadOnlyList<OpcionSeleccion<TimeSpan>> CrearHoras(TimeSpan? horaExistente)
+    {
+        var finDelDia = TimeSpan.FromDays(1);
+        var opciones = new List<OpcionSeleccion<TimeSpan>>();
+
+        for (var hora = TimeSpan.Zero; hora < finDelDia; hora += TimeSpan.FromMinutes(15))
+            opciones.Add(new OpcionSeleccion<TimeSpan>(hora, hora.ToString(@"hh\:mm")));
+
+        if (horaExistente is TimeSpan existente && opciones.All(opcion => opcion.Valor != existente))
+        {
+            opciones.Add(new OpcionSeleccion<TimeSpan>(existente, existente.ToString(@"hh\:mm")));
+            opciones.Sort((a, b) => a.Valor.CompareTo(b.Valor));
+        }
+
+        return opciones;
     }
 
     private static string? NullIfEmpty(string? value)

@@ -18,7 +18,24 @@ public partial class ShellWindow : FluentWindow
         // Las páginas se resuelven por DI al navegar.
         RootNavigation.SetServiceProvider(services);
 
+        // Los headers de categoría no tienen modo compacto: se ocultan al plegar el panel.
+        RootNavigation.PaneOpened += OnPaneOpened;
+        RootNavigation.PaneClosed += OnPaneClosed;
+        SetHeadersVisibility(RootNavigation.IsPaneOpen ? Visibility.Visible : Visibility.Collapsed);
+
         ContentRendered += OnContentRendered;
+    }
+
+    private void OnPaneOpened(object? sender, RoutedEventArgs e)
+        => SetHeadersVisibility(Visibility.Visible);
+
+    private void OnPaneClosed(object? sender, RoutedEventArgs e)
+        => SetHeadersVisibility(Visibility.Collapsed);
+
+    private void SetHeadersVisibility(Visibility visibility)
+    {
+        OperacionHeader.Visibility = visibility;
+        ConsultaHeader.Visibility = visibility;
     }
 
     private async void OnContentRendered(object? sender, EventArgs e)
