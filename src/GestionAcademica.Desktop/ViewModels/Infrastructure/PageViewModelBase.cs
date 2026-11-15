@@ -1,15 +1,16 @@
-using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GestionAcademica.Desktop.Services;
+using GestionAcademica.Shared.Contracts.DTOs;
 using Wpf.Ui.Abstractions.Controls;
 
 namespace GestionAcademica.Desktop.ViewModels.Infrastructure;
 
 /// <summary>
-/// Base de las pantallas de operación: estado de carga/error/editor y ciclo de vida
-/// de navegación con cancelación. Las pantallas concretas solo implementan la carga.
+/// Base de las pantallas de operación: estado de carga/error/editor, ciclo de vida
+/// de navegación con cancelación y filtro por la carrera activa del shell.
+/// Las pantallas concretas solo implementan la carga.
 /// </summary>
-public abstract partial class PageViewModelBase : ObservableObject, INavigationAware
+public abstract partial class PageViewModelBase : ObservableViewModelBase, INavigationAware
 {
     private readonly SessionService? _session;
     private CancellationTokenSource? _lifetimeCts;
@@ -26,14 +27,8 @@ public abstract partial class PageViewModelBase : ObservableObject, INavigationA
     /// <summary>Carrera elegida en el shell; <c>null</c> significa "todas las carreras".</summary>
     protected int? CarreraActivaId => _session?.CarreraActiva?.Id;
 
-    [ObservableProperty]
-    private bool _isBusy;
-
-    [ObservableProperty]
-    private string? _errorMessage;
-
-    [ObservableProperty]
-    private bool _hasError;
+    /// <summary>Catálogo de materias por id, para resolver a qué carrera pertenece una fila.</summary>
+    protected Dictionary<int, MateriaDto> MateriasPorId { get; set; } = [];
 
     [ObservableProperty]
     private bool _isEditorOpen;
@@ -65,6 +60,12 @@ public abstract partial class PageViewModelBase : ObservableObject, INavigationA
     {
     }
 
+    /// <summary>
+    /// Carga inicial de la pantalla. Es idempotente: la invocan tanto
+    /// <see cref="OnNavigatedToAsync"/> (WPF-UI) como el <c>Loaded</c> de la página —que además
+    /// sirve de red de seguridad si la navegación no dispara el ciclo de vida—, pero solo la
+    /// primera llamada carga datos. <see cref="CancelPendingWork"/> la habilita de nuevo.
+    /// </summary>
     public async Task InitializeAsync()
     {
         if (_initialized)
@@ -102,40 +103,12 @@ public abstract partial class PageViewModelBase : ObservableObject, INavigationA
     protected abstract Task LoadAsync(CancellationToken ct);
 
     /// <summary>
-    /// Ejecuta una operación con el estado de carga y la traducción uniforme de errores de API.
+    /// Indica si la materia pertenece a la carrera activa del shell. Sin carrera activa
+    /// el filtro no aplica. Si la materia no está en el catálogo, la fila se oculta.
     /// </summary>
-    protected async Task RunGuardedAsync(
-        Func<CancellationToken, Task> operation,
-        string connectionMessage = "No se pudo conectar con la API.")
-    {
-        IsBusy = true;
-        SetError(null);
-
-        try
-        {
-            await operation(Token);
-        }
-        catch (OperationCanceledException)
-        {
-            // La pantalla se cerró mientras la operación estaba en curso.
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError(connectionMessage);
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
-
-    protected void SetError(string? message)
-    {
-        ErrorMessage = message;
-        HasError = !string.IsNullOrWhiteSpace(message);
-    }
+    protected bool PerteneceACarreraActiva(int? idMateria)
+        => CarreraActivaId is not int idCarrera
+           || (idMateria is int id
+               && MateriasPorId.TryGetValue(id, out var materia)
+               && materia.IdCarrera == idCarrera);
 }

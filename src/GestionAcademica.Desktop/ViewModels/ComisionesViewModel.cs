@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GestionAcademica.Desktop.Services;
@@ -40,7 +39,6 @@ public partial class ComisionesViewModel : PageViewModelBase
 
     private List<MateriaDto> _materias = [];
     private List<PeriodoDto> _periodos = [];
-    private Dictionary<int, MateriaDto> _materiasPorId = [];
 
     public ComisionesViewModel(
         IComisionesApi api,
@@ -150,35 +148,17 @@ public partial class ComisionesViewModel : PageViewModelBase
             return;
         }
 
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
             if (editor.EsAlta)
-                await _api.CreateAsync(editor.ToCreateRequest(), Token);
+                await _api.CreateAsync(editor.ToCreateRequest(), token);
             else
-                await _api.UpdateAsync(editor.Id!.Value, editor.ToUpdateRequest(), Token);
+                await _api.UpdateAsync(editor.Id!.Value, editor.ToUpdateRequest(), token);
 
             IsEditorOpen = false;
             Editor = null;
-            await LoadAsync(Token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API.");
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            await LoadAsync(token);
+        }, Token);
     }
 
     [RelayCommand]
@@ -195,39 +175,18 @@ public partial class ComisionesViewModel : PageViewModelBase
         if (!confirmado)
             return;
 
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
-            await _api.DeleteAsync(comision.Id, Token);
-            await LoadAsync(Token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API.");
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            await _api.DeleteAsync(comision.Id, token);
+            await LoadAsync(token);
+        }, Token);
     }
 
     protected override async Task LoadAsync(CancellationToken ct)
     {
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
-            var comisiones = await _api.GetAllAsync(null, null, ct);
+            var comisiones = await _api.GetAllAsync(null, null, token);
 
             var periodos = _periodos.ToDictionary(
                 periodo => periodo.Id,
@@ -239,71 +198,37 @@ public partial class ComisionesViewModel : PageViewModelBase
                 var periodoTexto = periodos.GetValueOrDefault(comision.IdPeriodo, string.Empty);
                 _todas.Add(new ComisionRow(comision, periodoTexto));
             }
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API. Verificá que esté corriendo.");
-        }
-        finally
-        {
-            IsBusy = false;
-            Rebuild();
-        }
+        }, ct, "No se pudo conectar con la API. Verificá que esté corriendo.");
+
+        Rebuild();
     }
 
-    private async Task LoadCatalogosAsync(CancellationToken ct)
+    private Task LoadCatalogosAsync(CancellationToken ct) => RunGuardedAsync(async token =>
     {
-        try
+        var materias = await _materiasApi.GetAllAsync(null, token);
+        var periodos = await _periodosApi.GetAllAsync(token);
+
+        _materias = materias.ToList();
+        _periodos = periodos.ToList();
+        MateriasPorId = _materias.ToDictionary(materia => materia.Id);
+
+        MateriasFiltro.Clear();
+        MateriasFiltro.Add(new OpcionSeleccion<MateriaDto?>(null, "Todas las materias"));
+        foreach (var materia in _materias)
+            MateriasFiltro.Add(new OpcionSeleccion<MateriaDto?>(materia, $"{materia.Codigo} · {materia.Nombre}"));
+
+        PeriodosFiltro.Clear();
+        PeriodosFiltro.Add(new OpcionSeleccion<PeriodoDto?>(null, "Todos los períodos"));
+        foreach (var periodo in _periodos)
         {
-            var materias = await _materiasApi.GetAllAsync(null, ct);
-            var periodos = await _periodosApi.GetAllAsync(ct);
-
-            _materias = materias.ToList();
-            _periodos = periodos.ToList();
-            _materiasPorId = _materias.ToDictionary(materia => materia.Id);
-
-            MateriasFiltro.Clear();
-            MateriasFiltro.Add(new OpcionSeleccion<MateriaDto?>(null, "Todas las materias"));
-            foreach (var materia in _materias)
-                MateriasFiltro.Add(new OpcionSeleccion<MateriaDto?>(materia, $"{materia.Codigo} · {materia.Nombre}"));
-
-            PeriodosFiltro.Clear();
-            PeriodosFiltro.Add(new OpcionSeleccion<PeriodoDto?>(null, "Todos los períodos"));
-            foreach (var periodo in _periodos)
-            {
-                PeriodosFiltro.Add(new OpcionSeleccion<PeriodoDto?>(
-                    periodo,
-                    EnumTextos.Periodo(periodo.Anio, periodo.Tipo)));
-            }
-
-            MateriaFiltro = MateriasFiltro[0];
-            PeriodoFiltro = PeriodosFiltro[0];
+            PeriodosFiltro.Add(new OpcionSeleccion<PeriodoDto?>(
+                periodo,
+                EnumTextos.Periodo(periodo.Anio, periodo.Tipo)));
         }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudieron cargar los catálogos. Revisá la conexión con la API.");
-        }
-    }
 
-    private bool PerteneceACarreraActiva(int idMateria)
-        => CarreraActivaId is not int idCarrera
-           || (_materiasPorId.TryGetValue(idMateria, out var materia)
-               && materia.IdCarrera == idCarrera);
+        MateriaFiltro = MateriasFiltro[0];
+        PeriodoFiltro = PeriodosFiltro[0];
+    }, ct, "No se pudieron cargar los catálogos. Revisá la conexión con la API.");
 
     private void Rebuild()
     {

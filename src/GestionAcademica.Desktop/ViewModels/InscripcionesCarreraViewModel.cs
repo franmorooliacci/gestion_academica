@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GestionAcademica.Desktop.Services;
@@ -140,98 +139,47 @@ public partial class InscripcionesCarreraViewModel : PageViewModelBase
             return;
         }
 
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
             if (editor.EsAlta)
-                await _api.CreateAsync(editor.ToCreateRequest(), Token);
+                await _api.CreateAsync(editor.ToCreateRequest(), token);
             else
-                await _api.UpdateEstadoAsync(editor.Id!.Value, editor.ToEstadoRequest(), Token);
+                await _api.UpdateEstadoAsync(editor.Id!.Value, editor.ToEstadoRequest(), token);
 
             IsEditorOpen = false;
             Editor = null;
-            await LoadAsync(Token);
-        }
-        catch (OperationCanceledException)
-        {
-            // La pantalla se cerró mientras se guardaba: no hay nada que mostrar.
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API.");
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            await LoadAsync(token);
+        }, Token);
     }
 
     protected override async Task LoadAsync(CancellationToken ct)
     {
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
-            var inscripciones = await _api.GetAllAsync(null, null, ct);
+            var inscripciones = await _api.GetAllAsync(null, null, token);
 
             _todas.Clear();
             _todas.AddRange(inscripciones);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API. Verificá que esté corriendo.");
-        }
-        finally
-        {
-            IsBusy = false;
-            Rebuild();
-        }
+        }, ct, "No se pudo conectar con la API. Verificá que esté corriendo.");
+
+        Rebuild();
     }
 
-    private async Task LoadCatalogosAsync(CancellationToken ct)
+    private Task LoadCatalogosAsync(CancellationToken ct) => RunGuardedAsync(async token =>
     {
-        try
-        {
-            var personas = await _personasApi.GetAllAsync(null, ct);
-            var carreras = await _carrerasApi.GetAllAsync(ct);
+        var personas = await _personasApi.GetAllAsync(null, token);
+        var carreras = await _carrerasApi.GetAllAsync(token);
 
-            _personas = personas.ToList();
-            _carreras = carreras.ToList();
+        _personas = personas.ToList();
+        _carreras = carreras.ToList();
 
-            CarrerasFiltro.Clear();
-            CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(null, "Todas las carreras"));
-            foreach (var carrera in _carreras.OrderBy(carrera => carrera.Nombre))
-                CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(carrera, carrera.Nombre));
+        CarrerasFiltro.Clear();
+        CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(null, "Todas las carreras"));
+        foreach (var carrera in _carreras.OrderBy(carrera => carrera.Nombre))
+            CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(carrera, carrera.Nombre));
 
-            OnCarreraActivaChanged();
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudieron cargar los catálogos. Revisá la conexión con la API.");
-        }
-    }
+        OnCarreraActivaChanged();
+    }, ct, "No se pudieron cargar los catálogos. Revisá la conexión con la API.");
 
     private void Rebuild()
     {

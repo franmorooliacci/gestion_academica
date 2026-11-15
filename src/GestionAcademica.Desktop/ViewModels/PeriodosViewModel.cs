@@ -93,19 +93,17 @@ public partial class PeriodosViewModel : PageViewModelBase
             return;
         }
 
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
             var periodo = editor.EsAlta
-                ? await _api.CreateAsync(editor.ToCreateRequest(), Token)
-                : await _api.UpdateAsync(editor.Id!.Value, editor.ToUpdateRequest(), Token);
+                ? await _api.CreateAsync(editor.ToCreateRequest(), token)
+                : await _api.UpdateAsync(editor.Id!.Value, editor.ToUpdateRequest(), token);
 
+            // Las ventanas se guardan aparte: si fallan, el período ya quedó guardado.
             string? ventanasError = null;
             try
             {
-                await _api.UpdateVentanasAsync(periodo.Id, editor.ToVentanasRequest(), Token);
+                await _api.UpdateVentanasAsync(periodo.Id, editor.ToVentanasRequest(), token);
             }
             catch (ApiException ex)
             {
@@ -118,26 +116,11 @@ public partial class PeriodosViewModel : PageViewModelBase
 
             IsEditorOpen = false;
             Editor = null;
-            await LoadAsync(Token);
+            await LoadAsync(token);
 
             if (ventanasError is not null)
                 SetError(ventanasError);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API.");
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+        }, Token);
     }
 
     [RelayCommand]
@@ -154,60 +137,24 @@ public partial class PeriodosViewModel : PageViewModelBase
         if (!confirmado)
             return;
 
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
-            await _api.DeleteAsync(periodo.Id, Token);
-            await LoadAsync(Token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API.");
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            await _api.DeleteAsync(periodo.Id, token);
+            await LoadAsync(token);
+        }, Token);
     }
 
     protected override async Task LoadAsync(CancellationToken ct)
     {
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
-            var periodos = await _api.GetAllAsync(ct);
+            var periodos = await _api.GetAllAsync(token);
 
             _todas.Clear();
             _todas.AddRange(periodos);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API. Verificá que esté corriendo.");
-        }
-        finally
-        {
-            IsBusy = false;
-            Rebuild();
-        }
+        }, ct, "No se pudo conectar con la API. Verificá que esté corriendo.");
+
+        Rebuild();
     }
 
     private void Rebuild()

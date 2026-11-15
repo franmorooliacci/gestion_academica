@@ -9,19 +9,13 @@ namespace GestionAcademica.Desktop.Services;
 /// </summary>
 public sealed class ApiException : Exception
 {
-    public ApiException(
-        string message,
-        HttpStatusCode statusCode,
-        IReadOnlyDictionary<string, string[]>? errors = null)
+    public ApiException(string message, HttpStatusCode statusCode)
         : base(message)
     {
         StatusCode = statusCode;
-        Errors = errors ?? new Dictionary<string, string[]>();
     }
 
     public HttpStatusCode StatusCode { get; }
-
-    public IReadOnlyDictionary<string, string[]> Errors { get; }
 
     public static async Task<ApiException> FromResponseAsync(HttpResponseMessage response, CancellationToken ct)
     {
@@ -65,7 +59,7 @@ public sealed class ApiException : Exception
             }
         }
 
-        return new ApiException(message, response.StatusCode, errors);
+        return new ApiException(message, response.StatusCode);
     }
 
     private static string? ReadString(JsonElement element, string propertyName)

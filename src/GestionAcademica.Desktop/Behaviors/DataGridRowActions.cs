@@ -30,12 +30,6 @@ public static class DataGridRowActions
         typeof(DataGridRowActions),
         new PropertyMetadata(null));
 
-    public static readonly DependencyProperty DeleteLabelProperty = DependencyProperty.RegisterAttached(
-        "DeleteLabel",
-        typeof(string),
-        typeof(DataGridRowActions),
-        new PropertyMetadata(null));
-
     public static ICommand? GetEditCommand(DependencyObject element)
         => (ICommand?)element.GetValue(EditCommandProperty);
 
@@ -53,12 +47,6 @@ public static class DataGridRowActions
 
     public static void SetEditLabel(DependencyObject element, string? value)
         => element.SetValue(EditLabelProperty, value);
-
-    public static string? GetDeleteLabel(DependencyObject element)
-        => (string?)element.GetValue(DeleteLabelProperty);
-
-    public static void SetDeleteLabel(DependencyObject element, string? value)
-        => element.SetValue(DeleteLabelProperty, value);
 
     private static void OnActionsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
@@ -119,7 +107,7 @@ public static class DataGridRowActions
         var menu = new ContextMenu { Placement = PlacementMode.MousePoint };
 
         AddMenuItem(menu, GetEditCommand(grid), GetEditLabel(grid) ?? "Editar", row.Item);
-        AddMenuItem(menu, GetDeleteCommand(grid), GetDeleteLabel(grid) ?? "Eliminar", row.Item);
+        AddMenuItem(menu, GetDeleteCommand(grid), "Eliminar", row.Item);
 
         grid.ContextMenu = menu;
     }

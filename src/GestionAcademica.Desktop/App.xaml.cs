@@ -42,6 +42,8 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
+            // Excepción documentada (docs/ui-conventions.md §6): si falla el arranque no existe
+            // ninguna ventana donde mostrar un InfoBar, así que se avisa con el diálogo del sistema.
             MessageBox.Show(
                 $"No se pudo iniciar la aplicación:\n\n{ex.Message}",
                 "Gestión Académica",
@@ -114,6 +116,8 @@ public partial class App : Application
         }
         catch (Exception)
         {
+            // Excepción documentada (docs/ui-conventions.md §6): el shell ya se ocultó y el login
+            // no se pudo crear, así que no queda ventana donde mostrar un InfoBar.
             MessageBox.Show(
                 "No se pudo restablecer la sesión. La aplicación se cerrará.",
                 "Gestión Académica",

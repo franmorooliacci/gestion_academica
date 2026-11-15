@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GestionAcademica.Desktop.Services;
@@ -13,7 +12,7 @@ namespace GestionAcademica.Desktop.ViewModels;
 /// El escritorio siempre opera con el rol administrativo; el rol activo se cambia
 /// desde la web del alumno/profesor.
 /// </summary>
-public partial class ShellViewModel : ObservableObject
+public partial class ShellViewModel : ObservableViewModelBase
 {
     private readonly SessionService _session;
     private readonly ICarrerasApi _carrerasApi;
@@ -36,15 +35,6 @@ public partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     private OpcionSeleccion<CarreraDto?>? _carreraSeleccionada;
 
-    [ObservableProperty]
-    private bool _isBusy;
-
-    [ObservableProperty]
-    private string? _errorMessage;
-
-    [ObservableProperty]
-    private bool _hasError;
-
     /// <summary>Refleja el tema aplicado para alternar el ícono del botón.</summary>
     [ObservableProperty]
     private bool _isDarkTheme = ThemeService.IsDark;
@@ -56,51 +46,24 @@ public partial class ShellViewModel : ObservableObject
         IsDarkTheme = ThemeService.IsDark;
     }
 
-    public async Task InitializeAsync(CancellationToken ct)
+    public Task InitializeAsync(CancellationToken ct) => RunGuardedAsync(async token =>
     {
-        IsBusy = true;
-        SetError(null);
+        var carreras = await _carrerasApi.GetAllAsync(token);
 
-        try
-        {
-            var carreras = await _carrerasApi.GetAllAsync(ct);
+        Carreras.Clear();
+        Carreras.Add(new OpcionSeleccion<CarreraDto?>(null, "Todas las carreras"));
 
-            Carreras.Clear();
-            Carreras.Add(new OpcionSeleccion<CarreraDto?>(null, "Todas las carreras"));
+        foreach (var carrera in carreras
+                     .Where(carrera => carrera.Activa)
+                     .OrderBy(carrera => carrera.Nombre))
+        {
+            Carreras.Add(new OpcionSeleccion<CarreraDto?>(carrera, carrera.Nombre));
+        }
 
-            foreach (var carrera in carreras
-                         .Where(carrera => carrera.Activa)
-                         .OrderBy(carrera => carrera.Nombre))
-            {
-                Carreras.Add(new OpcionSeleccion<CarreraDto?>(carrera, carrera.Nombre));
-            }
-
-            CarreraSeleccionada = Carreras.FirstOrDefault(
-                opcion => opcion.Valor?.Id == _session.CarreraActiva?.Id) ?? Carreras[0];
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudieron cargar las carreras. Revisá la conexión con la API.");
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
+        CarreraSeleccionada = Carreras.FirstOrDefault(
+            opcion => opcion.Valor?.Id == _session.CarreraActiva?.Id) ?? Carreras[0];
+    }, ct, "No se pudieron cargar las carreras. Revisá la conexión con la API.");
 
     partial void OnCarreraSeleccionadaChanged(OpcionSeleccion<CarreraDto?>? value)
         => _session.SetCarreraActiva(value?.Valor);
-
-    private void SetError(string? message)
-    {
-        ErrorMessage = message;
-        HasError = !string.IsNullOrWhiteSpace(message);
-    }
 }

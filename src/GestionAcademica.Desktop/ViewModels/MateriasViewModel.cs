@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GestionAcademica.Desktop.Services;
@@ -123,7 +122,10 @@ public partial class MateriasViewModel : PageViewModelBase
         IsEditorOpen = true;
         SetError(null);
 
-        await CargarCorrelatividadesAsync(editor);
+        await RunGuardedAsync(
+            token => CargarCorrelatividadesAsync(editor, token),
+            Token,
+            "No se pudieron cargar las correlatividades.");
     }
 
     [RelayCommand]
@@ -148,35 +150,17 @@ public partial class MateriasViewModel : PageViewModelBase
             return;
         }
 
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
             if (editor.EsAlta)
-                await _api.CreateAsync(editor.ToCreateRequest(), Token);
+                await _api.CreateAsync(editor.ToCreateRequest(), token);
             else
-                await _api.UpdateAsync(editor.Id!.Value, editor.ToUpdateRequest(), Token);
+                await _api.UpdateAsync(editor.Id!.Value, editor.ToUpdateRequest(), token);
 
             IsEditorOpen = false;
             Editor = null;
-            await LoadAsync(Token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API.");
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            await LoadAsync(token);
+        }, Token);
     }
 
     [RelayCommand]
@@ -193,29 +177,11 @@ public partial class MateriasViewModel : PageViewModelBase
         if (!confirmado)
             return;
 
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
-            await _api.DeleteAsync(materia.Id, Token);
-            await LoadAsync(Token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API.");
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            await _api.DeleteAsync(materia.Id, token);
+            await LoadAsync(token);
+        }, Token);
     }
 
     [RelayCommand]
@@ -231,34 +197,16 @@ public partial class MateriasViewModel : PageViewModelBase
             return;
         }
 
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
             await _api.AddCorrelatividadAsync(
                 idMateria,
                 new CrearCorrelatividadRequest(editor.RequisitoSeleccionado.Valor.Id, editor.TipoRequisito),
-                Token);
+                token);
 
-            await CargarCorrelatividadesAsync(editor);
+            await CargarCorrelatividadesAsync(editor, token);
             editor.RequisitoSeleccionado = null;
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API.");
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+        }, Token);
     }
 
     [RelayCommand]
@@ -275,113 +223,49 @@ public partial class MateriasViewModel : PageViewModelBase
         if (!confirmado)
             return;
 
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
-            await _api.DeleteCorrelatividadAsync(idMateria, correlatividad.Id, Token);
-            await CargarCorrelatividadesAsync(editor);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API.");
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            await _api.DeleteCorrelatividadAsync(idMateria, correlatividad.Id, token);
+            await CargarCorrelatividadesAsync(editor, token);
+        }, Token);
     }
 
     protected override async Task LoadAsync(CancellationToken ct)
     {
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
-            var materias = await _api.GetAllAsync(null, ct);
+            var materias = await _api.GetAllAsync(null, token);
 
             _materias = materias.ToList();
             BuildRows();
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API. Verificá que esté corriendo.");
-        }
-        finally
-        {
-            IsBusy = false;
-            Rebuild();
-        }
+        }, ct, "No se pudo conectar con la API. Verificá que esté corriendo.");
+
+        Rebuild();
     }
 
-    private async Task LoadCatalogosAsync(CancellationToken ct)
+    private Task LoadCatalogosAsync(CancellationToken ct) => RunGuardedAsync(async token =>
     {
-        try
-        {
-            var carreras = await _carrerasApi.GetAllAsync(ct);
+        var carreras = await _carrerasApi.GetAllAsync(token);
 
-            _carreras = carreras.ToList();
+        _carreras = carreras.ToList();
 
-            CarrerasFiltro.Clear();
-            CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(null, "Todas las carreras"));
-            foreach (var carrera in _carreras)
-                CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(carrera, carrera.Nombre));
+        CarrerasFiltro.Clear();
+        CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(null, "Todas las carreras"));
+        foreach (var carrera in _carreras)
+            CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(carrera, carrera.Nombre));
 
-            SeleccionarCarreraContexto();
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudieron cargar las carreras. Revisá la conexión con la API.");
-        }
-    }
+        SeleccionarCarreraContexto();
+    }, ct, "No se pudieron cargar las carreras. Revisá la conexión con la API.");
 
-    private async Task CargarCorrelatividadesAsync(MateriaEditorViewModel editor)
+    private async Task CargarCorrelatividadesAsync(MateriaEditorViewModel editor, CancellationToken ct)
     {
         if (editor.Id is not int idMateria)
             return;
 
-        try
-        {
-            var correlatividades = await _api.GetCorrelatividadesAsync(idMateria, Token);
+        var correlatividades = await _api.GetCorrelatividadesAsync(idMateria, ct);
 
-            if (ReferenceEquals(Editor, editor))
-                editor.SetCorrelatividades(correlatividades);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudieron cargar las correlatividades.");
-        }
+        if (ReferenceEquals(Editor, editor))
+            editor.SetCorrelatividades(correlatividades);
     }
 
     private void BuildRows()

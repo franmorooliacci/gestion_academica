@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GestionAcademica.Desktop.Services;
@@ -16,8 +15,6 @@ public sealed record InscripcionComisionRow(
     int? IdPeriodo,
     string PeriodoTexto)
 {
-    public int Id => Inscripcion.Id;
-
     public string PersonaNombre => Inscripcion.PersonaNombre;
 
     public string MateriaNombre => Inscripcion.MateriaNombre;
@@ -49,7 +46,6 @@ public partial class InscripcionesViewModel : PageViewModelBase
     private readonly List<InscripcionComisionRow> _todas = [];
 
     private Dictionary<int, ComisionDto> _comisionesPorId = [];
-    private Dictionary<int, MateriaDto> _materiasPorId = [];
     private Dictionary<int, string> _periodosPorId = [];
 
     public InscripcionesViewModel(
@@ -124,80 +120,48 @@ public partial class InscripcionesViewModel : PageViewModelBase
 
     protected override async Task LoadAsync(CancellationToken ct)
     {
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
-            var inscripciones = await _api.GetAllAsync(null, ct);
+            var inscripciones = await _api.GetAllAsync(null, token);
 
             _todas.Clear();
             _todas.AddRange(inscripciones
                 .Select(ToRow)
                 .OrderByDescending(inscripcion => inscripcion.FechaInscripcion));
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API. Verificá que esté corriendo.");
-        }
-        finally
-        {
-            IsBusy = false;
-            Rebuild();
-        }
+        }, ct, "No se pudo conectar con la API. Verificá que esté corriendo.");
+
+        Rebuild();
     }
 
-    private async Task LoadCatalogosAsync(CancellationToken ct)
+    private Task LoadCatalogosAsync(CancellationToken ct) => RunGuardedAsync(async token =>
     {
-        try
-        {
-            var materias = await _materiasApi.GetAllAsync(null, ct);
-            var periodos = await _periodosApi.GetAllAsync(ct);
-            var comisiones = await _comisionesApi.GetAllAsync(null, null, ct);
+        var materias = await _materiasApi.GetAllAsync(null, token);
+        var periodos = await _periodosApi.GetAllAsync(token);
+        var comisiones = await _comisionesApi.GetAllAsync(null, null, token);
 
-            _comisionesPorId = comisiones.ToDictionary(comision => comision.Id);
-            _materiasPorId = materias.ToDictionary(materia => materia.Id);
-            _periodosPorId = periodos.ToDictionary(
-                periodo => periodo.Id,
-                periodo => EnumTextos.Periodo(periodo.Anio, periodo.Tipo));
+        _comisionesPorId = comisiones.ToDictionary(comision => comision.Id);
+        MateriasPorId = materias.ToDictionary(materia => materia.Id);
+        _periodosPorId = periodos.ToDictionary(
+            periodo => periodo.Id,
+            periodo => EnumTextos.Periodo(periodo.Anio, periodo.Tipo));
 
-            MateriasFiltro.Clear();
-            MateriasFiltro.Add(new OpcionSeleccion<MateriaDto?>(null, "Todas las materias"));
-            foreach (var materia in materias.OrderBy(materia => materia.Nombre))
-                MateriasFiltro.Add(new OpcionSeleccion<MateriaDto?>(materia, $"{materia.Codigo} · {materia.Nombre}"));
+        MateriasFiltro.Clear();
+        MateriasFiltro.Add(new OpcionSeleccion<MateriaDto?>(null, "Todas las materias"));
+        foreach (var materia in materias.OrderBy(materia => materia.Nombre))
+            MateriasFiltro.Add(new OpcionSeleccion<MateriaDto?>(materia, $"{materia.Codigo} · {materia.Nombre}"));
 
-            PeriodosFiltro.Clear();
-            PeriodosFiltro.Add(new OpcionSeleccion<PeriodoDto?>(null, "Todos los períodos"));
-            foreach (var periodo in periodos.OrderByDescending(periodo => periodo.Anio).ThenBy(periodo => periodo.Tipo))
-            {
-                PeriodosFiltro.Add(new OpcionSeleccion<PeriodoDto?>(
-                    periodo,
-                    EnumTextos.Periodo(periodo.Anio, periodo.Tipo)));
-            }
+        PeriodosFiltro.Clear();
+        PeriodosFiltro.Add(new OpcionSeleccion<PeriodoDto?>(null, "Todos los períodos"));
+        foreach (var periodo in periodos.OrderByDescending(periodo => periodo.Anio).ThenBy(periodo => periodo.Tipo))
+        {
+            PeriodosFiltro.Add(new OpcionSeleccion<PeriodoDto?>(
+                periodo,
+                EnumTextos.Periodo(periodo.Anio, periodo.Tipo)));
+        }
 
-            MateriaFiltro = MateriasFiltro[0];
-            PeriodoFiltro = PeriodosFiltro[0];
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudieron cargar los catálogos. Revisá la conexión con la API.");
-        }
-    }
+        MateriaFiltro = MateriasFiltro[0];
+        PeriodoFiltro = PeriodosFiltro[0];
+    }, ct, "No se pudieron cargar los catálogos. Revisá la conexión con la API.");
 
     private InscripcionComisionRow ToRow(InscripcionComisionDto inscripcion)
     {
@@ -213,16 +177,6 @@ public partial class InscripcionesViewModel : PageViewModelBase
             comision?.IdMateria,
             comision?.IdPeriodo,
             periodoTexto);
-    }
-
-    private bool PerteneceACarreraActiva(int? idMateria)
-    {
-        if (CarreraActivaId is not int idCarrera)
-            return true;
-
-        return idMateria is int id
-               && _materiasPorId.TryGetValue(id, out var materia)
-               && materia.IdCarrera == idCarrera;
     }
 
     private void Rebuild()

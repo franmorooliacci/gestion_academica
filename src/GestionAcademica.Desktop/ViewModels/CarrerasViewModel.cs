@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GestionAcademica.Desktop.Services;
@@ -92,35 +91,17 @@ public partial class CarrerasViewModel : PageViewModelBase
             return;
         }
 
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
             if (Editor.EsAlta)
-                await _api.CreateAsync(Editor.ToCreateRequest(), Token);
+                await _api.CreateAsync(Editor.ToCreateRequest(), token);
             else
-                await _api.UpdateAsync(Editor.Id!.Value, Editor.ToUpdateRequest(), Token);
+                await _api.UpdateAsync(Editor.Id!.Value, Editor.ToUpdateRequest(), token);
 
             IsEditorOpen = false;
             Editor = null;
-            await LoadAsync(Token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API.");
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            await LoadAsync(token);
+        }, Token);
     }
 
     [RelayCommand]
@@ -137,60 +118,24 @@ public partial class CarrerasViewModel : PageViewModelBase
         if (!confirmado)
             return;
 
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
-            await _api.DeleteAsync(carrera.Id, Token);
-            await LoadAsync(Token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API.");
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            await _api.DeleteAsync(carrera.Id, token);
+            await LoadAsync(token);
+        }, Token);
     }
 
     protected override async Task LoadAsync(CancellationToken ct)
     {
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
-            var carreras = await _api.GetAllAsync(ct);
+            var carreras = await _api.GetAllAsync(token);
 
             _todas.Clear();
             _todas.AddRange(carreras);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API. Verificá que esté corriendo.");
-        }
-        finally
-        {
-            IsBusy = false;
-            Rebuild();
-        }
+        }, ct, "No se pudo conectar con la API. Verificá que esté corriendo.");
+
+        Rebuild();
     }
 
     private void Rebuild()

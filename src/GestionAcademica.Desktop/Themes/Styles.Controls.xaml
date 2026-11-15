@@ -1,13 +1,11 @@
-<!--
+﻿<!--
   Estilos base del escritorio. Solo se estilizan controles sin plantilla propia (TextBlock, Border)
   para no pelear con el tema de WPF-UI. Los controles de WPF-UI se configuran por instancia
   (Appearance, altura, etc.) según docs/ui-conventions.md.
 -->
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:conv="clr-namespace:GestionAcademica.Desktop.Converters">
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:conv="clr-namespace:GestionAcademica.Desktop.Converters">
 
-  <!-- ===================== Converters compartidos ===================== -->
+  <!--  ===================== Converters compartidos =====================  -->
   <BooleanToVisibilityConverter x:Key="GA.BoolToVisibility" />
   <conv:InverseBoolToVisibilityConverter x:Key="GA.InverseBoolToVisibility" />
   <conv:EnumTextoConverter x:Key="GA.EnumTexto" />
@@ -23,7 +21,7 @@
   <Thickness x:Key="TextControlThemePadding">10,4,10,4</Thickness>
   <Thickness x:Key="ComboBoxPadding">10,4,10,4</Thickness>
 
-  <!-- ===================== Tipografía ===================== -->
+  <!--  ===================== Tipografía =====================  -->
   <Style x:Key="GA.Text.TitleLarge" TargetType="TextBlock">
     <Setter Property="FontFamily" Value="{StaticResource GA.Font.Family}" />
     <Setter Property="FontSize" Value="{StaticResource GA.Font.Size.TitleLarge}" />
@@ -88,7 +86,7 @@
     <Setter Property="Margin" Value="0,4,0,0" />
   </Style>
 
-  <!-- ===================== Atajos de teclado ===================== -->
+  <!--  ===================== Atajos de teclado =====================  -->
   <Style x:Key="GA.KeyCap" TargetType="Border">
     <Setter Property="Background" Value="{DynamicResource GA.Brush.LayerAlt2}" />
     <Setter Property="BorderBrush" Value="{DynamicResource GA.Brush.Stroke}" />
@@ -128,7 +126,7 @@
     <Setter Property="Margin" Value="8,0" />
   </Style>
 
-  <!-- ===================== Grilla ===================== -->
+  <!--  ===================== Grilla =====================  -->
   <Style x:Key="GA.Grid.Text" TargetType="TextBlock">
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Margin" Value="8,0" />
@@ -138,7 +136,7 @@
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
 
-  <!-- ===================== Superficies ===================== -->
+  <!--  ===================== Superficies =====================  -->
   <Style x:Key="GA.Card" TargetType="Border">
     <Setter Property="Background" Value="{DynamicResource GA.Brush.LayerAlt}" />
     <Setter Property="BorderBrush" Value="{DynamicResource GA.Brush.Stroke}" />
@@ -162,20 +160,12 @@
   -->
   <ControlTemplate x:Key="GA.Validation.ErrorTemplate">
     <Grid>
-      <Border BorderBrush="{DynamicResource GA.Brush.Danger}"
-              BorderThickness="1"
-              CornerRadius="{StaticResource GA.Radius.Control}">
+      <Border BorderBrush="{DynamicResource GA.Brush.Danger}" BorderThickness="1" CornerRadius="{StaticResource GA.Radius.Control}">
         <AdornedElementPlaceholder x:Name="Adorned" />
       </Border>
-      <TextBlock Text="!"
-                 Foreground="{DynamicResource GA.Brush.Danger}"
-                 FontWeight="SemiBold"
-                 FontSize="{StaticResource GA.Font.Size.Caption}"
-                 HorizontalAlignment="Right"
-                 VerticalAlignment="Top"
-                 Margin="0,-8,6,0">
+      <TextBlock Text="!" Foreground="{DynamicResource GA.Brush.Danger}" FontWeight="SemiBold" FontSize="{StaticResource GA.Font.Size.Caption}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-8,6,0">
         <TextBlock.ToolTip>
-          <TextBlock Text="{Binding ElementName=Adorned, Path=AdornedElement.(Validation.Errors)[0].ErrorContent}" />
+          <TextBlock Style="{StaticResource GA.Text.Error}" Text="{Binding ElementName=Adorned, Path=AdornedElement.(Validation.Errors)[0].ErrorContent}" />
         </TextBlock.ToolTip>
       </TextBlock>
     </Grid>

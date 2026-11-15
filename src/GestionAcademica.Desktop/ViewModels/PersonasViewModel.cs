@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GestionAcademica.Desktop.Services;
@@ -116,36 +115,17 @@ public partial class PersonasViewModel : PageViewModelBase
             return;
         }
 
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
             if (Editor.EsAlta)
-                await _api.CreateAsync(Editor.ToCreateRequest(), Token);
+                await _api.CreateAsync(Editor.ToCreateRequest(), token);
             else
-                await _api.UpdateAsync(Editor.Id!.Value, Editor.ToUpdateRequest(), Token);
+                await _api.UpdateAsync(Editor.Id!.Value, Editor.ToUpdateRequest(), token);
 
             IsEditorOpen = false;
             Editor = null;
-            await LoadAsync(Token);
-        }
-        catch (OperationCanceledException)
-        {
-            // La pantalla se cerró mientras se guardaba: no hay nada que mostrar.
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API.");
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            await LoadAsync(token);
+        }, Token);
     }
 
     [RelayCommand]
@@ -162,29 +142,11 @@ public partial class PersonasViewModel : PageViewModelBase
         if (!confirmado)
             return;
 
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
-            await _api.DeleteAsync(persona.Id, Token);
-            await LoadAsync(Token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API.");
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            await _api.DeleteAsync(persona.Id, token);
+            await LoadAsync(token);
+        }, Token);
     }
 
     private async Task SearchDebouncedAsync()
@@ -209,53 +171,25 @@ public partial class PersonasViewModel : PageViewModelBase
 
     protected override async Task LoadAsync(CancellationToken ct)
     {
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
-            var personas = await _api.GetAllAsync(SearchText.Trim(), ct);
+            var personas = await _api.GetAllAsync(SearchText.Trim(), token);
 
             _todas.Clear();
             _todas.AddRange(personas);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API. Verificá que esté corriendo.");
-        }
-        finally
-        {
-            IsBusy = false;
-            Rebuild();
-        }
+        }, ct, "No se pudo conectar con la API. Verificá que esté corriendo.");
+
+        Rebuild();
     }
 
-    private async Task LoadRolesAsync(CancellationToken ct)
+    private Task LoadRolesAsync(CancellationToken ct) => RunGuardedAsync(async token =>
     {
-        try
-        {
-            var roles = await _rolesApi.GetAllAsync(ct);
+        var roles = await _rolesApi.GetAllAsync(token);
 
-            RolesDisponibles.Clear();
-            foreach (var rol in roles.Where(rol => rol.Nombre != AppRoles.Administrativo))
-                RolesDisponibles.Add(new RolOpcion(rol, false));
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception ex) when (ex is ApiException or HttpRequestException)
-        {
-            SetError("No se pudieron cargar los roles. Revisá la conexión con la API.");
-        }
-    }
+        RolesDisponibles.Clear();
+        foreach (var rol in roles.Where(rol => rol.Nombre != AppRoles.Administrativo))
+            RolesDisponibles.Add(new RolOpcion(rol, false));
+    }, ct, "No se pudieron cargar los roles. Revisá la conexión con la API.");
 
     private void Rebuild()
     {

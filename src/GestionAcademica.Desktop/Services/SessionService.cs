@@ -61,7 +61,7 @@ public sealed class SessionService
             SessionExpired?.Invoke(this, EventArgs.Empty);
     }
 
-    public void Clear()
+    private void Clear()
     {
         Token = null;
         ExpiresAt = null;

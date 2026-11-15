@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GestionAcademica.Desktop.Services;
@@ -22,7 +21,6 @@ public partial class AsignacionesDocentesViewModel : PageViewModelBase
     private List<MateriaDto> _materias = [];
     private List<PersonaDto> _docentes = [];
     private List<ComisionDto> _comisiones = [];
-    private Dictionary<int, MateriaDto> _materiasPorId = [];
 
     public AsignacionesDocentesViewModel(
         IAsignacionesDocentesApi api,
@@ -135,35 +133,17 @@ public partial class AsignacionesDocentesViewModel : PageViewModelBase
             return;
         }
 
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
             if (editor.EsAlta)
-                await _api.CreateAsync(editor.ToCreateRequest(), Token);
+                await _api.CreateAsync(editor.ToCreateRequest(), token);
             else
-                await _api.UpdateAsync(editor.Id!.Value, editor.ToUpdateRequest(), Token);
+                await _api.UpdateAsync(editor.Id!.Value, editor.ToUpdateRequest(), token);
 
             IsEditorOpen = false;
             Editor = null;
-            await LoadAsync(Token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API.");
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            await LoadAsync(token);
+        }, Token);
     }
 
     [RelayCommand]
@@ -180,110 +160,55 @@ public partial class AsignacionesDocentesViewModel : PageViewModelBase
         if (!confirmado)
             return;
 
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
-            await _api.DeleteAsync(asignacion.Id, Token);
-            await LoadAsync(Token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API.");
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            await _api.DeleteAsync(asignacion.Id, token);
+            await LoadAsync(token);
+        }, Token);
     }
 
     protected override async Task LoadAsync(CancellationToken ct)
     {
-        IsBusy = true;
-        SetError(null);
-
-        try
+        await RunGuardedAsync(async token =>
         {
-            var asignaciones = await _api.GetAllAsync(null, null, ct);
+            var asignaciones = await _api.GetAllAsync(null, null, token);
 
             _todas.Clear();
             _todas.AddRange(asignaciones);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudo conectar con la API. Verificá que esté corriendo.");
-        }
-        finally
-        {
-            IsBusy = false;
-            Rebuild();
-        }
+        }, ct, "No se pudo conectar con la API. Verificá que esté corriendo.");
+
+        Rebuild();
     }
 
-    private async Task LoadCatalogosAsync(CancellationToken ct)
+    private Task LoadCatalogosAsync(CancellationToken ct) => RunGuardedAsync(async token =>
     {
-        try
-        {
-            var materias = await _materiasApi.GetAllAsync(null, ct);
-            var personas = await _personasApi.GetAllAsync(null, ct);
-            var comisiones = await _comisionesApi.GetAllAsync(null, null, ct);
+        var materias = await _materiasApi.GetAllAsync(null, token);
+        var personas = await _personasApi.GetAllAsync(null, token);
+        var comisiones = await _comisionesApi.GetAllAsync(null, null, token);
 
-            _materias = materias.ToList();
-            _materiasPorId = _materias.ToDictionary(materia => materia.Id);
-            _docentes = personas
-                .Where(persona => persona.Activo &&
-                                  persona.Roles.Any(rol => rol.Nombre == AppRoles.Profesor))
-                .OrderBy(persona => persona.Apellido)
-                .ThenBy(persona => persona.Nombre)
-                .ToList();
-            _comisiones = comisiones.ToList();
+        _materias = materias.ToList();
+        MateriasPorId = _materias.ToDictionary(materia => materia.Id);
+        _docentes = personas
+            .Where(persona => persona.Activo &&
+                              persona.Roles.Any(rol => rol.Nombre == AppRoles.Profesor))
+            .OrderBy(persona => persona.Apellido)
+            .ThenBy(persona => persona.Nombre)
+            .ToList();
+        _comisiones = comisiones.ToList();
 
-            MateriasFiltro.Clear();
-            MateriasFiltro.Add(new OpcionSeleccion<MateriaDto?>(null, "Todas las materias"));
-            foreach (var materia in _materias)
-                MateriasFiltro.Add(new OpcionSeleccion<MateriaDto?>(materia, $"{materia.Codigo} · {materia.Nombre}"));
+        MateriasFiltro.Clear();
+        MateriasFiltro.Add(new OpcionSeleccion<MateriaDto?>(null, "Todas las materias"));
+        foreach (var materia in _materias)
+            MateriasFiltro.Add(new OpcionSeleccion<MateriaDto?>(materia, $"{materia.Codigo} · {materia.Nombre}"));
 
-            DocentesFiltro.Clear();
-            DocentesFiltro.Add(new OpcionSeleccion<PersonaDto?>(null, "Todos los docentes"));
-            foreach (var docente in _docentes)
-                DocentesFiltro.Add(new OpcionSeleccion<PersonaDto?>(docente, $"{docente.Apellido}, {docente.Nombre}"));
+        DocentesFiltro.Clear();
+        DocentesFiltro.Add(new OpcionSeleccion<PersonaDto?>(null, "Todos los docentes"));
+        foreach (var docente in _docentes)
+            DocentesFiltro.Add(new OpcionSeleccion<PersonaDto?>(docente, $"{docente.Apellido}, {docente.Nombre}"));
 
-            MateriaFiltro = MateriasFiltro[0];
-            DocenteFiltro = DocentesFiltro[0];
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            SetError(ex.Message);
-        }
-        catch (HttpRequestException)
-        {
-            SetError("No se pudieron cargar los catálogos. Revisá la conexión con la API.");
-        }
-    }
-
-    private bool PerteneceACarreraActiva(int idMateria)
-        => CarreraActivaId is not int idCarrera
-           || (_materiasPorId.TryGetValue(idMateria, out var materia)
-               && materia.IdCarrera == idCarrera);
+        MateriaFiltro = MateriasFiltro[0];
+        DocenteFiltro = DocentesFiltro[0];
+    }, ct, "No se pudieron cargar los catálogos. Revisá la conexión con la API.");
 
     private void Rebuild()
     {
