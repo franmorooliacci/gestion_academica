@@ -1,8 +1,9 @@
 ﻿<Page x:Class="GestionAcademica.Desktop.Views.ExamenesPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-      xmlns:vm="clr-namespace:GestionAcademica.Desktop.ViewModels" xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:vm="clr-namespace:GestionAcademica.Desktop.ViewModels" xmlns:behaviors="clr-namespace:GestionAcademica.Desktop.Behaviors" xmlns:controls="clr-namespace:GestionAcademica.Desktop.Controls" xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d"
       d:DataContext="{d:DesignInstance Type=vm:ExamenesViewModel}"
+      ScrollViewer.CanContentScroll="False"
       Title="Exámenes" PreviewKeyDown="OnPreviewKeyDown">
 
   <Grid Margin="{StaticResource GA.Thickness.24}">
@@ -67,6 +68,8 @@
           <ui:DataGrid x:Name="DataGridExamenes"
                        ItemsSource="{Binding Examenes}"
                        SelectedItem="{Binding SelectedExamen}"
+                       behaviors:DataGridRowActions.EditCommand="{Binding EditarCommand}"
+                       behaviors:DataGridRowActions.DeleteCommand="{Binding EliminarCommand}"
                        AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" IsReadOnly="True" HeadersVisibility="Column"
                        GridLinesVisibility="Horizontal"
                        HorizontalGridLinesBrush="{DynamicResource GA.Brush.Stroke}"
@@ -154,7 +157,12 @@
               <DatePicker SelectedDate="{Binding Fecha, ValidatesOnNotifyDataErrors=True}" Height="{StaticResource GA.Size.Control}" Validation.ErrorTemplate="{StaticResource GA.Validation.ErrorTemplate}" />
 
               <TextBlock Text="Hora" Style="{StaticResource GA.Text.Label}" Margin="{StaticResource GA.Gap.Field}" />
-              <ui:TimePicker SelectedTime="{Binding Hora, Mode=TwoWay}" ClockIdentifier="Clock24Hour" MinuteIncrement="15" Height="{StaticResource GA.Size.Control}" />
+              <ComboBox ItemsSource="{Binding Horas}"
+                        SelectedItem="{Binding HoraSeleccionada}"
+                        DisplayMemberPath="Texto"
+                        Height="{StaticResource GA.Size.Control}"
+                        AutomationProperties.Name="Hora"
+                        AutomationProperties.HelpText="Seleccioná la hora de la mesa en intervalos de 15 minutos." />
 
               <TextBlock Text="Aula (opcional)" Style="{StaticResource GA.Text.Label}" Margin="{StaticResource GA.Gap.Field}" />
               <ui:TextBox Text="{Binding Aula, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Height="{StaticResource GA.Size.Control}" Validation.ErrorTemplate="{StaticResource GA.Validation.ErrorTemplate}" />
@@ -172,10 +180,41 @@
 
     <!--  ===================== Pie =====================  -->
     <Grid Grid.Row="4" Margin="{StaticResource GA.Gap.Top12}">
-      <TextBlock Style="{StaticResource GA.Text.Caption}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <TextBlock Grid.Column="0" Style="{StaticResource GA.Text.Caption}" VerticalAlignment="Center">
         <Run Text="{Binding VisibleCount, Mode=OneWay}" /><Run Text=" de " /><Run Text="{Binding TotalCount, Mode=OneWay}" /><Run Text=" mesas" />
       </TextBlock>
-      <TextBlock HorizontalAlignment="Right" Style="{StaticResource GA.Text.Caption}" Text="Enter editar · Ctrl+N nueva · Ctrl+S guardar · F5 actualizar" />
+
+      <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Margin="{StaticResource GA.Gap.Shortcut}">
+          <controls:KeyCap Text="Enter" />
+          <TextBlock Text="o" Style="{StaticResource GA.Shortcut.Or}" />
+          <controls:KeyCap Text="Doble clic" />
+          <TextBlock Text="Editar" Style="{StaticResource GA.Shortcut.Action}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="{StaticResource GA.Gap.Shortcut}">
+          <controls:KeyCap Text="Supr" />
+          <TextBlock Text="o" Style="{StaticResource GA.Shortcut.Or}" />
+          <controls:KeyCap Text="Clic derecho" />
+          <TextBlock Text="Eliminar" Style="{StaticResource GA.Shortcut.Action}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="{StaticResource GA.Gap.Shortcut}">
+          <controls:KeyCap Text="Ctrl+N" />
+          <TextBlock Text="Nueva" Style="{StaticResource GA.Shortcut.Action}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="{StaticResource GA.Gap.Shortcut}">
+          <controls:KeyCap Text="Ctrl+S" />
+          <TextBlock Text="Guardar" Style="{StaticResource GA.Shortcut.Action}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="{StaticResource GA.Gap.Shortcut}">
+          <controls:KeyCap Text="F5" />
+          <TextBlock Text="Actualizar" Style="{StaticResource GA.Shortcut.Action}" />
+        </StackPanel>
+      </WrapPanel>
     </Grid>
   </Grid>
 </Page>
