@@ -12,6 +12,17 @@
   <conv:InverseBoolToVisibilityConverter x:Key="GA.InverseBoolToVisibility" />
   <conv:EnumTextoConverter x:Key="GA.EnumTexto" />
 
+  <!--
+    ===================== Ajustes de WPF-UI =====================
+    WPF-UI 4.3.0 asume que los controles de texto miden ~36 px
+    (TextControlThemePadding = 10,8,10,7 y ComboBoxPadding = 10,8,10,8).
+    La app los fija en GA.Size.Control (32 px), así que se reduce el padding
+    vertical para que las descendentes (g, p, q, y) no queden cortadas por
+    la línea de foco. Estas claves se fusionan después de ControlsDictionary.
+  -->
+  <Thickness x:Key="TextControlThemePadding">10,4,10,4</Thickness>
+  <Thickness x:Key="ComboBoxPadding">10,4,10,4</Thickness>
+
   <!-- ===================== Tipografía ===================== -->
   <Style x:Key="GA.Text.TitleLarge" TargetType="TextBlock">
     <Setter Property="FontFamily" Value="{StaticResource GA.Font.Family}" />
@@ -75,6 +86,46 @@
     <Setter Property="Foreground" Value="{DynamicResource GA.Brush.Danger}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+
+  <!-- ===================== Atajos de teclado ===================== -->
+  <Style x:Key="GA.KeyCap" TargetType="Border">
+    <Setter Property="Background" Value="{DynamicResource GA.Brush.LayerAlt2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource GA.Brush.Stroke}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource GA.Radius.Control}" />
+    <Setter Property="Padding" Value="5,1" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="SnapsToDevicePixels" Value="True" />
+  </Style>
+
+  <Style x:Key="GA.KeyCap.Text" TargetType="TextBlock">
+    <Setter Property="FontFamily" Value="{StaticResource GA.Font.Family}" />
+    <Setter Property="FontSize" Value="{StaticResource GA.Font.Size.Caption}" />
+    <Setter Property="LineHeight" Value="{StaticResource GA.Font.LineHeight.Caption}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource GA.Brush.Text.Primary}" />
+  </Style>
+
+  <Style x:Key="GA.Shortcut.Action" TargetType="TextBlock">
+    <Setter Property="FontFamily" Value="{StaticResource GA.Font.Family}" />
+    <Setter Property="FontSize" Value="{StaticResource GA.Font.Size.Caption}" />
+    <Setter Property="LineHeight" Value="{StaticResource GA.Font.LineHeight.Caption}" />
+    <Setter Property="Foreground" Value="{DynamicResource GA.Brush.Text.Secondary}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="6,0,0,0" />
+  </Style>
+
+  <Style x:Key="GA.Shortcut.Or" TargetType="TextBlock" BasedOn="{StaticResource GA.Shortcut.Action}">
+    <Setter Property="Margin" Value="4,0" />
+  </Style>
+
+  <Style x:Key="GA.Shortcut.Separator" TargetType="TextBlock">
+    <Setter Property="FontFamily" Value="{StaticResource GA.Font.Family}" />
+    <Setter Property="FontSize" Value="{StaticResource GA.Font.Size.Caption}" />
+    <Setter Property="Foreground" Value="{DynamicResource GA.Brush.Text.Disabled}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="8,0" />
   </Style>
 
   <!-- ===================== Grilla ===================== -->
