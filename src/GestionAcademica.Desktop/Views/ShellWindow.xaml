@@ -1,17 +1,7 @@
-<ui:FluentWindow x:Class="GestionAcademica.Desktop.Views.ShellWindow"
-                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-                 xmlns:views="clr-namespace:GestionAcademica.Desktop.Views"
-                 Title="Gestión Académica"
-                 Width="1280"
-                 Height="800"
-                 MinWidth="1024"
-                 MinHeight="640"
-                 WindowStartupLocation="CenterScreen"
-                 ExtendsContentIntoTitleBar="True"
-                 WindowBackdropType="Mica"
-                 WindowCornerPreference="Round">
+﻿<ui:FluentWindow x:Class="GestionAcademica.Desktop.Views.ShellWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml" xmlns:views="clr-namespace:GestionAcademica.Desktop.Views"
+                 Title="Gestión Académica" Width="1280" Height="800" MinWidth="1024" MinHeight="640" WindowStartupLocation="CenterScreen" ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="Mica" WindowCornerPreference="Round">
 
   <Grid>
     <Grid.RowDefinitions>
@@ -27,20 +17,9 @@
       </ui:TitleBar.Icon>
     </ui:TitleBar>
 
-    <ui:InfoBar Grid.Row="1"
-                IsOpen="{Binding HasError, Mode=OneWay}"
-                Severity="Error"
-                Title="No se pudo cargar el contexto de sesión"
-                Message="{Binding ErrorMessage}"
-                IsClosable="False"
-                Margin="{StaticResource GA.Thickness.12}" />
+    <ui:InfoBar Grid.Row="1" IsOpen="{Binding HasError, Mode=OneWay}" Severity="Error" Title="No se pudo cargar el contexto de sesión" Message="{Binding ErrorMessage}" IsClosable="False" Margin="{StaticResource GA.Thickness.12}" />
 
-    <ui:NavigationView x:Name="RootNavigation"
-                       Grid.Row="2"
-                       PaneDisplayMode="Left"
-                       IsBackButtonVisible="Collapsed"
-                       IsPaneToggleVisible="True"
-                       OpenPaneLength="{StaticResource GA.Size.SidebarWidth}">
+    <ui:NavigationView x:Name="RootNavigation" Grid.Row="2" PaneDisplayMode="Left" IsBackButtonVisible="Collapsed" IsPaneToggleVisible="True" OpenPaneLength="{StaticResource GA.Size.SidebarWidth}">
 
       <ui:NavigationView.MenuItems>
 
@@ -111,10 +90,7 @@
       </ui:NavigationView.MenuItems>
     </ui:NavigationView>
 
-    <Border Grid.Row="3"
-            BorderBrush="{DynamicResource GA.Brush.Stroke}"
-            BorderThickness="0,1,0,0"
-            Padding="{StaticResource GA.Gap.StatusBar}">
+    <Border Grid.Row="3" BorderBrush="{DynamicResource GA.Brush.Stroke}" BorderThickness="0,1,0,0" Padding="{StaticResource GA.Gap.StatusBar}">
       <Grid>
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
@@ -122,61 +98,23 @@
           <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <TextBlock Grid.Column="0"
-                   Text="{Binding SessionText}"
-                   Style="{StaticResource GA.Text.Caption}"
-                   VerticalAlignment="Center" />
+        <TextBlock Grid.Column="0" Text="{Binding SessionText}" Style="{StaticResource GA.Text.Caption}" VerticalAlignment="Center" />
 
-        <StackPanel Grid.Column="1"
-                    Orientation="Horizontal"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center">
-          <ui:ProgressRing IsIndeterminate="True"
-                           Width="{StaticResource GA.Size.Progress}"
-                           Height="{StaticResource GA.Size.Progress}"
-                           Margin="{StaticResource GA.Gap.Right8}"
-                           Visibility="{Binding IsBusy, Converter={StaticResource GA.BoolToVisibility}}" />
-          <ui:SymbolIcon Symbol="Filter24"
-                         VerticalAlignment="Center"
-                         Foreground="{DynamicResource GA.Brush.Text.Secondary}"
-                         Margin="{StaticResource GA.Gap.Right8}"
-                         ToolTip="Filtra las pantallas de materias, comisiones, exámenes, inscripciones y actas por la carrera elegida." />
-          <TextBlock Text="Filtro de carrera"
-                     Style="{StaticResource GA.Text.Caption}"
-                     VerticalAlignment="Center"
-                     Margin="{StaticResource GA.Gap.Right8}"
-                     ToolTip="Filtra las pantallas de materias, comisiones, exámenes, inscripciones y actas por la carrera elegida. Elegí «Todas las carreras» para ver todo." />
-          <ComboBox Width="{StaticResource GA.Size.FilterWidth}"
-                    Height="{StaticResource GA.Size.Control}"
-                    ItemsSource="{Binding Carreras}"
-                    SelectedItem="{Binding CarreraSeleccionada}"
-                    DisplayMemberPath="Texto"
-                    AutomationProperties.Name="Filtro de carrera"
-                    AutomationProperties.HelpText="Filtra las pantallas por la carrera elegida. Elegí «Todas las carreras» para ver todo."
-                    ToolTip="Filtra las pantallas de materias, comisiones, exámenes, inscripciones y actas por la carrera elegida. Elegí «Todas las carreras» para ver todo." />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <ui:ProgressRing IsIndeterminate="True" Width="{StaticResource GA.Size.Progress}" Height="{StaticResource GA.Size.Progress}" Margin="{StaticResource GA.Gap.Right8}" Visibility="{Binding IsBusy, Converter={StaticResource GA.BoolToVisibility}}" />
+          <ui:SymbolIcon Symbol="Filter24" VerticalAlignment="Center" Foreground="{DynamicResource GA.Brush.Text.Secondary}" Margin="{StaticResource GA.Gap.Right8}" ToolTip="Filtra las pantallas de materias, comisiones, exámenes, inscripciones y actas por la carrera elegida." />
+          <TextBlock Text="Filtro de carrera" Style="{StaticResource GA.Text.Caption}" VerticalAlignment="Center" Margin="{StaticResource GA.Gap.Right8}" ToolTip="Filtra las pantallas de materias, comisiones, exámenes, inscripciones y actas por la carrera elegida. Elegí «Todas las carreras» para ver todo." />
+          <ComboBox Width="{StaticResource GA.Size.FilterWidth}" Height="{StaticResource GA.Size.Control}" ItemsSource="{Binding Carreras}" SelectedItem="{Binding CarreraSeleccionada}" DisplayMemberPath="Texto" AutomationProperties.Name="Filtro de carrera" AutomationProperties.HelpText="Filtra las pantallas por la carrera elegida. Elegí «Todas las carreras» para ver todo." ToolTip="Filtra las pantallas de materias, comisiones, exámenes, inscripciones y actas por la carrera elegida. Elegí «Todas las carreras» para ver todo." />
         </StackPanel>
 
-        <StackPanel Grid.Column="2"
-                    Orientation="Horizontal"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Center">
-          <ui:Button Appearance="Secondary"
-                     Command="{Binding ToggleThemeCommand}"
-                     ToolTip="Cambiar tema (claro/oscuro)"
-                     AutomationProperties.Name="Cambiar tema"
-                     Width="{StaticResource GA.Size.Control}"
-                     Height="{StaticResource GA.Size.Control}"
-                     Margin="{StaticResource GA.Gap.Right8}">
+        <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+          <ui:Button Appearance="Secondary" Command="{Binding ToggleThemeCommand}" ToolTip="Cambiar tema (claro/oscuro)" AutomationProperties.Name="Cambiar tema" Width="{StaticResource GA.Size.Control}" Height="{StaticResource GA.Size.Control}" Margin="{StaticResource GA.Gap.Right8}">
             <Grid>
-              <ui:SymbolIcon Symbol="WeatherMoon24"
-                             Visibility="{Binding IsDarkTheme, Converter={StaticResource GA.InverseBoolToVisibility}}" />
-              <ui:SymbolIcon Symbol="WeatherSunny24"
-                             Visibility="{Binding IsDarkTheme, Converter={StaticResource GA.BoolToVisibility}}" />
+              <ui:SymbolIcon Symbol="WeatherMoon24" Visibility="{Binding IsDarkTheme, Converter={StaticResource GA.InverseBoolToVisibility}}" />
+              <ui:SymbolIcon Symbol="WeatherSunny24" Visibility="{Binding IsDarkTheme, Converter={StaticResource GA.BoolToVisibility}}" />
             </Grid>
           </ui:Button>
-          <TextBlock VerticalAlignment="Center"
-                     Style="{StaticResource GA.Text.Caption}"
-                     Text="Escritorio · rol administrativo" />
+          <TextBlock VerticalAlignment="Center" Style="{StaticResource GA.Text.Caption}" Text="Escritorio · rol administrativo" />
         </StackPanel>
       </Grid>
     </Border>

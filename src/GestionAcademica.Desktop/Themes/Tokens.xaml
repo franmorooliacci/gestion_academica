@@ -1,14 +1,12 @@
-<!--
+﻿<!--
   Tokens de diseño — fuente única de verdad visual del escritorio.
   Regla: ninguna vista puede declarar colores, tamaños de fuente, márgenes ni radios literales.
   Los valores de color del tema claro viven acá; Tokens.Dark.xaml redefine SOLO los colores.
   Escala Fluent 2 (Windows 11).
 -->
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
-  <!-- ===================== Color (tema claro) ===================== -->
+  <!--  ===================== Color (tema claro) =====================  -->
   <SolidColorBrush x:Key="GA.Brush.Layer" Color="#F3F3F3" />
   <SolidColorBrush x:Key="GA.Brush.LayerAlt" Color="#FFFFFF" />
   <SolidColorBrush x:Key="GA.Brush.LayerAlt2" Color="#FAFAFA" />
@@ -23,7 +21,7 @@
   <SolidColorBrush x:Key="GA.Brush.Success" Color="#0F7B0F" />
   <SolidColorBrush x:Key="GA.Brush.Warning" Color="#9D5D00" />
 
-  <!-- ===================== Tipografía ===================== -->
+  <!--  ===================== Tipografía =====================  -->
   <FontFamily x:Key="GA.Font.Family">Segoe UI Variable Text, Segoe UI</FontFamily>
 
   <sys:Double x:Key="GA.Font.Size.Caption">12</sys:Double>
@@ -38,7 +36,7 @@
   <sys:Double x:Key="GA.Font.LineHeight.Title">36</sys:Double>
   <sys:Double x:Key="GA.Font.LineHeight.TitleLarge">52</sys:Double>
 
-  <!-- ===================== Espaciado (grilla de 4 px) ===================== -->
+  <!--  ===================== Espaciado (grilla de 4 px) =====================  -->
   <sys:Double x:Key="GA.Space.2">2</sys:Double>
   <sys:Double x:Key="GA.Space.4">4</sys:Double>
   <sys:Double x:Key="GA.Space.8">8</sys:Double>
@@ -78,7 +76,7 @@
   <Thickness x:Key="GA.Gap.FilterItem">0,0,8,8</Thickness>
   <Thickness x:Key="GA.Gap.Shortcut">0,0,16,4</Thickness>
 
-  <!-- ===================== Tamaños ===================== -->
+  <!--  ===================== Tamaños =====================  -->
   <sys:Double x:Key="GA.Size.Control">32</sys:Double>
   <sys:Double x:Key="GA.Size.ControlLarge">40</sys:Double>
   <sys:Double x:Key="GA.Size.Row">32</sys:Double>
@@ -89,7 +87,7 @@
   <sys:Double x:Key="GA.Size.Progress">24</sys:Double>
   <sys:Double x:Key="GA.Size.Dot">8</sys:Double>
 
-  <!-- ===================== Radios ===================== -->
+  <!--  ===================== Radios =====================  -->
   <CornerRadius x:Key="GA.Radius.Control">4</CornerRadius>
   <CornerRadius x:Key="GA.Radius.Card">8</CornerRadius>
 
