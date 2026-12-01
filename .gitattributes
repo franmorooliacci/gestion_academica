@@ -1,0 +1,4 @@
+# Normalizacion de saltos de linea: el repositorio guarda LF, cada SO usa
+# su nativo al hacer checkout (Windows -> CRLF, Linux/WSL -> LF).
+# Con esto, el working tree de Windows deja de aparecer "modificado" en WSL.
+* text=auto
