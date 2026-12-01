@@ -132,7 +132,7 @@
               <DataGridTemplateColumn Header="Roles" Width="1.2*">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
-                    <TextBlock Text="{Binding Converter={StaticResource RolesTexto}}" Style="{StaticResource GA.Grid.Text}" />
+                    <TextBlock Text="{Binding Roles, Converter={StaticResource RolesTexto}}" Style="{StaticResource GA.Grid.Text}" />
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>

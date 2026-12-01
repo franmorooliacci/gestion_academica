@@ -10,23 +10,21 @@ namespace GestionAcademica.Desktop.ViewModels;
 /// <summary>Formulario de alta/edición de materia y sus correlatividades.</summary>
 public partial class MateriaEditorViewModel : EditorViewModelBase
 {
+    private readonly IReadOnlyList<MateriaDto> _materias;
+
     public MateriaEditorViewModel(
         MateriaDto? materia,
         IReadOnlyList<CarreraDto> carreras,
         IReadOnlyList<MateriaDto> materias,
         int? idCarreraPredeterminada = null)
     {
+        _materias = materias;
         EsAlta = materia is null;
         Id = materia?.Id;
         Titulo = EsAlta ? "Nueva materia" : "Editar materia";
 
         Carreras = carreras
             .Select(carrera => new OpcionSeleccion<CarreraDto>(carrera, carrera.Nombre))
-            .ToList();
-
-        Requisitos = materias
-            .Where(otra => otra.Id != materia?.Id)
-            .Select(otra => new OpcionSeleccion<MateriaDto>(otra, $"{otra.Codigo} · {otra.Nombre}"))
             .ToList();
 
         if (materia is not null)
@@ -50,7 +48,8 @@ public partial class MateriaEditorViewModel : EditorViewModelBase
 
     public IReadOnlyList<OpcionSeleccion<CarreraDto>> Carreras { get; }
 
-    public IReadOnlyList<OpcionSeleccion<MateriaDto>> Requisitos { get; }
+    /// <summary>Materias de la misma carrera que se pueden elegir como requisito.</summary>
+    public ObservableCollection<OpcionSeleccion<MateriaDto>> Requisitos { get; } = [];
 
     public IReadOnlyList<RegimenCursada> Regimenes { get; } = Enum.GetValues<RegimenCursada>();
 
@@ -98,7 +97,10 @@ public partial class MateriaEditorViewModel : EditorViewModelBase
     private bool _tieneCorrelatividades;
 
     partial void OnCarreraSeleccionadaChanged(OpcionSeleccion<CarreraDto>? value)
-        => Revalidate(value, nameof(CarreraSeleccionada));
+    {
+        Revalidate(value, nameof(CarreraSeleccionada));
+        RebuildRequisitos();
+    }
 
     partial void OnCodigoChanged(string value) => Revalidate(value, nameof(Codigo));
 
@@ -107,6 +109,28 @@ public partial class MateriaEditorViewModel : EditorViewModelBase
     partial void OnAnioEnCarreraChanged(double? value) => Revalidate(value, nameof(AnioEnCarrera));
 
     partial void OnCargaHorariaTotalChanged(double? value) => Revalidate(value, nameof(CargaHorariaTotal));
+
+    /// <summary>
+    /// Reconstruye los requisitos disponibles con las materias de la carrera elegida,
+    /// excluyendo la materia que se está editando. Se ejecuta al abrir el editor y
+    /// cada vez que cambia la carrera del formulario.
+    /// </summary>
+    private void RebuildRequisitos()
+    {
+        Requisitos.Clear();
+
+        if (CarreraSeleccionada is not null)
+        {
+            var idCarrera = CarreraSeleccionada.Valor.Id;
+
+            foreach (var otra in _materias.Where(m => m.IdCarrera == idCarrera && m.Id != Id))
+                Requisitos.Add(new OpcionSeleccion<MateriaDto>(otra, $"{otra.Codigo} · {otra.Nombre}"));
+        }
+
+        if (RequisitoSeleccionado is not null
+            && Requisitos.All(opcion => opcion.Valor.Id != RequisitoSeleccionado.Valor.Id))
+            RequisitoSeleccionado = null;
+    }
 
     public void SetCorrelatividades(IEnumerable<CorrelatividadDto> correlatividades)
     {
