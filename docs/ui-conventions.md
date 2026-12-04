@@ -88,6 +88,9 @@ Radios: `GA.Radius.Control` (4) y `GA.Radius.Card` (8).
 - **MUST** un único menú lateral plano, sin encabezados de sección ("Operación"/"Consulta") ni filtro
   global de carrera en el shell. Las pantallas de detalle (perfil de persona, "Mi perfil", inscriptos
   de una comisión y acta de una mesa) se navegan programáticamente con `INavigationService` (ver §9).
+- **MUST** que el orden del menú siga la dependencia de datos: cada pantalla va inmediatamente después
+  de las entidades que consume (p. ej. "Inscripciones a carrera" después de "Personas" y "Carreras";
+  "Comisiones" después de "Materias" y "Períodos"). El orden no es alfabético ni por frecuencia de uso.
 - **MUST** que la barra de estado ofrezca "Mi perfil" y "Cerrar sesión".
 - **MUST** que el `<Page>` raíz declare `ScrollViewer.CanContentScroll="False"`. WPF-UI fuerza
   `CanContentScroll = true` en `Page` y con eso envuelve la página en un `DynamicScrollViewer`: la
