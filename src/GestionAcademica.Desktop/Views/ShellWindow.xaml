@@ -35,6 +35,12 @@
           </ui:NavigationViewItem.Icon>
         </ui:NavigationViewItem>
 
+        <ui:NavigationViewItem Content="Inscripciones a carrera" TargetPageType="{x:Type views:InscripcionesCarreraPage}">
+          <ui:NavigationViewItem.Icon>
+            <ui:SymbolIcon Symbol="PeopleAdd24" />
+          </ui:NavigationViewItem.Icon>
+        </ui:NavigationViewItem>
+
         <ui:NavigationViewItem Content="Materias" TargetPageType="{x:Type views:MateriasPage}">
           <ui:NavigationViewItem.Icon>
             <ui:SymbolIcon Symbol="BookOpen24" />
@@ -56,12 +62,6 @@
         <ui:NavigationViewItem Content="Asignaciones docentes" TargetPageType="{x:Type views:AsignacionesDocentesPage}">
           <ui:NavigationViewItem.Icon>
             <ui:SymbolIcon Symbol="PersonBoard24" />
-          </ui:NavigationViewItem.Icon>
-        </ui:NavigationViewItem>
-
-        <ui:NavigationViewItem Content="Inscripciones a carrera" TargetPageType="{x:Type views:InscripcionesCarreraPage}">
-          <ui:NavigationViewItem.Icon>
-            <ui:SymbolIcon Symbol="PeopleAdd24" />
           </ui:NavigationViewItem.Icon>
         </ui:NavigationViewItem>
 
