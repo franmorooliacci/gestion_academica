@@ -57,7 +57,6 @@ public sealed class GetInscripcionesCarreraQueryHandler : IRequestHandler<GetIns
         ic.Carrera?.Nombre ?? string.Empty,
         ic.FechaInscripcion,
         ic.AnioUltimaReinscripcion,
-        ic.FechaReinscripcion,
         ic.Estado);
 }
 
@@ -117,8 +116,27 @@ public sealed class ReinscribirCommandHandler : IRequestHandler<ReinscribirComma
         if (inscripcion.IdPersona != command.Solicitante.IdPersona)
             throw new AccesoDenegadoException("No puede reinscribirse en el expediente de otra persona.");
 
+        // El año de reinscripción no lo define el cliente: debe coincidir con el año
+        // académico de los períodos que tienen la inscripción abierta.
+        var aniosAbiertos = await _db.Periodos
+            .Where(p => p.InscripcionComisionesAbierta || p.InscripcionFinalesAbierta)
+            .Select(p => p.Anio)
+            .Distinct()
+            .ToListAsync(ct);
+
+        if (aniosAbiertos.Count == 0)
+            throw new ReglaDeNegocioException(
+                "No hay un período con inscripción abierta para reinscribirse.");
+
+        if (aniosAbiertos.Count > 1)
+            throw new ReglaDeNegocioException(
+                "Hay más de un año académico con inscripción abierta; revisá la configuración de períodos.");
+
+        if (command.Request.Anio != aniosAbiertos[0])
+            throw new ReglaDeNegocioException(
+                $"El año de reinscripción debe ser {aniosAbiertos[0]}.");
+
         inscripcion.AnioUltimaReinscripcion = command.Request.Anio;
-        inscripcion.FechaReinscripcion = DateTime.UtcNow;
         inscripcion.Estado = Shared.Contracts.Enums.EstadoInscripcionCarrera.Activa;
 
         await _db.SaveChangesAsync(ct);

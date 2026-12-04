@@ -124,8 +124,7 @@ public sealed class GestionAcademicaDbContext : DbContext, IApplicationDbContext
         // RESTRICT en todas las FK. EF marca como Cascade las FK obligatorias (y como
         // ClientSetNull las opcionales) por convención; se alinea el modelo con la BD
         // para que un Remove() nunca borre ni desasocie filas que el schema protege.
-        // Excepción documentada: ninguna (los borrados físicos existentes —Examen,
-        // Correlatividad y Certificado— solo tienen dependientes lógicos o ninguno).
+        // Los borrados físicos existentes son Correlatividad y Certificado.
         ApplyRestrictDeleteBehavior(builder);
 
         // Soft delete (borrado lógico)
@@ -137,6 +136,7 @@ public sealed class GestionAcademicaDbContext : DbContext, IApplicationDbContext
         builder.Entity<AsignacionDocente>().HasQueryFilter(a => a.Activo);
         builder.Entity<Periodo>().HasQueryFilter(p => p.Activo);
         builder.Entity<Comision>().HasQueryFilter(c => c.Activo);
+        builder.Entity<Examen>().HasQueryFilter(e => e.Activo);
 
         ApplyEnumConversions(builder);
     }

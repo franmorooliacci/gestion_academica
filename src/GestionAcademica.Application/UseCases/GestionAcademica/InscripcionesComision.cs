@@ -133,6 +133,15 @@ public sealed class CreateInscripcionComisionCommandHandler : IRequestHandler<Cr
         if (comision.Materia.IdCarrera != inscripcionCarrera.IdCarrera)
             throw new ReglaDeNegocioException("La comisión no pertenece a la carrera del alumno.");
 
+        // El alumno debe tener el expediente activo y estar reinscripto para el año de la comisión.
+        if (inscripcionCarrera.Estado != EstadoInscripcionCarrera.Activa)
+            throw new ReglaDeNegocioException("El expediente del alumno no está activo.");
+
+        if (inscripcionCarrera.AnioUltimaReinscripcion != comision.Periodo.Anio)
+            throw new ReglaDeNegocioException(
+                $"El alumno no está reinscripto para el año académico {comision.Periodo.Anio}. " +
+                "Debe reinscribirse antes de anotarse en materias.");
+
         // Ventana de inscripción a comisiones.
         if (!comision.Periodo.InscripcionComisionesAbierta)
             throw new VentanaInscripcionCerradaException("la inscripción a comisiones del período está cerrada.");
@@ -185,8 +194,10 @@ public sealed class CreateInscripcionComisionCommandHandler : IRequestHandler<Cr
             .Select(c => c.IdMateria)
             .ToHashSetAsync(ct);
 
-        // Materias aprobadas (nota de final aprobatoria) por el alumno.
+        // Materias aprobadas (nota de final aprobatoria) por el alumno. Se ignoran los
+        // filtros de soft delete: una mesa desactivada sigue contando para quien ya rindió.
         var aprobadas = await _db.InscripcionesExamen.AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(ie => ie.IdInscripcionCarrera == inscripcionCarrera.IdInscripcionCarrera)
             .Where(EstadoAcademicoService.FinalAprobado)
             .Select(ie => ie.Examen.IdMateria)

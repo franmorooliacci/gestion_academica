@@ -8,6 +8,7 @@ public sealed class Examen
     public int? IdPeriodo { get; set; }
     public DateTime Fecha { get; set; }
     public string? Aula { get; set; }
+    public bool Activo { get; set; } = true;
 
     public Materia Materia { get; set; } = null!;
     public Periodo? Periodo { get; set; }

@@ -183,6 +183,7 @@ public sealed class CorrelatividadEnInscripcionTests
             IdPersona = persona.IdPersona,
             IdCarrera = _fixture.IdCarrera,
             FechaInscripcion = DateTime.UtcNow,
+            AnioUltimaReinscripcion = 2030,
             Estado = EstadoInscripcionCarrera.Activa,
         };
         db.InscripcionesCarrera.Add(inscripcion);

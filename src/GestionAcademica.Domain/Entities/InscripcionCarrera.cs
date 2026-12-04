@@ -10,7 +10,6 @@ public sealed class InscripcionCarrera
     public int IdCarrera { get; set; }
     public DateTime FechaInscripcion { get; set; }
     public short? AnioUltimaReinscripcion { get; set; }
-    public DateTime? FechaReinscripcion { get; set; }
     public EstadoInscripcionCarrera Estado { get; set; } = EstadoInscripcionCarrera.Activa;
 
     public Persona Persona { get; set; } = null!;

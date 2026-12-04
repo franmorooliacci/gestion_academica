@@ -263,6 +263,7 @@ public sealed class GenerarCertificadoCommandHandler
             .ToListAsync(ct);
 
         var finales = await _db.InscripcionesExamen.AsNoTracking()
+            .IgnoreQueryFilters()
             .Include(i => i.Examen)
             .Where(i => i.IdInscripcionCarrera == inscripcion.IdInscripcionCarrera)
             .Where(EstadoAcademicoService.FinalAprobado)
@@ -339,9 +340,15 @@ public sealed class GenerarCertificadoCommandHandler
             throw new ReglaDeNegocioException(
                 "El alumno no registra materias en curso; no corresponde emitir un certificado de alumno regular.");
 
-        var ultimoPeriodo = cursadas
+        var periodoVigente = cursadas
             .MaxBy(c => c.Comision.Periodo.FechaInicio)!
-            .Comision.IdPeriodo;
+            .Comision.Periodo;
+
+        if (inscripcion.AnioUltimaReinscripcion != periodoVigente.Anio)
+            throw new ReglaDeNegocioException(
+                $"El alumno no está reinscripto para el año académico {periodoVigente.Anio}.");
+
+        var ultimoPeriodo = periodoVigente.IdPeriodo;
 
         return cursadas
             .Where(c => c.Comision.IdPeriodo == ultimoPeriodo)

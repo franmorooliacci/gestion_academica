@@ -139,16 +139,9 @@ public sealed class DeleteExamenCommandHandler : IRequestHandler<DeleteExamenCom
             .FirstOrDefaultAsync(e => e.IdExamen == command.Id, ct)
             ?? throw new NotFoundException($"examen {command.Id}");
 
-        // La FK de inscripciones_examen es RESTRICT: borrar la mesa dejaría registros
-        // académicos huérfanos, así que se rechaza con una regla de negocio explícita.
-        var tieneInscriptos = await _db.InscripcionesExamen
-            .AnyAsync(i => i.IdExamen == command.Id, ct);
-
-        if (tieneInscriptos)
-            throw new ReglaDeNegocioException(
-                "No se puede eliminar un examen con alumnos inscriptos.");
-
-        _db.Examenes.Remove(examen);
+        // Baja lógica: la mesa deja de ofrecerse, pero se preserva junto con las
+        // inscripciones y notas ya registradas (historial académico).
+        examen.Activo = false;
         await _db.SaveChangesAsync(ct);
         return Unit.Value;
     }

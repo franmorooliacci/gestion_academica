@@ -44,7 +44,6 @@ CREATE TABLE inscripciones_carrera (
     id_carrera               INT NOT NULL,
     fecha_inscripcion        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     año_ultima_reinscripcion SMALLINT NULL,
-    fecha_reinscripcion      DATETIME NULL,
     estado                   ENUM('activa','inactiva','graduado') NOT NULL DEFAULT 'activa',
     UNIQUE KEY uq_inscripcion_carrera (id_persona, id_carrera),
     CONSTRAINT fk_icarrera_persona FOREIGN KEY (id_persona) REFERENCES personas(id_persona),
@@ -133,6 +132,7 @@ CREATE TABLE examenes (
     id_periodo  INT NULL,
     fecha       DATETIME NOT NULL,
     aula        VARCHAR(60) NULL,
+    activo      TINYINT(1) NOT NULL DEFAULT 1,
     CONSTRAINT fk_examen_materia FOREIGN KEY (id_materia) REFERENCES materias(id_materia),
     CONSTRAINT fk_examen_periodo FOREIGN KEY (id_periodo) REFERENCES periodos(id_periodo)
 );

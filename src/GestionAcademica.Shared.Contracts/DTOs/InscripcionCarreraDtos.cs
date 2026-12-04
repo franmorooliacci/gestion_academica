@@ -10,7 +10,6 @@ public sealed record InscripcionCarreraDto(
     string CarreraNombre,
     DateTime FechaInscripcion,
     short? AnioUltimaReinscripcion,
-    DateTime? FechaReinscripcion,
     EstadoInscripcionCarrera Estado);
 
 public sealed record CrearInscripcionCarreraRequest(int IdPersona, int IdCarrera);

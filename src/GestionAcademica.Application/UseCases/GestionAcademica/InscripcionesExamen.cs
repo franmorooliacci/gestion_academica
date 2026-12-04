@@ -109,6 +109,20 @@ public sealed class CreateInscripcionExamenCommandHandler
             .FirstOrDefaultAsync(e => e.IdExamen == req.IdExamen, ct)
             ?? throw new NotFoundException($"examen {req.IdExamen}");
 
+        // La mesa puede estar dada de baja: en ese caso no admite nuevas inscripciones,
+        // aunque se haya cargado con IgnoreQueryFilters para tolerar materia/período inactivos.
+        if (!examen.Activo)
+            throw new NotFoundException($"examen {req.IdExamen}");
+
+        // El alumno debe tener el expediente activo y estar reinscripto para el año del examen.
+        if (inscripcionCarrera.Estado != EstadoInscripcionCarrera.Activa)
+            throw new ReglaDeNegocioException("El expediente del alumno no está activo.");
+
+        var anioExamen = examen.Periodo?.Anio ?? examen.Fecha.Year;
+        if (inscripcionCarrera.AnioUltimaReinscripcion != anioExamen)
+            throw new ReglaDeNegocioException(
+                $"El alumno no está reinscripto para el año académico {anioExamen}.");
+
         // La materia del examen debe pertenecer a la carrera del alumno.
         if (examen.Materia.IdCarrera != inscripcionCarrera.IdCarrera)
             throw new ReglaDeNegocioException("El examen no pertenece a la carrera del alumno.");
@@ -148,6 +162,7 @@ public sealed class CreateInscripcionExamenCommandHandler
     {
         // Ya aprobó la materia con un final anterior.
         var aprobada = await _db.InscripcionesExamen.AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(i => i.IdInscripcionCarrera == idInscripcionCarrera
                         && i.Examen.IdMateria == idMateria)
             .Where(EstadoAcademicoService.FinalAprobado)

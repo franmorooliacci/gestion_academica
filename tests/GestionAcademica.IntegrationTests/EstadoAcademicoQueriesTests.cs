@@ -1,7 +1,6 @@
 using GestionAcademica.Application.Common;
 using GestionAcademica.Application.UseCases.GestionAcademica;
 using GestionAcademica.Domain.Entities;
-using GestionAcademica.Domain.Exceptions;
 using GestionAcademica.Domain.Services;
 using GestionAcademica.Infrastructure.Persistence;
 using GestionAcademica.Shared.Contracts.Constants;
@@ -14,8 +13,8 @@ namespace GestionAcademica.IntegrationTests;
 
 /// <summary>
 /// Verifica contra MySQL real que las reglas de <see cref="EstadoAcademicoService"/> se
-/// traduzcan a SQL (se usan directo en consultas EF) y que el borrado de exámenes respete
-/// la FK RESTRICT del schema con un error de negocio en lugar de un 500.
+/// traduzcan a SQL (se usan directo en consultas EF) y que la baja de exámenes sea lógica:
+/// preserva el historial y oculta la mesa del listado.
 /// </summary>
 [Collection(MySqlCollection.Name)]
 public sealed class EstadoAcademicoQueriesTests
@@ -135,7 +134,7 @@ public sealed class EstadoAcademicoQueriesTests
     }
 
     [Fact]
-    public async Task Borrar_un_examen_con_inscriptos_falla_con_regla_de_negocio()
+    public async Task Dar_de_baja_un_examen_con_inscriptos_conserva_el_historial()
     {
         await using var db = _fixture.CreateContext();
         var sufijo = NuevoSufijo();
@@ -150,16 +149,18 @@ public sealed class EstadoAcademicoQueriesTests
         await db.SaveChangesAsync();
 
         var handler = new DeleteExamenCommandHandler(db);
+        await handler.Handle(new DeleteExamenCommand(examen.IdExamen), CancellationToken.None);
 
-        await Assert.ThrowsAsync<ReglaDeNegocioException>(
-            () => handler.Handle(new DeleteExamenCommand(examen.IdExamen), CancellationToken.None));
-
-        // La mesa sigue existiendo: el rechazo ocurre antes del DELETE.
-        Assert.True(await db.Examenes.AsNoTracking().AnyAsync(e => e.IdExamen == examen.IdExamen));
+        // La mesa deja de listarse, pero la fila y las inscripciones se preservan.
+        Assert.False(await db.Examenes.AsNoTracking().AnyAsync(e => e.IdExamen == examen.IdExamen));
+        Assert.True(await db.Examenes.IgnoreQueryFilters().AsNoTracking()
+            .AnyAsync(e => e.IdExamen == examen.IdExamen && !e.Activo));
+        Assert.True(await db.InscripcionesExamen.AsNoTracking()
+            .AnyAsync(i => i.IdExamen == examen.IdExamen));
     }
 
     [Fact]
-    public async Task Borrar_un_examen_sin_inscriptos_elimina_la_fila()
+    public async Task Dar_de_baja_un_examen_sin_inscriptos_lo_oculta_del_listado()
     {
         await using var db = _fixture.CreateContext();
         var examen = NuevoExamen();
@@ -170,6 +171,8 @@ public sealed class EstadoAcademicoQueriesTests
         await handler.Handle(new DeleteExamenCommand(examen.IdExamen), CancellationToken.None);
 
         Assert.False(await db.Examenes.AsNoTracking().AnyAsync(e => e.IdExamen == examen.IdExamen));
+        Assert.True(await db.Examenes.IgnoreQueryFilters().AsNoTracking()
+            .AnyAsync(e => e.IdExamen == examen.IdExamen && !e.Activo));
     }
 
     // ---------- Helpers ----------
@@ -200,6 +203,7 @@ public sealed class EstadoAcademicoQueriesTests
             IdPersona = persona.IdPersona,
             IdCarrera = _fixture.IdCarrera,
             FechaInscripcion = DateTime.UtcNow,
+            AnioUltimaReinscripcion = 2030,
             Estado = EstadoInscripcionCarrera.Activa,
         };
         db.InscripcionesCarrera.Add(inscripcion);
