@@ -22,7 +22,7 @@ public sealed class GetAsignacionesDocentesQueryHandler : IRequestHandler<GetAsi
     {
         var query = _db.AsignacionesDocentes.IgnoreQueryFilters()
             .AsNoTracking()
-            .Include(a => a.Materia)
+            .Include(a => a.Materia).ThenInclude(m => m.Carrera)
             .Include(a => a.Persona)
             .Include(a => a.Comision)
             .AsQueryable();
@@ -54,7 +54,8 @@ public sealed class GetAsignacionesDocentesQueryHandler : IRequestHandler<GetAsi
     internal static AsignacionDocenteDto ToDto(AsignacionDocente a) =>
         new(a.IdAsignacion, a.IdMateria, a.Materia?.Nombre ?? string.Empty,
             a.IdPersona, a.Persona is null ? string.Empty : a.Persona.NombreCompleto,
-            a.IdComision, a.Comision?.Codigo, a.Cargo, a.FechaDesde, a.FechaHasta, a.Activo);
+            a.IdComision, a.Comision?.Codigo, a.Cargo, a.FechaDesde, a.FechaHasta, a.Activo,
+            a.Materia?.IdCarrera ?? 0, a.Materia?.Carrera?.Nombre ?? string.Empty);
 }
 
 public sealed record CreateAsignacionDocenteCommand(CrearAsignacionDocenteRequest Request) : IRequest<AsignacionDocenteDto>;
@@ -118,6 +119,7 @@ internal static class AsignacionReglas
         IApplicationDbContext db, AsignacionDocente asignacion, CancellationToken ct)
     {
         asignacion.Materia = await db.Materias.IgnoreQueryFilters()
+            .Include(m => m.Carrera)
             .FirstAsync(m => m.IdMateria == asignacion.IdMateria, ct);
         asignacion.Persona = await db.Personas.IgnoreQueryFilters()
             .FirstAsync(p => p.IdPersona == asignacion.IdPersona, ct);

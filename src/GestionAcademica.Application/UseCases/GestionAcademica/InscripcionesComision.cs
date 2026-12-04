@@ -24,7 +24,7 @@ public sealed class GetInscripcionesComisionQueryHandler : IRequestHandler<GetIn
     public async Task<List<InscripcionComisionDto>> Handle(GetInscripcionesComisionQuery request, CancellationToken ct)
     {
         var query = _db.InscripcionesComision.AsNoTracking()
-            .Include(i => i.Comision).ThenInclude(c => c.Materia)
+            .Include(i => i.Comision).ThenInclude(c => c.Materia).ThenInclude(m => m.Carrera)
             .Include(i => i.InscripcionCarrera).ThenInclude(ic => ic.Persona)
             .AsQueryable();
 
@@ -90,7 +90,10 @@ public sealed class GetInscripcionesComisionQueryHandler : IRequestHandler<GetIn
         i.InscripcionCarrera?.Persona is null ? string.Empty : i.InscripcionCarrera.Persona.NombreCompleto,
         i.Estado,
         i.Condicion,
-        i.FechaInscripcion);
+        i.FechaInscripcion,
+        i.Comision?.Materia?.IdMateria ?? 0,
+        i.Comision?.Materia?.IdCarrera ?? 0,
+        i.Comision?.Materia?.Carrera?.Nombre ?? string.Empty);
 }
 
 public sealed record CreateInscripcionComisionCommand(CrearInscripcionComisionRequest Request, Solicitante Solicitante)
@@ -149,7 +152,10 @@ public sealed class CreateInscripcionComisionCommandHandler : IRequestHandler<Cr
             inscripcionCarrera.Persona.NombreCompleto,
             inscripcion.Estado,
             inscripcion.Condicion,
-            inscripcion.FechaInscripcion);
+            inscripcion.FechaInscripcion,
+            comision.Materia.IdMateria,
+            comision.Materia.IdCarrera,
+            inscripcionCarrera.Carrera.Nombre);
     }
 
     private async Task ValidarCorrelatividadesAsync(int idMateria, InscripcionCarrera inscripcionCarrera, CancellationToken ct)

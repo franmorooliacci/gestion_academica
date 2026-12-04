@@ -14,6 +14,16 @@ public sealed class LoginCommandValidator : AbstractValidator<LoginCommand>
     }
 }
 
+public sealed class CambiarContrasenaCommandValidator : AbstractValidator<CambiarContrasenaCommand>
+{
+    public CambiarContrasenaCommandValidator()
+    {
+        RuleFor(x => x.IdPersona).GreaterThan(0);
+        RuleFor(x => x.Request.ContrasenaActual).NotEmpty();
+        RuleFor(x => x.Request.ContrasenaNueva).NotEmpty().MinimumLength(8);
+    }
+}
+
 public sealed class CreateCarreraCommandValidator : AbstractValidator<CreateCarreraCommand>
 {
     public CreateCarreraCommandValidator()

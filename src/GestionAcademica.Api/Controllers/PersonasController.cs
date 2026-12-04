@@ -23,6 +23,11 @@ public sealed class PersonasController : ApiControllerBase
     public async Task<ActionResult<PersonaDto>> GetById(int id, CancellationToken ct)
         => Ok(await _sender.Send(new GetPersonaByIdQuery(id), ct));
 
+    /// <summary>Expediente completo de una persona (alumno y docente).</summary>
+    [HttpGet("{id:int}/perfil")]
+    public async Task<ActionResult<PersonaPerfilDto>> GetPerfil(int id, CancellationToken ct)
+        => Ok(await _sender.Send(new GetPersonaPerfilQuery(id, SolicitanteActual), ct));
+
     [HttpPost]
     public async Task<ActionResult<PersonaDto>> Create([FromBody] CrearPersonaRequest request, CancellationToken ct)
     {

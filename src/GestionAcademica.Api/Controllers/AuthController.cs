@@ -67,6 +67,19 @@ public sealed class AuthController : ApiControllerBase
             new GetMeQuery(solicitante.IdPersona, solicitante.RolActivo, Cliente), ct));
     }
 
+    /// <summary>Cambia la contraseña del usuario autenticado.</summary>
+    [HttpPost("change-password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ChangePassword(
+        [FromBody] CambiarContrasenaRequest request,
+        CancellationToken ct)
+    {
+        await _sender.Send(
+            new CambiarContrasenaCommand(SolicitanteActual.IdPersona, request), ct);
+        return NoContent();
+    }
+
     [HttpPost("switch-role")]
     [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

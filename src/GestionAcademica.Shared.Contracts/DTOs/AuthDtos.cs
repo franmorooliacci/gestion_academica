@@ -10,6 +10,9 @@ public sealed record RefreshTokenRequest(string Token);
 
 public sealed record SwitchRoleRequest(string Role);
 
+/// <summary>Cambio de contraseña del propio usuario autenticado.</summary>
+public sealed record CambiarContrasenaRequest(string ContrasenaActual, string ContrasenaNueva);
+
 public sealed record UserDto(
     int Id,
     string Nombre,

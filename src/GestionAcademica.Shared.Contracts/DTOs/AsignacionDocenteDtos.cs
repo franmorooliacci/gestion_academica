@@ -13,7 +13,9 @@ public sealed record AsignacionDocenteDto(
     CargoDocente Cargo,
     DateOnly FechaDesde,
     DateOnly? FechaHasta,
-    bool Activo);
+    bool Activo,
+    int IdCarrera,
+    string CarreraNombre);
 
 public sealed record CrearAsignacionDocenteRequest(
     int IdMateria,

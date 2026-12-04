@@ -2,8 +2,10 @@ using GestionAcademica.Application.Common;
 using GestionAcademica.Application.Interfaces;
 using GestionAcademica.Domain.Entities;
 using GestionAcademica.Domain.Exceptions;
+using GestionAcademica.Domain.Services;
 using GestionAcademica.Shared.Contracts.Constants;
 using GestionAcademica.Shared.Contracts.DTOs;
+using GestionAcademica.Shared.Contracts.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -95,6 +97,119 @@ public sealed class GetPersonaByIdQueryHandler : IRequestHandler<GetPersonaByIdQ
             .FirstOrDefaultAsync(p => p.IdPersona == request.Id, ct)
             ?? throw new NotFoundException($"persona {request.Id}");
         return PersonaMapper.ToDto(persona);
+    }
+}
+
+public sealed record GetPersonaPerfilQuery(int Id, Solicitante Solicitante)
+    : IRequest<PersonaPerfilDto>;
+
+public sealed class GetPersonaPerfilQueryHandler
+    : IRequestHandler<GetPersonaPerfilQuery, PersonaPerfilDto>
+{
+    private readonly IApplicationDbContext _db;
+    public GetPersonaPerfilQueryHandler(IApplicationDbContext db) => _db = db;
+
+    public async Task<PersonaPerfilDto> Handle(GetPersonaPerfilQuery request, CancellationToken ct)
+    {
+        if (!request.Solicitante.EsAdministrativo)
+            throw new AccesoDenegadoException("El rol activo no tiene acceso al perfil del expediente.");
+
+        var persona = await _db.Personas.IgnoreQueryFilters().AsNoTracking()
+            .Include(p => p.PersonaRoles).ThenInclude(pr => pr.Rol)
+            .Include(p => p.InscripcionesCarrera).ThenInclude(ic => ic.Carrera)
+            .FirstOrDefaultAsync(p => p.IdPersona == request.Id, ct)
+            ?? throw new NotFoundException($"persona {request.Id}");
+
+        var inscripcionesCarrera = persona.InscripcionesCarrera
+            .OrderBy(ic => ic.FechaInscripcion)
+            .Select(GetInscripcionesCarreraQueryHandler.ToDto)
+            .ToList();
+
+        var idsInscripcionCarrera = persona.InscripcionesCarrera
+            .Select(ic => ic.IdInscripcionCarrera)
+            .ToList();
+
+        // Se ignoran los filtros de soft delete: el perfil muestra el historial
+        // aunque la comisión/materia ya esté desactivada.
+        var cursadas = await _db.InscripcionesComision.IgnoreQueryFilters().AsNoTracking()
+            .Include(i => i.Comision).ThenInclude(c => c.Materia).ThenInclude(m => m.Carrera)
+            .Include(i => i.InscripcionCarrera).ThenInclude(ic => ic.Persona)
+            .Where(i => idsInscripcionCarrera.Contains(i.IdInscripcionCarrera))
+            .OrderByDescending(i => i.FechaInscripcion)
+            .ToListAsync(ct);
+
+        var notas = await _db.InscripcionesExamen.IgnoreQueryFilters().AsNoTracking()
+            .Include(i => i.Examen).ThenInclude(e => e.Materia).ThenInclude(m => m.Carrera)
+            .Where(i => idsInscripcionCarrera.Contains(i.IdInscripcionCarrera))
+            .OrderByDescending(i => i.Examen.Fecha)
+            .ToListAsync(ct);
+
+        var asignaciones = await _db.AsignacionesDocentes.IgnoreQueryFilters().AsNoTracking()
+            .Include(a => a.Materia).ThenInclude(m => m.Carrera)
+            .Include(a => a.Persona)
+            .Include(a => a.Comision)
+            .Where(a => a.IdPersona == request.Id)
+            .OrderByDescending(a => a.FechaDesde)
+            .ToListAsync(ct);
+
+        var cursadasDto = cursadas
+            .Select(GetInscripcionesComisionQueryHandler.ToDto)
+            .ToList();
+
+        var notasDto = notas
+            .Select(n => new NotaFinalDto(
+                n.IdInscripcionExamen,
+                n.IdExamen,
+                n.Examen?.Materia?.IdMateria ?? 0,
+                n.Examen?.Materia?.IdCarrera ?? 0,
+                n.Examen?.Materia?.Nombre ?? string.Empty,
+                n.Examen?.Materia?.Carrera?.Nombre ?? string.Empty,
+                n.Examen?.Fecha ?? default,
+                n.Estado,
+                n.Nota))
+            .ToList();
+
+        // El resumen se calcula acá, con las mismas reglas de dominio que usa el resto
+        // del sistema, para no duplicar lógica académica en el cliente de escritorio.
+        var inscripcionesActivas = persona.InscripcionesCarrera
+            .Count(ic => ic.Estado == EstadoInscripcionCarrera.Activa);
+
+        var materiasRegularizadas = cursadas
+            .Where(EstadoAcademicoService.EstaRegularizada)
+            .Select(c => c.Comision?.Materia?.IdMateria ?? 0)
+            .Where(id => id != 0)
+            .Distinct()
+            .Count();
+
+        var finalesAprobados = notas
+            .Where(n => n.Nota is >= EstadoAcademicoService.NotaAprobatoria)
+            .ToList();
+
+        var materiasAprobadas = finalesAprobados
+            .Select(n => n.Examen?.Materia?.IdMateria ?? 0)
+            .Where(id => id != 0)
+            .Distinct()
+            .Count();
+
+        var promedioAprobadas = finalesAprobados.Count > 0
+            ? Math.Round(finalesAprobados.Average(n => n.Nota!.Value), 2)
+            : (decimal?)null;
+
+        var resumen = new PersonaPerfilResumenDto(
+            inscripcionesActivas,
+            materiasRegularizadas,
+            materiasAprobadas,
+            finalesAprobados.Count,
+            promedioAprobadas,
+            asignaciones.Count(a => a.Activo));
+
+        return new PersonaPerfilDto(
+            PersonaMapper.ToDto(persona),
+            resumen,
+            inscripcionesCarrera,
+            cursadasDto,
+            notasDto,
+            asignaciones.Select(GetAsignacionesDocentesQueryHandler.ToDto).ToList());
     }
 }
 
