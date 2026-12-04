@@ -1,0 +1,24 @@
+﻿<ui:FluentWindow x:Class="GestionAcademica.Desktop.Views.ConfirmationWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml" Title="Confirmar" Width="440" MinWidth="360" MinHeight="0"
+                 SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterScreen" ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="None" WindowCornerPreference="Round"
+                 Background="{DynamicResource GA.Brush.LayerAlt}">
+
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <ui:TitleBar x:Name="Barra" Grid.Row="0" ShowMinimize="False" ShowMaximize="False" />
+
+    <StackPanel Grid.Row="1" Margin="{StaticResource GA.Thickness.24}">
+      <TextBlock x:Name="MensajeText" Style="{StaticResource GA.Text.Body}" TextWrapping="Wrap" Margin="{StaticResource GA.Gap.Bottom12}" />
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <ui:Button x:Name="CancelarButton" Content="Cancelar" Appearance="Secondary" IsCancel="True" Click="Cancelar_Click" Height="{StaticResource GA.Size.Control}" Margin="{StaticResource GA.Gap.Right8}" />
+        <ui:Button x:Name="ConfirmarButton" Style="{StaticResource GA.Button.DangerOutline}" IsDefault="True" Click="Confirmar_Click" Height="{StaticResource GA.Size.Control}" />
+      </StackPanel>
+    </StackPanel>
+  </Grid>
+</ui:FluentWindow>

@@ -9,8 +9,8 @@ using GestionAcademica.Shared.Contracts.DTOs;
 namespace GestionAcademica.Desktop.ViewModels;
 
 /// <summary>
-/// Pantalla de referencia del escritorio: búsqueda con debounce, grilla densa,
-/// formulario lateral y errores de API centralizados.
+/// Pantalla de personas: búsqueda, grilla densa paginada y alta. Al hacer clic en
+/// una fila se abre el expediente de la persona; la edición ocurre desde el perfil.
 /// </summary>
 public partial class PersonasViewModel : PageViewModelBase
 {
@@ -18,16 +18,19 @@ public partial class PersonasViewModel : PageViewModelBase
 
     private readonly IPersonasApi _api;
     private readonly IRolesApi _rolesApi;
-    private readonly IConfirmationService _confirmation;
+    private readonly INavigationService _navigation;
     private readonly List<PersonaDto> _todas = [];
 
     private CancellationTokenSource? _searchCts;
 
-    public PersonasViewModel(IPersonasApi api, IRolesApi rolesApi, IConfirmationService confirmation)
+    public PersonasViewModel(
+        IPersonasApi api,
+        IRolesApi rolesApi,
+        INavigationService navigation)
     {
         _api = api;
         _rolesApi = rolesApi;
-        _confirmation = confirmation;
+        _navigation = navigation;
     }
 
     public ObservableCollection<PersonaDto> Personas { get; } = [];
@@ -46,15 +49,6 @@ public partial class PersonasViewModel : PageViewModelBase
     [ObservableProperty]
     private PersonaEditorViewModel? _editor;
 
-    [ObservableProperty]
-    private int _totalCount;
-
-    [ObservableProperty]
-    private int _visibleCount;
-
-    [ObservableProperty]
-    private bool _mostrarVacio;
-
     protected override async Task InitializeCoreAsync(CancellationToken ct)
     {
         await LoadRolesAsync(ct);
@@ -69,7 +63,11 @@ public partial class PersonasViewModel : PageViewModelBase
 
     partial void OnSearchTextChanged(string value) => _ = SearchDebouncedAsync();
 
-    partial void OnSoloActivosChanged(bool value) => Rebuild();
+    partial void OnSoloActivosChanged(bool value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
     [RelayCommand]
     private Task RefrescarAsync() => LoadAsync(Token);
@@ -82,16 +80,15 @@ public partial class PersonasViewModel : PageViewModelBase
         SetError(null);
     }
 
+    /// <summary>Abre el expediente de la persona (clic en la fila).</summary>
     [RelayCommand]
-    private void Editar(PersonaDto? persona)
+    private void AbrirPerfil(PersonaDto? persona)
     {
         persona ??= SelectedPersona;
         if (persona is null)
             return;
 
-        Editor = new PersonaEditorViewModel(persona, RolesDisponibles.Select(rol => rol.Rol).ToArray());
-        IsEditorOpen = true;
-        SetError(null);
+        _navigation.AbrirPersona(persona.Id);
     }
 
     [RelayCommand]
@@ -128,27 +125,6 @@ public partial class PersonasViewModel : PageViewModelBase
         }, Token);
     }
 
-    [RelayCommand]
-    private async Task EliminarAsync()
-    {
-        var persona = SelectedPersona;
-        if (persona is null)
-            return;
-
-        var confirmado = _confirmation.Confirm(
-            "Eliminar persona",
-            $"¿Eliminar a {persona.Apellido}, {persona.Nombre} (DNI {persona.Dni})?\n\nLa persona quedará inactiva.");
-
-        if (!confirmado)
-            return;
-
-        await RunGuardedAsync(async token =>
-        {
-            await _api.DeleteAsync(persona.Id, token);
-            await LoadAsync(token);
-        }, Token);
-    }
-
     private async Task SearchDebouncedAsync()
     {
         _searchCts?.Cancel();
@@ -166,6 +142,7 @@ public partial class PersonasViewModel : PageViewModelBase
             return;
         }
 
+        ResetPage();
         await LoadAsync(cts.Token);
     }
 
@@ -191,19 +168,13 @@ public partial class PersonasViewModel : PageViewModelBase
             RolesDisponibles.Add(new RolOpcion(rol, false));
     }, ct, "No se pudieron cargar los roles. Revisá la conexión con la API.");
 
-    private void Rebuild()
+    protected override void Rebuild()
     {
         var selectedId = SelectedPersona?.Id;
-        var visibles = SoloActivos ? _todas.Where(persona => persona.Activo) : _todas;
+        var visibles = (SoloActivos ? _todas.Where(persona => persona.Activo) : _todas).ToList();
 
-        Personas.Clear();
-        foreach (var persona in visibles)
-            Personas.Add(persona);
+        Paginar(visibles, Personas);
 
         SelectedPersona = Personas.FirstOrDefault(persona => persona.Id == selectedId);
-
-        TotalCount = _todas.Count;
-        VisibleCount = Personas.Count;
-        MostrarVacio = !IsBusy && Personas.Count == 0;
     }
 }

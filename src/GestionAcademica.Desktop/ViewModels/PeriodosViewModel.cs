@@ -35,18 +35,17 @@ public partial class PeriodosViewModel : PageViewModelBase
     [ObservableProperty]
     private PeriodoEditorViewModel? _editor;
 
-    [ObservableProperty]
-    private int _totalCount;
+    partial void OnSearchTextChanged(string value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
-    [ObservableProperty]
-    private int _visibleCount;
-
-    [ObservableProperty]
-    private bool _mostrarVacio;
-
-    partial void OnSearchTextChanged(string value) => Rebuild();
-
-    partial void OnSoloActivosChanged(bool value) => Rebuild();
+    partial void OnSoloActivosChanged(bool value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
     [RelayCommand]
     private Task RefrescarAsync() => LoadAsync(Token);
@@ -124,15 +123,16 @@ public partial class PeriodosViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private async Task EliminarAsync()
+    private async Task DarDeBajaAsync()
     {
         var periodo = SelectedPeriodo;
         if (periodo is null)
             return;
 
-        var confirmado = _confirmation.Confirm(
-            "Eliminar período",
-            $"¿Eliminar el período {EnumTextos.Periodo(periodo.Anio, periodo.Tipo)}?\n\nQuedará inactivo.");
+        var confirmado = await _confirmation.ConfirmAsync(
+            "Dar de baja período",
+            $"¿Dar de baja el período {EnumTextos.Periodo(periodo.Anio, periodo.Tipo)}?\n\nQuedará inactivo.",
+            "Dar de baja");
 
         if (!confirmado)
             return;
@@ -157,25 +157,21 @@ public partial class PeriodosViewModel : PageViewModelBase
         Rebuild();
     }
 
-    private void Rebuild()
+    protected override void Rebuild()
     {
         var selectedId = SelectedPeriodo?.Id;
         var term = SearchText.Trim();
 
-        var visibles = _todas.Where(periodo =>
-            (!SoloActivos || periodo.Activo) &&
-            (term.Length == 0 ||
-             periodo.Anio.ToString().Contains(term, StringComparison.OrdinalIgnoreCase) ||
-             EnumTextos.TipoPeriodo(periodo.Tipo).Contains(term, StringComparison.OrdinalIgnoreCase)));
+        var visibles = _todas
+            .Where(periodo =>
+                (!SoloActivos || periodo.Activo) &&
+                (term.Length == 0 ||
+                 periodo.Anio.ToString().Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                 EnumTextos.TipoPeriodo(periodo.Tipo).Contains(term, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
 
-        Periodos.Clear();
-        foreach (var periodo in visibles)
-            Periodos.Add(periodo);
+        Paginar(visibles, Periodos);
 
         SelectedPeriodo = Periodos.FirstOrDefault(periodo => periodo.Id == selectedId);
-
-        TotalCount = _todas.Count;
-        VisibleCount = Periodos.Count;
-        MostrarVacio = !IsBusy && Periodos.Count == 0;
     }
 }

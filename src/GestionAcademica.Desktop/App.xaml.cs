@@ -151,6 +151,7 @@ public partial class App : Application
         var apiUri = new Uri(baseUrl, UriKind.Absolute);
 
         services.AddSingleton<SessionService>();
+        services.AddSingleton<INavigationService, NavigationService>();
         services.AddTransient<AuthHeaderHandler>();
         services.AddTransient<TokenRefreshHandler>();
         services.AddTransient<ITokenRefreshService, TokenRefreshService>();
@@ -159,6 +160,7 @@ public partial class App : Application
         services.AddHttpClient<IAuthApi, AuthApi>(client => client.BaseAddress = apiUri);
 
         AddAuthenticatedApi<IPersonasApi, PersonasApi>(services, apiUri);
+        AddAuthenticatedApi<ICuentaApi, CuentaApi>(services, apiUri);
         AddAuthenticatedApi<IRolesApi, RolesApi>(services, apiUri);
         AddAuthenticatedApi<ICarrerasApi, CarrerasApi>(services, apiUri);
         AddAuthenticatedApi<IMateriasApi, MateriasApi>(services, apiUri);
@@ -181,6 +183,8 @@ public partial class App : Application
         services.AddTransient<InscripcionesViewModel>();
         services.AddTransient<InscripcionesCarreraViewModel>();
         services.AddTransient<ActasViewModel>();
+        services.AddTransient<PersonaPerfilViewModel>();
+        services.AddTransient<MiPerfilViewModel>();
 
         services.AddTransient<LoginWindow>();
         services.AddTransient<ShellWindow>();
@@ -194,6 +198,8 @@ public partial class App : Application
         services.AddTransient<InscripcionesPage>();
         services.AddTransient<InscripcionesCarreraPage>();
         services.AddTransient<ActasPage>();
+        services.AddTransient<PersonaPerfilPage>();
+        services.AddTransient<MiPerfilPage>();
     }
 
     private static void AddAuthenticatedApi<TClient, TImplementation>(IServiceCollection services, Uri apiUri)

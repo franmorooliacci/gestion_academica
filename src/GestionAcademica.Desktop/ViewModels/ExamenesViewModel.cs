@@ -31,6 +31,7 @@ public partial class ExamenesViewModel : PageViewModelBase
     private readonly IExamenesApi _api;
     private readonly IMateriasApi _materiasApi;
     private readonly IPeriodosApi _periodosApi;
+    private readonly ICarrerasApi _carrerasApi;
     private readonly IConfirmationService _confirmation;
     private readonly List<ExamenRow> _todas = [];
 
@@ -41,13 +42,13 @@ public partial class ExamenesViewModel : PageViewModelBase
         IExamenesApi api,
         IMateriasApi materiasApi,
         IPeriodosApi periodosApi,
-        IConfirmationService confirmation,
-        SessionService session)
-        : base(session)
+        ICarrerasApi carrerasApi,
+        IConfirmationService confirmation)
     {
         _api = api;
         _materiasApi = materiasApi;
         _periodosApi = periodosApi;
+        _carrerasApi = carrerasApi;
         _confirmation = confirmation;
     }
 
@@ -56,6 +57,8 @@ public partial class ExamenesViewModel : PageViewModelBase
     public ObservableCollection<OpcionSeleccion<MateriaDto?>> MateriasFiltro { get; } = [];
 
     public ObservableCollection<OpcionSeleccion<PeriodoDto?>> PeriodosFiltro { get; } = [];
+
+    public ObservableCollection<OpcionSeleccion<CarreraDto?>> CarrerasFiltro { get; } = [];
 
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -67,19 +70,19 @@ public partial class ExamenesViewModel : PageViewModelBase
     private OpcionSeleccion<PeriodoDto?>? _periodoFiltro;
 
     [ObservableProperty]
+    private OpcionSeleccion<CarreraDto?>? _carreraFiltro;
+
+    [ObservableProperty]
+    private DateTime? _fechaDesdeFiltro;
+
+    [ObservableProperty]
+    private DateTime? _fechaHastaFiltro;
+
+    [ObservableProperty]
     private ExamenRow? _selectedExamen;
 
     [ObservableProperty]
     private ExamenEditorViewModel? _editor;
-
-    [ObservableProperty]
-    private int _totalCount;
-
-    [ObservableProperty]
-    private int _visibleCount;
-
-    [ObservableProperty]
-    private bool _mostrarVacio;
 
     protected override async Task InitializeCoreAsync(CancellationToken ct)
     {
@@ -87,13 +90,41 @@ public partial class ExamenesViewModel : PageViewModelBase
         await LoadAsync(ct);
     }
 
-    partial void OnSearchTextChanged(string value) => Rebuild();
+    partial void OnSearchTextChanged(string value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
-    partial void OnMateriaFiltroChanged(OpcionSeleccion<MateriaDto?>? value) => Rebuild();
+    partial void OnMateriaFiltroChanged(OpcionSeleccion<MateriaDto?>? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
-    partial void OnPeriodoFiltroChanged(OpcionSeleccion<PeriodoDto?>? value) => Rebuild();
+    partial void OnPeriodoFiltroChanged(OpcionSeleccion<PeriodoDto?>? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
-    protected override void OnCarreraActivaChanged() => Rebuild();
+    partial void OnCarreraFiltroChanged(OpcionSeleccion<CarreraDto?>? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
+
+    partial void OnFechaDesdeFiltroChanged(DateTime? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
+
+    partial void OnFechaHastaFiltroChanged(DateTime? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
     [RelayCommand]
     private Task RefrescarAsync() => LoadAsync(Token);
@@ -101,7 +132,8 @@ public partial class ExamenesViewModel : PageViewModelBase
     [RelayCommand]
     private void Nueva()
     {
-        Editor = new ExamenEditorViewModel(null, _materias, _periodos, CarreraActivaId);
+        Editor = new ExamenEditorViewModel(
+            null, _materias, _periodos, CarreraFiltro?.Valor?.Id);
         IsEditorOpen = true;
         SetError(null);
     }
@@ -160,9 +192,10 @@ public partial class ExamenesViewModel : PageViewModelBase
         if (examen is null)
             return;
 
-        var confirmado = _confirmation.Confirm(
+        var confirmado = await _confirmation.ConfirmAsync(
             "Eliminar mesa de examen",
-            $"¿Eliminar la mesa de {examen.MateriaNombre} del {examen.Fecha:dd/MM/yyyy HH:mm}?");
+            $"¿Eliminar la mesa de {examen.MateriaNombre} del {examen.Fecha:dd/MM/yyyy HH:mm}?",
+            "Eliminar");
 
         if (!confirmado)
             return;
@@ -191,6 +224,7 @@ public partial class ExamenesViewModel : PageViewModelBase
     {
         var materias = await _materiasApi.GetAllAsync(null, token);
         var periodos = await _periodosApi.GetAllAsync(token);
+        var carreras = await _carrerasApi.GetAllAsync(token);
 
         _materias = materias.ToList();
         _periodos = periodos.ToList();
@@ -210,33 +244,40 @@ public partial class ExamenesViewModel : PageViewModelBase
                 EnumTextos.Periodo(periodo.Anio, periodo.Tipo)));
         }
 
+        CarrerasFiltro.Clear();
+        CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(null, "Todas las carreras"));
+        foreach (var carrera in carreras.OrderBy(carrera => carrera.Nombre))
+            CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(carrera, carrera.Nombre));
+
         MateriaFiltro = MateriasFiltro[0];
         PeriodoFiltro = PeriodosFiltro[0];
+        CarreraFiltro = CarrerasFiltro[0];
     }, ct, "No se pudieron cargar los catálogos. Revisá la conexión con la API.");
 
-    private void Rebuild()
+    protected override void Rebuild()
     {
         var selectedId = SelectedExamen?.Id;
         var term = SearchText.Trim();
         var idMateria = MateriaFiltro?.Valor?.Id;
         var idPeriodo = PeriodoFiltro?.Valor?.Id;
+        var idCarrera = CarreraFiltro?.Valor?.Id;
+        var desde = FechaDesdeFiltro?.Date;
+        var hasta = FechaHastaFiltro?.Date;
 
-        var visibles = _todas.Where(row =>
-            (idMateria is null || row.Examen.IdMateria == idMateria) &&
-            (idPeriodo is null || row.Examen.IdPeriodo == idPeriodo) &&
-            PerteneceACarreraActiva(row.Examen.IdMateria) &&
-            (term.Length == 0 ||
-             row.MateriaNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-             (row.Aula?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)));
+        var visibles = _todas
+            .Where(row =>
+                (idMateria is null || row.Examen.IdMateria == idMateria) &&
+                (idPeriodo is null || row.Examen.IdPeriodo == idPeriodo) &&
+                PerteneceACarrera(row.Examen.IdMateria, idCarrera) &&
+                (desde is null || row.Fecha.Date >= desde) &&
+                (hasta is null || row.Fecha.Date <= hasta) &&
+                (term.Length == 0 ||
+                 row.MateriaNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                 (row.Aula?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)))
+            .ToList();
 
-        Examenes.Clear();
-        foreach (var examen in visibles)
-            Examenes.Add(examen);
+        Paginar(visibles, Examenes);
 
         SelectedExamen = Examenes.FirstOrDefault(examen => examen.Id == selectedId);
-
-        TotalCount = _todas.Count;
-        VisibleCount = Examenes.Count;
-        MostrarVacio = !IsBusy && Examenes.Count == 0;
     }
 }

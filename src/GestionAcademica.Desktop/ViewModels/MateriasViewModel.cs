@@ -40,9 +40,7 @@ public partial class MateriasViewModel : PageViewModelBase
     public MateriasViewModel(
         IMateriasApi api,
         ICarrerasApi carrerasApi,
-        IConfirmationService confirmation,
-        SessionService session)
-        : base(session)
+        IConfirmationService confirmation)
     {
         _api = api;
         _carrerasApi = carrerasApi;
@@ -68,30 +66,27 @@ public partial class MateriasViewModel : PageViewModelBase
     [ObservableProperty]
     private MateriaEditorViewModel? _editor;
 
-    [ObservableProperty]
-    private int _totalCount;
-
-    [ObservableProperty]
-    private int _visibleCount;
-
-    [ObservableProperty]
-    private bool _mostrarVacio;
-
     protected override async Task InitializeCoreAsync(CancellationToken ct)
     {
         await LoadCatalogosAsync(ct);
         await LoadAsync(ct);
     }
 
-    partial void OnSearchTextChanged(string value) => Rebuild();
-
-    partial void OnCarreraFiltroChanged(OpcionSeleccion<CarreraDto?>? value) => Rebuild();
-
-    partial void OnSoloActivasChanged(bool value) => Rebuild();
-
-    protected override void OnCarreraActivaChanged()
+    partial void OnSearchTextChanged(string value)
     {
-        SeleccionarCarreraContexto();
+        ResetPage();
+        Rebuild();
+    }
+
+    partial void OnCarreraFiltroChanged(OpcionSeleccion<CarreraDto?>? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
+
+    partial void OnSoloActivasChanged(bool value)
+    {
+        ResetPage();
         Rebuild();
     }
 
@@ -105,7 +100,7 @@ public partial class MateriasViewModel : PageViewModelBase
             null,
             _carreras,
             _materias,
-            CarreraFiltro?.Valor?.Id ?? CarreraActivaId);
+            CarreraFiltro?.Valor?.Id);
         IsEditorOpen = true;
         SetError(null);
     }
@@ -164,15 +159,16 @@ public partial class MateriasViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private async Task EliminarAsync()
+    private async Task DarDeBajaAsync()
     {
         var materia = SelectedMateria;
         if (materia is null)
             return;
 
-        var confirmado = _confirmation.Confirm(
-            "Eliminar materia",
-            $"¿Eliminar la materia {materia.Codigo} · {materia.Nombre}?\n\nQuedará inactiva.");
+        var confirmado = await _confirmation.ConfirmAsync(
+            "Dar de baja materia",
+            $"¿Dar de baja la materia {materia.Codigo} · {materia.Nombre}?\n\nQuedará inactiva.",
+            "Dar de baja");
 
         if (!confirmado)
             return;
@@ -216,9 +212,10 @@ public partial class MateriasViewModel : PageViewModelBase
         if (correlatividad is null || editor?.Id is not int idMateria)
             return;
 
-        var confirmado = _confirmation.Confirm(
+        var confirmado = await _confirmation.ConfirmAsync(
             "Quitar correlatividad",
-            $"¿Quitar la correlatividad con {correlatividad.MateriaRequisitoNombre}?");
+            $"¿Quitar la correlatividad con {correlatividad.MateriaRequisitoNombre}?",
+            "Quitar");
 
         if (!confirmado)
             return;
@@ -254,7 +251,7 @@ public partial class MateriasViewModel : PageViewModelBase
         foreach (var carrera in _carreras)
             CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(carrera, carrera.Nombre));
 
-        SeleccionarCarreraContexto();
+        CarreraFiltro = CarrerasFiltro[0];
     }, ct, "No se pudieron cargar las carreras. Revisá la conexión con la API.");
 
     private async Task CargarCorrelatividadesAsync(MateriaEditorViewModel editor, CancellationToken ct)
@@ -280,37 +277,23 @@ public partial class MateriasViewModel : PageViewModelBase
         }
     }
 
-    private void SeleccionarCarreraContexto()
-    {
-        if (CarrerasFiltro.Count == 0)
-            return;
-
-        CarreraFiltro = CarreraActivaId is int idCarrera
-            ? CarrerasFiltro.FirstOrDefault(opcion => opcion.Valor?.Id == idCarrera) ?? CarrerasFiltro[0]
-            : CarrerasFiltro[0];
-    }
-
-    private void Rebuild()
+    protected override void Rebuild()
     {
         var selectedId = SelectedMateria?.Id;
         var term = SearchText.Trim();
         var idCarrera = CarreraFiltro?.Valor?.Id;
 
-        var visibles = _todas.Where(row =>
-            (!SoloActivas || row.Activa) &&
-            (idCarrera is null || row.Materia.IdCarrera == idCarrera) &&
-            (term.Length == 0 ||
-             row.Nombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-             row.Codigo.Contains(term, StringComparison.OrdinalIgnoreCase)));
+        var visibles = _todas
+            .Where(row =>
+                (!SoloActivas || row.Activa) &&
+                (idCarrera is null || row.Materia.IdCarrera == idCarrera) &&
+                (term.Length == 0 ||
+                 row.Nombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                 row.Codigo.Contains(term, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
 
-        Materias.Clear();
-        foreach (var materia in visibles)
-            Materias.Add(materia);
+        Paginar(visibles, Materias);
 
         SelectedMateria = Materias.FirstOrDefault(materia => materia.Id == selectedId);
-
-        TotalCount = _todas.Count;
-        VisibleCount = Materias.Count;
-        MostrarVacio = !IsBusy && Materias.Count == 0;
     }
 }

@@ -20,6 +20,9 @@ public sealed class EnumTextoConverter : IValueConverter
             CargoDocente cargo => EnumTextos.CargoDocente(cargo),
             TipoRequisito requisito => EnumTextos.TipoRequisito(requisito),
             EstadoInscripcionCarrera estado => EnumTextos.EstadoInscripcionCarrera(estado),
+            EstadoInscripcionComision estadoComision => EnumTextos.EstadoInscripcionComision(estadoComision),
+            EstadoInscripcionExamen estadoExamen => EnumTextos.EstadoInscripcionExamen(estadoExamen),
+            CondicionCursada condicion => EnumTextos.CondicionCursada(condicion),
             null => string.Empty,
             _ => value.ToString() ?? string.Empty,
         };

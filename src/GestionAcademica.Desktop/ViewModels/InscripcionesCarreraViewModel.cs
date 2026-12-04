@@ -26,9 +26,7 @@ public partial class InscripcionesCarreraViewModel : PageViewModelBase
     public InscripcionesCarreraViewModel(
         IInscripcionesCarreraApi api,
         IPersonasApi personasApi,
-        ICarrerasApi carrerasApi,
-        SessionService session)
-        : base(session)
+        ICarrerasApi carrerasApi)
     {
         _api = api;
         _personasApi = personasApi;
@@ -59,19 +57,19 @@ public partial class InscripcionesCarreraViewModel : PageViewModelBase
     private OpcionSeleccion<EstadoInscripcionCarrera?>? _estadoFiltro;
 
     [ObservableProperty]
+    private DateTime? _fechaDesdeFiltro;
+
+    [ObservableProperty]
+    private DateTime? _fechaHastaFiltro;
+
+    [ObservableProperty]
+    private bool _soloActivas = true;
+
+    [ObservableProperty]
     private InscripcionCarreraDto? _selectedInscripcion;
 
     [ObservableProperty]
     private InscripcionCarreraEditorViewModel? _editor;
-
-    [ObservableProperty]
-    private int _totalCount;
-
-    [ObservableProperty]
-    private int _visibleCount;
-
-    [ObservableProperty]
-    private bool _mostrarVacio;
 
     protected override async Task InitializeCoreAsync(CancellationToken ct)
     {
@@ -79,17 +77,40 @@ public partial class InscripcionesCarreraViewModel : PageViewModelBase
         await LoadAsync(ct);
     }
 
-    partial void OnSearchTextChanged(string value) => Rebuild();
-
-    partial void OnCarreraFiltroChanged(OpcionSeleccion<CarreraDto?>? value) => Rebuild();
-
-    partial void OnEstadoFiltroChanged(OpcionSeleccion<EstadoInscripcionCarrera?>? value) => Rebuild();
-
-    protected override void OnCarreraActivaChanged()
+    partial void OnSearchTextChanged(string value)
     {
-        var idCarrera = CarreraActivaId;
-        CarreraFiltro = CarrerasFiltro.FirstOrDefault(opcion => opcion.Valor?.Id == idCarrera)
-                        ?? CarrerasFiltro.FirstOrDefault();
+        ResetPage();
+        Rebuild();
+    }
+
+    partial void OnCarreraFiltroChanged(OpcionSeleccion<CarreraDto?>? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
+
+    partial void OnEstadoFiltroChanged(OpcionSeleccion<EstadoInscripcionCarrera?>? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
+
+    partial void OnFechaDesdeFiltroChanged(DateTime? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
+
+    partial void OnFechaHastaFiltroChanged(DateTime? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
+
+    partial void OnSoloActivasChanged(bool value)
+    {
+        ResetPage();
+        Rebuild();
     }
 
     [RelayCommand]
@@ -99,7 +120,7 @@ public partial class InscripcionesCarreraViewModel : PageViewModelBase
     private void Nueva()
     {
         Editor = new InscripcionCarreraEditorViewModel(
-            null, _personas, _carreras, CarreraActivaId);
+            null, _personas, _carreras, CarreraFiltro?.Valor?.Id);
         IsEditorOpen = true;
         SetError(null);
     }
@@ -178,35 +199,36 @@ public partial class InscripcionesCarreraViewModel : PageViewModelBase
         foreach (var carrera in _carreras.OrderBy(carrera => carrera.Nombre))
             CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(carrera, carrera.Nombre));
 
-        OnCarreraActivaChanged();
+        CarreraFiltro = CarrerasFiltro[0];
     }, ct, "No se pudieron cargar los catálogos. Revisá la conexión con la API.");
 
-    private void Rebuild()
+    protected override void Rebuild()
     {
         var selectedId = SelectedInscripcion?.Id;
         var term = SearchText.Trim();
         var idCarrera = CarreraFiltro?.Valor?.Id;
         var estado = EstadoFiltro?.Valor;
+        // El checkbox "Solo activas" aplica cuando no se eligió un estado específico.
+        var filtrarActivas = SoloActivas && estado is null;
+        var desde = FechaDesdeFiltro?.Date;
+        var hasta = FechaHastaFiltro?.Date;
 
         var visibles = _todas
             .Where(inscripcion =>
                 (idCarrera is null || inscripcion.IdCarrera == idCarrera) &&
+                (filtrarActivas is false || inscripcion.Estado == EstadoInscripcionCarrera.Activa) &&
                 (estado is null || inscripcion.Estado == estado) &&
+                (desde is null || inscripcion.FechaInscripcion.Date >= desde) &&
+                (hasta is null || inscripcion.FechaInscripcion.Date <= hasta) &&
                 (term.Length == 0 ||
                  inscripcion.PersonaNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
                  inscripcion.CarreraNombre.Contains(term, StringComparison.OrdinalIgnoreCase)))
             .OrderBy(inscripcion => inscripcion.PersonaNombre)
-            .ThenBy(inscripcion => inscripcion.CarreraNombre);
+            .ThenBy(inscripcion => inscripcion.CarreraNombre)
+            .ToList();
 
-        Inscripciones.Clear();
-        foreach (var inscripcion in visibles)
-            Inscripciones.Add(inscripcion);
+        Paginar(visibles, Inscripciones);
 
-        SelectedInscripcion = Inscripciones.FirstOrDefault(
-            inscripcion => inscripcion.Id == selectedId);
-
-        TotalCount = _todas.Count;
-        VisibleCount = Inscripciones.Count;
-        MostrarVacio = !IsBusy && Inscripciones.Count == 0;
+        SelectedInscripcion = Inscripciones.FirstOrDefault(inscripcion => inscripcion.Id == selectedId);
     }
 }

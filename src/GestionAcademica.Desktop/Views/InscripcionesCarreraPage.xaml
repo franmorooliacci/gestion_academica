@@ -1,10 +1,9 @@
 ﻿<Page x:Class="GestionAcademica.Desktop.Views.InscripcionesCarreraPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-      xmlns:vm="clr-namespace:GestionAcademica.Desktop.ViewModels" xmlns:behaviors="clr-namespace:GestionAcademica.Desktop.Behaviors"
-      xmlns:controls="clr-namespace:GestionAcademica.Desktop.Controls" xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d"
+      xmlns:vm="clr-namespace:GestionAcademica.Desktop.ViewModels" xmlns:controls="clr-namespace:GestionAcademica.Desktop.Controls"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d"
       d:DataContext="{d:DesignInstance Type=vm:InscripcionesCarreraViewModel}"
-      ScrollViewer.CanContentScroll="False" Title="Inscripciones a carrera" PreviewKeyDown="OnPreviewKeyDown">
+      ScrollViewer.CanContentScroll="False" Title="Inscripciones a carrera">
 
   <Grid Margin="{StaticResource GA.Thickness.24}">
     <Grid.RowDefinitions>
@@ -27,11 +26,14 @@
         <TextBlock Text="Alta y estado del expediente de cada alumno en su carrera." Style="{StaticResource GA.Text.Caption}" Margin="{StaticResource GA.Gap.Top4}" />
       </StackPanel>
 
-      <ui:Button Grid.Column="1" Content="Nueva inscripción" Appearance="Primary" Command="{Binding NuevaCommand}" Height="{StaticResource GA.Size.Control}" VerticalAlignment="Center">
-        <ui:Button.Icon>
-          <ui:SymbolIcon Symbol="Add24" />
-        </ui:Button.Icon>
-      </ui:Button>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+        <ui:Button Content="Cambiar estado" Command="{Binding EditarCommand}" Height="{StaticResource GA.Size.Control}" Margin="{StaticResource GA.Gap.Right8}" />
+        <ui:Button Content="Nueva inscripción" Appearance="Primary" Command="{Binding NuevaCommand}" Height="{StaticResource GA.Size.Control}">
+          <ui:Button.Icon>
+            <ui:SymbolIcon Symbol="Add24" />
+          </ui:Button.Icon>
+        </ui:Button>
+      </StackPanel>
     </Grid>
 
     <!--  ===================== Barra de herramientas =====================  -->
@@ -46,6 +48,13 @@
         <ComboBox Width="{StaticResource GA.Size.FilterWidth}" Height="{StaticResource GA.Size.Control}" ItemsSource="{Binding CarrerasFiltro}" SelectedItem="{Binding CarreraFiltro}" DisplayMemberPath="Texto" Margin="{StaticResource GA.Gap.FilterItem}" />
 
         <ComboBox Width="{StaticResource GA.Size.FilterWidth}" Height="{StaticResource GA.Size.Control}" ItemsSource="{Binding EstadosFiltro}" SelectedItem="{Binding EstadoFiltro}" DisplayMemberPath="Texto" Margin="{StaticResource GA.Gap.FilterItem}" />
+
+        <CheckBox Content="Solo activas" IsChecked="{Binding SoloActivas}" VerticalAlignment="Center" Margin="{StaticResource GA.Gap.FilterItem}" />
+
+        <TextBlock Text="Desde" Style="{StaticResource GA.Text.Caption}" VerticalAlignment="Center" Margin="{StaticResource GA.Gap.Right8}" />
+        <DatePicker Width="{StaticResource GA.Size.DateWidth}" Height="{StaticResource GA.Size.Control}" SelectedDate="{Binding FechaDesdeFiltro}" Margin="{StaticResource GA.Gap.FilterItem}" />
+        <TextBlock Text="Hasta" Style="{StaticResource GA.Text.Caption}" VerticalAlignment="Center" Margin="{StaticResource GA.Gap.Right8}" />
+        <DatePicker Width="{StaticResource GA.Size.DateWidth}" Height="{StaticResource GA.Size.Control}" SelectedDate="{Binding FechaHastaFiltro}" Margin="{StaticResource GA.Gap.FilterItem}" />
 
         <ui:Button Appearance="Secondary" Command="{Binding RefrescarCommand}" ToolTip="Actualizar (F5)" AutomationProperties.Name="Actualizar" Height="{StaticResource GA.Size.Control}" Margin="{StaticResource GA.Gap.FilterItem}">
           <ui:SymbolIcon Symbol="ArrowClockwise24" />
@@ -68,8 +77,6 @@
           <ui:DataGrid x:Name="DataGridInscripcionesCarrera"
                        ItemsSource="{Binding Inscripciones}"
                        SelectedItem="{Binding SelectedInscripcion}"
-                       behaviors:DataGridRowActions.EditCommand="{Binding EditarCommand}"
-                       behaviors:DataGridRowActions.EditLabel="Cambiar estado" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                        CanUserReorderColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                        HorizontalGridLinesBrush="{DynamicResource GA.Brush.Stroke}"
                        SelectionMode="Single" SelectionUnit="FullRow"
@@ -188,36 +195,6 @@
     </Grid>
 
     <!--  ===================== Pie =====================  -->
-    <Grid Grid.Row="4" Margin="{StaticResource GA.Gap.Top12}">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto" />
-        <ColumnDefinition Width="*" />
-      </Grid.ColumnDefinitions>
-
-      <TextBlock Grid.Column="0" Style="{StaticResource GA.Text.Caption}" VerticalAlignment="Center">
-        <Run Text="{Binding VisibleCount, Mode=OneWay}" /><Run Text=" de " /><Run Text="{Binding TotalCount, Mode=OneWay}" /><Run Text=" inscripciones" />
-      </TextBlock>
-
-      <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-        <StackPanel Orientation="Horizontal" Margin="{StaticResource GA.Gap.Shortcut}">
-          <controls:KeyCap Text="Enter" />
-          <TextBlock Text="o" Style="{StaticResource GA.Shortcut.Or}" />
-          <controls:KeyCap Text="Doble clic" />
-          <TextBlock Text="Cambiar estado" Style="{StaticResource GA.Shortcut.Action}" />
-        </StackPanel>
-        <StackPanel Orientation="Horizontal" Margin="{StaticResource GA.Gap.Shortcut}">
-          <controls:KeyCap Text="Ctrl+N" />
-          <TextBlock Text="Nueva" Style="{StaticResource GA.Shortcut.Action}" />
-        </StackPanel>
-        <StackPanel Orientation="Horizontal" Margin="{StaticResource GA.Gap.Shortcut}">
-          <controls:KeyCap Text="Ctrl+S" />
-          <TextBlock Text="Guardar" Style="{StaticResource GA.Shortcut.Action}" />
-        </StackPanel>
-        <StackPanel Orientation="Horizontal" Margin="{StaticResource GA.Gap.Shortcut}">
-          <controls:KeyCap Text="F5" />
-          <TextBlock Text="Actualizar" Style="{StaticResource GA.Shortcut.Action}" />
-        </StackPanel>
-      </WrapPanel>
-    </Grid>
+    <controls:Pager Grid.Row="4" Margin="{StaticResource GA.Gap.Top12}" />
   </Grid>
 </Page>

@@ -29,8 +29,6 @@
           </ui:NavigationViewItem.Icon>
         </ui:NavigationViewItem>
 
-        <ui:NavigationViewItemHeader x:Name="OperacionHeader" Text="Operación" />
-
         <ui:NavigationViewItem Content="Inscripciones a carrera" TargetPageType="{x:Type views:InscripcionesCarreraPage}">
           <ui:NavigationViewItem.Icon>
             <ui:SymbolIcon Symbol="PeopleAdd24" />
@@ -73,8 +71,6 @@
           </ui:NavigationViewItem.Icon>
         </ui:NavigationViewItem>
 
-        <ui:NavigationViewItemHeader x:Name="ConsultaHeader" Text="Consulta" />
-
         <ui:NavigationViewItem Content="Inscripciones" TargetPageType="{x:Type views:InscripcionesPage}">
           <ui:NavigationViewItem.Icon>
             <ui:SymbolIcon Symbol="Clipboard24" />
@@ -95,25 +91,32 @@
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <TextBlock Grid.Column="0" Text="{Binding SessionText}" Style="{StaticResource GA.Text.Caption}" VerticalAlignment="Center" />
 
-        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-          <ui:ProgressRing IsIndeterminate="True" Width="{StaticResource GA.Size.Progress}" Height="{StaticResource GA.Size.Progress}" Margin="{StaticResource GA.Gap.Right8}" Visibility="{Binding IsBusy, Converter={StaticResource GA.BoolToVisibility}}" />
-          <ui:SymbolIcon Symbol="Filter24" VerticalAlignment="Center" Foreground="{DynamicResource GA.Brush.Text.Secondary}" Margin="{StaticResource GA.Gap.Right8}" ToolTip="Filtra las pantallas de materias, comisiones, exámenes, inscripciones y actas por la carrera elegida." />
-          <TextBlock Text="Filtro de carrera" Style="{StaticResource GA.Text.Caption}" VerticalAlignment="Center" Margin="{StaticResource GA.Gap.Right8}" ToolTip="Filtra las pantallas de materias, comisiones, exámenes, inscripciones y actas por la carrera elegida. Elegí «Todas las carreras» para ver todo." />
-          <ComboBox Width="{StaticResource GA.Size.FilterWidth}" Height="{StaticResource GA.Size.Control}" ItemsSource="{Binding Carreras}" SelectedItem="{Binding CarreraSeleccionada}" DisplayMemberPath="Texto" AutomationProperties.Name="Filtro de carrera" AutomationProperties.HelpText="Filtra las pantallas por la carrera elegida. Elegí «Todas las carreras» para ver todo." ToolTip="Filtra las pantallas de materias, comisiones, exámenes, inscripciones y actas por la carrera elegida. Elegí «Todas las carreras» para ver todo." />
-        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+          <ui:Button Appearance="Secondary" Command="{Binding AbrirMiPerfilCommand}" ToolTip="Ver y editar mi perfil" AutomationProperties.Name="Mi perfil" Height="{StaticResource GA.Size.Control}" Margin="{StaticResource GA.Gap.Right8}">
+            <StackPanel Orientation="Horizontal">
+              <ui:SymbolIcon Symbol="Person24" Margin="{StaticResource GA.Gap.Right8}" />
+              <TextBlock Text="Mi perfil" VerticalAlignment="Center" />
+            </StackPanel>
+          </ui:Button>
 
-        <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-          <ui:Button Appearance="Secondary" Command="{Binding ToggleThemeCommand}" ToolTip="Cambiar tema (claro/oscuro)" AutomationProperties.Name="Cambiar tema" Width="{StaticResource GA.Size.Control}" Height="{StaticResource GA.Size.Control}" Margin="{StaticResource GA.Gap.Right8}">
+          <ui:Button Appearance="Secondary" Command="{Binding CerrarSesionCommand}" ToolTip="Cerrar sesión" AutomationProperties.Name="Cerrar sesión" Height="{StaticResource GA.Size.Control}" Margin="{StaticResource GA.Gap.Right8}">
+            <StackPanel Orientation="Horizontal">
+              <ui:SymbolIcon Symbol="SignOut24" Margin="{StaticResource GA.Gap.Right8}" />
+              <TextBlock Text="Cerrar sesión" VerticalAlignment="Center" />
+            </StackPanel>
+          </ui:Button>
+
+          <ui:Button Appearance="Secondary" Command="{Binding ToggleThemeCommand}" ToolTip="Cambiar tema (claro/oscuro)" AutomationProperties.Name="Cambiar tema" Width="{StaticResource GA.Size.IconButton}" Height="{StaticResource GA.Size.Control}" Margin="{StaticResource GA.Gap.Right8}">
             <Grid>
               <ui:SymbolIcon Symbol="WeatherMoon24" Visibility="{Binding IsDarkTheme, Converter={StaticResource GA.InverseBoolToVisibility}}" />
               <ui:SymbolIcon Symbol="WeatherSunny24" Visibility="{Binding IsDarkTheme, Converter={StaticResource GA.BoolToVisibility}}" />
             </Grid>
           </ui:Button>
+
           <TextBlock VerticalAlignment="Center" Style="{StaticResource GA.Text.Caption}" Text="Escritorio · rol administrativo" />
         </StackPanel>
       </Grid>

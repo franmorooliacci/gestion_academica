@@ -3,8 +3,8 @@ using GestionAcademica.Shared.Contracts.DTOs;
 namespace GestionAcademica.Desktop.Services;
 
 /// <summary>
-/// Sesión en memoria: el JWT nunca se persiste en disco. Conserva además el contexto
-/// de trabajo (carrera activa) y avisa cuando la sesión debe volver al login.
+/// Sesión en memoria: el JWT nunca se persiste en disco y avisa cuando la sesión
+/// debe volver al login (expiración, cierre de sesión).
 /// </summary>
 public sealed class SessionService
 {
@@ -19,8 +19,6 @@ public sealed class SessionService
 
     public UserDto? User { get; private set; }
 
-    public CarreraDto? CarreraActiva { get; private set; }
-
     public bool IsAuthenticated => !string.IsNullOrWhiteSpace(Token);
 
     /// <summary>El token está por vencer (o no se conoce su vencimiento).</summary>
@@ -31,8 +29,8 @@ public sealed class SessionService
     /// <summary>La sesión dejó de ser válida y el shell debe volver al login.</summary>
     public event EventHandler? SessionExpired;
 
-    /// <summary>Cambió la carrera activa del contexto de trabajo.</summary>
-    public event EventHandler? CarreraActivaChanged;
+    /// <summary>El usuario editó sus propios datos: el shell refresca el nombre mostrado.</summary>
+    public event EventHandler? IdentidadCambiada;
 
     public void Set(LoginResponse response)
     {
@@ -41,13 +39,21 @@ public sealed class SessionService
         User = response.User;
     }
 
-    public void SetCarreraActiva(CarreraDto? carrera)
+    /// <summary>Actualiza en memoria los datos de identidad editados desde "Mi perfil".</summary>
+    public void ActualizarIdentidad(string nombre, string apellido, string email, string username)
     {
-        if (CarreraActiva?.Id == carrera?.Id)
+        if (User is null)
             return;
 
-        CarreraActiva = carrera;
-        CarreraActivaChanged?.Invoke(this, EventArgs.Empty);
+        User = User with
+        {
+            Nombre = nombre,
+            Apellido = apellido,
+            Email = email,
+            Username = username,
+        };
+
+        IdentidadCambiada?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Invalida la sesión y notifica al shell para que vuelva al login.</summary>
@@ -66,7 +72,6 @@ public sealed class SessionService
         Token = null;
         ExpiresAt = null;
         User = null;
-        CarreraActiva = null;
     }
 
     private static DateTime AsUtc(DateTime value) => value.Kind switch

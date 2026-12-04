@@ -43,6 +43,7 @@ public partial class InscripcionesViewModel : PageViewModelBase
     private readonly IMateriasApi _materiasApi;
     private readonly IPeriodosApi _periodosApi;
     private readonly IComisionesApi _comisionesApi;
+    private readonly ICarrerasApi _carrerasApi;
     private readonly List<InscripcionComisionRow> _todas = [];
 
     private Dictionary<int, ComisionDto> _comisionesPorId = [];
@@ -53,13 +54,13 @@ public partial class InscripcionesViewModel : PageViewModelBase
         IMateriasApi materiasApi,
         IPeriodosApi periodosApi,
         IComisionesApi comisionesApi,
-        SessionService session)
-        : base(session)
+        ICarrerasApi carrerasApi)
     {
         _api = api;
         _materiasApi = materiasApi;
         _periodosApi = periodosApi;
         _comisionesApi = comisionesApi;
+        _carrerasApi = carrerasApi;
 
         EstadoFiltro = EstadosFiltro[0];
     }
@@ -69,6 +70,8 @@ public partial class InscripcionesViewModel : PageViewModelBase
     public ObservableCollection<OpcionSeleccion<MateriaDto?>> MateriasFiltro { get; } = [];
 
     public ObservableCollection<OpcionSeleccion<PeriodoDto?>> PeriodosFiltro { get; } = [];
+
+    public ObservableCollection<OpcionSeleccion<CarreraDto?>> CarrerasFiltro { get; } = [];
 
     public IReadOnlyList<OpcionSeleccion<EstadoInscripcionComision?>> EstadosFiltro { get; } =
     [
@@ -91,13 +94,16 @@ public partial class InscripcionesViewModel : PageViewModelBase
     private OpcionSeleccion<EstadoInscripcionComision?>? _estadoFiltro;
 
     [ObservableProperty]
-    private int _totalCount;
+    private OpcionSeleccion<CarreraDto?>? _carreraFiltro;
 
     [ObservableProperty]
-    private int _visibleCount;
+    private DateTime? _fechaDesdeFiltro;
 
     [ObservableProperty]
-    private bool _mostrarVacio;
+    private DateTime? _fechaHastaFiltro;
+
+    [ObservableProperty]
+    private bool _soloActivas = true;
 
     protected override async Task InitializeCoreAsync(CancellationToken ct)
     {
@@ -105,15 +111,53 @@ public partial class InscripcionesViewModel : PageViewModelBase
         await LoadAsync(ct);
     }
 
-    partial void OnSearchTextChanged(string value) => Rebuild();
+    partial void OnSearchTextChanged(string value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
-    partial void OnMateriaFiltroChanged(OpcionSeleccion<MateriaDto?>? value) => Rebuild();
+    partial void OnMateriaFiltroChanged(OpcionSeleccion<MateriaDto?>? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
-    partial void OnPeriodoFiltroChanged(OpcionSeleccion<PeriodoDto?>? value) => Rebuild();
+    partial void OnPeriodoFiltroChanged(OpcionSeleccion<PeriodoDto?>? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
-    partial void OnEstadoFiltroChanged(OpcionSeleccion<EstadoInscripcionComision?>? value) => Rebuild();
+    partial void OnEstadoFiltroChanged(OpcionSeleccion<EstadoInscripcionComision?>? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
-    protected override void OnCarreraActivaChanged() => Rebuild();
+    partial void OnCarreraFiltroChanged(OpcionSeleccion<CarreraDto?>? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
+
+    partial void OnFechaDesdeFiltroChanged(DateTime? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
+
+    partial void OnFechaHastaFiltroChanged(DateTime? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
+
+    partial void OnSoloActivasChanged(bool value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
     [RelayCommand]
     private Task RefrescarAsync() => LoadAsync(Token);
@@ -138,6 +182,7 @@ public partial class InscripcionesViewModel : PageViewModelBase
         var materias = await _materiasApi.GetAllAsync(null, token);
         var periodos = await _periodosApi.GetAllAsync(token);
         var comisiones = await _comisionesApi.GetAllAsync(null, null, token);
+        var carreras = await _carrerasApi.GetAllAsync(token);
 
         _comisionesPorId = comisiones.ToDictionary(comision => comision.Id);
         MateriasPorId = materias.ToDictionary(materia => materia.Id);
@@ -159,8 +204,14 @@ public partial class InscripcionesViewModel : PageViewModelBase
                 EnumTextos.Periodo(periodo.Anio, periodo.Tipo)));
         }
 
+        CarrerasFiltro.Clear();
+        CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(null, "Todas las carreras"));
+        foreach (var carrera in carreras.OrderBy(carrera => carrera.Nombre))
+            CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(carrera, carrera.Nombre));
+
         MateriaFiltro = MateriasFiltro[0];
         PeriodoFiltro = PeriodosFiltro[0];
+        CarreraFiltro = CarrerasFiltro[0];
     }, ct, "No se pudieron cargar los catálogos. Revisá la conexión con la API.");
 
     private InscripcionComisionRow ToRow(InscripcionComisionDto inscripcion)
@@ -179,29 +230,33 @@ public partial class InscripcionesViewModel : PageViewModelBase
             periodoTexto);
     }
 
-    private void Rebuild()
+    protected override void Rebuild()
     {
         var term = SearchText.Trim();
         var idMateria = MateriaFiltro?.Valor?.Id;
         var idPeriodo = PeriodoFiltro?.Valor?.Id;
         var estado = EstadoFiltro?.Valor;
+        // El checkbox "Solo activas" excluye las bajas cuando no se filtró un estado.
+        var filtrarActivas = SoloActivas && estado is null;
+        var idCarrera = CarreraFiltro?.Valor?.Id;
+        var desde = FechaDesdeFiltro?.Date;
+        var hasta = FechaHastaFiltro?.Date;
 
-        var visibles = _todas.Where(row =>
-            (estado is null || row.Estado == estado) &&
-            (idMateria is null || row.IdMateria == idMateria) &&
-            (idPeriodo is null || row.IdPeriodo == idPeriodo) &&
-            PerteneceACarreraActiva(row.IdMateria) &&
-            (term.Length == 0 ||
-             row.PersonaNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-             row.MateriaNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-             row.ComisionCodigo.Contains(term, StringComparison.OrdinalIgnoreCase)));
+        var visibles = _todas
+            .Where(row =>
+                (filtrarActivas is false || row.Estado != EstadoInscripcionComision.Baja) &&
+                (estado is null || row.Estado == estado) &&
+                (idMateria is null || row.IdMateria == idMateria) &&
+                (idPeriodo is null || row.IdPeriodo == idPeriodo) &&
+                PerteneceACarrera(row.IdMateria, idCarrera) &&
+                (desde is null || row.FechaInscripcion.Date >= desde) &&
+                (hasta is null || row.FechaInscripcion.Date <= hasta) &&
+                (term.Length == 0 ||
+                 row.PersonaNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                 row.MateriaNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                 row.ComisionCodigo.Contains(term, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
 
-        Inscripciones.Clear();
-        foreach (var inscripcion in visibles)
-            Inscripciones.Add(inscripcion);
-
-        TotalCount = _todas.Count;
-        VisibleCount = Inscripciones.Count;
-        MostrarVacio = !IsBusy && Inscripciones.Count == 0;
+        Paginar(visibles, Inscripciones);
     }
 }

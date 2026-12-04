@@ -3,7 +3,7 @@
       xmlns:vm="clr-namespace:GestionAcademica.Desktop.ViewModels" xmlns:controls="clr-namespace:GestionAcademica.Desktop.Controls"
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d"
       d:DataContext="{d:DesignInstance Type=vm:InscripcionesViewModel}"
-      ScrollViewer.CanContentScroll="False" Title="Inscripciones" PreviewKeyDown="OnPreviewKeyDown">
+      ScrollViewer.CanContentScroll="False" Title="Inscripciones">
 
   <Grid Margin="{StaticResource GA.Thickness.24}">
     <Grid.RowDefinitions>
@@ -34,6 +34,15 @@
         <ComboBox Width="{StaticResource GA.Size.FilterWidth}" Height="{StaticResource GA.Size.Control}" ItemsSource="{Binding PeriodosFiltro}" SelectedItem="{Binding PeriodoFiltro}" DisplayMemberPath="Texto" Margin="{StaticResource GA.Gap.FilterItem}" />
 
         <ComboBox Width="{StaticResource GA.Size.FilterWidth}" Height="{StaticResource GA.Size.Control}" ItemsSource="{Binding EstadosFiltro}" SelectedItem="{Binding EstadoFiltro}" DisplayMemberPath="Texto" Margin="{StaticResource GA.Gap.FilterItem}" />
+
+        <ComboBox Width="{StaticResource GA.Size.FilterWidth}" Height="{StaticResource GA.Size.Control}" ItemsSource="{Binding CarrerasFiltro}" SelectedItem="{Binding CarreraFiltro}" DisplayMemberPath="Texto" Margin="{StaticResource GA.Gap.FilterItem}" />
+
+        <CheckBox Content="Solo activas" IsChecked="{Binding SoloActivas}" VerticalAlignment="Center" Margin="{StaticResource GA.Gap.FilterItem}" />
+
+        <TextBlock Text="Desde" Style="{StaticResource GA.Text.Caption}" VerticalAlignment="Center" Margin="{StaticResource GA.Gap.Right8}" />
+        <DatePicker Width="{StaticResource GA.Size.DateWidth}" Height="{StaticResource GA.Size.Control}" SelectedDate="{Binding FechaDesdeFiltro}" Margin="{StaticResource GA.Gap.FilterItem}" />
+        <TextBlock Text="Hasta" Style="{StaticResource GA.Text.Caption}" VerticalAlignment="Center" Margin="{StaticResource GA.Gap.Right8}" />
+        <DatePicker Width="{StaticResource GA.Size.DateWidth}" Height="{StaticResource GA.Size.Control}" SelectedDate="{Binding FechaHastaFiltro}" Margin="{StaticResource GA.Gap.FilterItem}" />
 
         <ui:Button Appearance="Secondary" Command="{Binding RefrescarCommand}" ToolTip="Actualizar (F5)" AutomationProperties.Name="Actualizar" Height="{StaticResource GA.Size.Control}" Margin="{StaticResource GA.Gap.FilterItem}">
           <ui:SymbolIcon Symbol="ArrowClockwise24" />
@@ -118,23 +127,6 @@
     </Border>
 
     <!--  ===================== Pie =====================  -->
-    <Grid Grid.Row="4" Margin="{StaticResource GA.Gap.Top12}">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto" />
-        <ColumnDefinition Width="*" />
-      </Grid.ColumnDefinitions>
-
-      <TextBlock Grid.Column="0" Style="{StaticResource GA.Text.Caption}" VerticalAlignment="Center">
-        <Run Text="{Binding VisibleCount, Mode=OneWay}" /><Run Text=" de " /><Run Text="{Binding TotalCount, Mode=OneWay}" /><Run Text=" inscripciones" />
-      </TextBlock>
-
-      <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-        <TextBlock Text="Solo consulta" Style="{StaticResource GA.Text.Caption}" VerticalAlignment="Center" Margin="{StaticResource GA.Gap.Shortcut}" />
-        <StackPanel Orientation="Horizontal" Margin="{StaticResource GA.Gap.Shortcut}">
-          <controls:KeyCap Text="F5" />
-          <TextBlock Text="Actualizar" Style="{StaticResource GA.Shortcut.Action}" />
-        </StackPanel>
-      </WrapPanel>
-    </Grid>
+    <controls:Pager Grid.Row="4" Margin="{StaticResource GA.Gap.Top12}" />
   </Grid>
 </Page>

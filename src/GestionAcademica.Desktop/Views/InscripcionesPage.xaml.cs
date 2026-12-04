@@ -1,6 +1,5 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using GestionAcademica.Desktop.ViewModels;
 using Wpf.Ui.Abstractions.Controls;
 
@@ -30,18 +29,5 @@ public partial class InscripcionesPage : Page, INavigableView<InscripcionesViewM
         SearchBox.Focus();
     }
 
-    private void OnUnloaded(object sender, RoutedEventArgs e)
-        => _viewModel.CancelPendingWork();
-
-    /// <summary>Atajos de la grilla de solo consulta.</summary>
-    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        switch (e.Key)
-        {
-            case Key.F5:
-                _viewModel.RefrescarCommand.Execute(null);
-                e.Handled = true;
-                break;
-        }
-    }
+    private void OnUnloaded(object sender, RoutedEventArgs e) => _viewModel.CancelPendingWork();
 }

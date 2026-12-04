@@ -1,5 +1,6 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
-using GestionAcademica.Desktop.Services;
+using CommunityToolkit.Mvvm.Input;
 using GestionAcademica.Shared.Contracts.DTOs;
 using Wpf.Ui.Abstractions.Controls;
 
@@ -7,57 +8,62 @@ namespace GestionAcademica.Desktop.ViewModels.Infrastructure;
 
 /// <summary>
 /// Base de las pantallas de operación: estado de carga/error/editor, ciclo de vida
-/// de navegación con cancelación y filtro por la carrera activa del shell.
-/// Las pantallas concretas solo implementan la carga.
+/// de navegación con cancelación y paginación en memoria de las grillas.
+/// Las pantallas concretas solo implementan la carga y la reconstrucción de la vista.
 /// </summary>
 public abstract partial class PageViewModelBase : ObservableViewModelBase, INavigationAware
 {
-    private readonly SessionService? _session;
     private CancellationTokenSource? _lifetimeCts;
     private bool _initialized;
-    private bool _observingSession;
-
-    protected PageViewModelBase()
-    {
-    }
-
-    /// <summary>Pantalla que participa del contexto de sesión (carrera activa).</summary>
-    protected PageViewModelBase(SessionService session) => _session = session;
-
-    /// <summary>Carrera elegida en el shell; <c>null</c> significa "todas las carreras".</summary>
-    protected int? CarreraActivaId => _session?.CarreraActiva?.Id;
-
-    /// <summary>Catálogo de materias por id, para resolver a qué carrera pertenece una fila.</summary>
-    protected Dictionary<int, MateriaDto> MateriasPorId { get; set; } = [];
 
     [ObservableProperty]
     private bool _isEditorOpen;
 
+    [ObservableProperty]
+    private int _pageSize = 25;
+
+    [ObservableProperty]
+    private int _currentPage = 1;
+
+    [ObservableProperty]
+    private int _totalPages = 1;
+
+    /// <summary>Cantidad de filas que sobreviven a los filtros (no a la página).</summary>
+    [ObservableProperty]
+    private int _totalCount;
+
+    [ObservableProperty]
+    private int _pageStart;
+
+    [ObservableProperty]
+    private int _pageEnd;
+
+    [ObservableProperty]
+    private bool _mostrarVacio;
+
+    /// <summary>Catálogo de materias por id, para resolver a qué carrera pertenece una fila.</summary>
+    protected Dictionary<int, MateriaDto> MateriasPorId { get; set; } = [];
+
     /// <summary>Token de vida de la pantalla: se cancela al navegar afuera.</summary>
     protected CancellationToken Token => _lifetimeCts?.Token ?? CancellationToken.None;
 
-    public virtual Task OnNavigatedToAsync()
-    {
-        if (_session is not null && !_observingSession)
-        {
-            _session.CarreraActivaChanged += OnSessionCarreraChanged;
-            _observingSession = true;
-        }
+    public bool CanGoPrevious => CurrentPage > 1;
 
-        return InitializeAsync();
-    }
+    public bool CanGoNext => CurrentPage < TotalPages;
+
+    public string MostrandoTexto => TotalCount == 0
+        ? "Sin resultados"
+        : $"Mostrando {PageStart}–{PageEnd} de {TotalCount}";
+
+    /// <summary>Opciones del selector de tamaño de página.</summary>
+    public IReadOnlyList<int> TamaniosPagina { get; } = [10, 25, 50, 100];
+
+    public virtual Task OnNavigatedToAsync() => InitializeAsync();
 
     public virtual Task OnNavigatedFromAsync()
     {
         CancelPendingWork();
         return Task.CompletedTask;
-    }
-
-    private void OnSessionCarreraChanged(object? sender, EventArgs e) => OnCarreraActivaChanged();
-
-    /// <summary>Reacción al cambio de carrera activa en el shell.</summary>
-    protected virtual void OnCarreraActivaChanged()
-    {
     }
 
     /// <summary>
@@ -85,14 +91,6 @@ public abstract partial class PageViewModelBase : ObservableViewModelBase, INavi
     /// </summary>
     public virtual void CancelPendingWork()
     {
-        // También se ejecuta desde Unloaded: ahí se suelta la suscripción al contexto
-        // de sesión aunque la navegación no haya disparado OnNavigatedFromAsync.
-        if (_session is not null && _observingSession)
-        {
-            _session.CarreraActivaChanged -= OnSessionCarreraChanged;
-            _observingSession = false;
-        }
-
         _lifetimeCts?.Cancel();
         _initialized = false;
     }
@@ -103,12 +101,76 @@ public abstract partial class PageViewModelBase : ObservableViewModelBase, INavi
     protected abstract Task LoadAsync(CancellationToken ct);
 
     /// <summary>
-    /// Indica si la materia pertenece a la carrera activa del shell. Sin carrera activa
-    /// el filtro no aplica. Si la materia no está en el catálogo, la fila se oculta.
+    /// Reconstruye la vista a partir de los datos ya cargados: aplica filtros y pagina.
+    /// Lo invocan la carga, los filtros y la navegación de páginas.
     /// </summary>
-    protected bool PerteneceACarreraActiva(int? idMateria)
-        => CarreraActivaId is not int idCarrera
+    protected virtual void Rebuild()
+    {
+    }
+
+    /// <summary>Vuelve a la primera página (se llama al cambiar un filtro).</summary>
+    protected void ResetPage() => CurrentPage = 1;
+
+    /// <summary>
+    /// Indica si una materia pertenece a la carrera elegida en el filtro. Sin carrera
+    /// filtrada no aplica. Si la materia no está en el catálogo, la fila se oculta.
+    /// </summary>
+    protected bool PerteneceACarrera(int? idMateria, int? idCarrera)
+        => idCarrera is not int filtro
            || (idMateria is int id
                && MateriasPorId.TryGetValue(id, out var materia)
-               && materia.IdCarrera == idCarrera);
+               && materia.IdCarrera == filtro);
+
+    /// <summary>
+    /// Vuelca en <paramref name="destino"/> la porción de <paramref name="filtrados"/>
+    /// correspondiente a la página actual y actualiza el contador del pie.
+    /// </summary>
+    protected void Paginar<T>(IReadOnlyList<T> filtrados, ObservableCollection<T> destino)
+    {
+        TotalCount = filtrados.Count;
+        TotalPages = Math.Max(1, (int)Math.Ceiling(TotalCount / (double)Math.Max(1, PageSize)));
+
+        CurrentPage = Math.Clamp(CurrentPage, 1, TotalPages);
+
+        var inicio = (CurrentPage - 1) * PageSize;
+        var items = filtrados.Skip(inicio).Take(PageSize).ToList();
+
+        destino.Clear();
+        foreach (var item in items)
+            destino.Add(item);
+
+        PageStart = TotalCount == 0 ? 0 : inicio + 1;
+        PageEnd = inicio + items.Count;
+        MostrarVacio = !IsBusy && TotalCount == 0;
+
+        OnPropertyChanged(nameof(MostrandoTexto));
+        OnPropertyChanged(nameof(CanGoPrevious));
+        OnPropertyChanged(nameof(CanGoNext));
+    }
+
+    partial void OnPageSizeChanged(int value)
+    {
+        CurrentPage = 1;
+        Rebuild();
+    }
+
+    [RelayCommand]
+    private void PaginaAnterior()
+    {
+        if (!CanGoPrevious)
+            return;
+
+        CurrentPage--;
+        Rebuild();
+    }
+
+    [RelayCommand]
+    private void PaginaSiguiente()
+    {
+        if (!CanGoNext)
+            return;
+
+        CurrentPage++;
+        Rebuild();
+    }
 }

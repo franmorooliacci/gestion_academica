@@ -18,6 +18,7 @@
   <SolidColorBrush x:Key="GA.Brush.Accent" Color="#0067C0" />
   <SolidColorBrush x:Key="GA.Brush.AccentSubtle" Color="#E5F1FB" />
   <SolidColorBrush x:Key="GA.Brush.Danger" Color="#C42B1C" />
+  <SolidColorBrush x:Key="GA.Brush.DangerSubtle" Color="#FDE7E9" />
   <SolidColorBrush x:Key="GA.Brush.Success" Color="#0F7B0F" />
   <SolidColorBrush x:Key="GA.Brush.Warning" Color="#9D5D00" />
 
@@ -74,16 +75,19 @@
   <Thickness x:Key="GA.Gap.Page">32,0,32,24</Thickness>
   <Thickness x:Key="GA.Gap.StatusBar">12,8</Thickness>
   <Thickness x:Key="GA.Gap.FilterItem">0,0,8,8</Thickness>
-  <Thickness x:Key="GA.Gap.Shortcut">0,0,16,4</Thickness>
 
   <!--  ===================== Tamaños =====================  -->
   <sys:Double x:Key="GA.Size.Control">32</sys:Double>
   <sys:Double x:Key="GA.Size.ControlLarge">40</sys:Double>
+  <sys:Double x:Key="GA.Size.IconButton">44</sys:Double>
   <sys:Double x:Key="GA.Size.Row">32</sys:Double>
   <sys:Double x:Key="GA.Size.SidebarWidth">220</sys:Double>
   <sys:Double x:Key="GA.Size.EditorWidth">360</sys:Double>
   <sys:Double x:Key="GA.Size.SearchWidth">320</sys:Double>
   <sys:Double x:Key="GA.Size.FilterWidth">220</sys:Double>
+  <sys:Double x:Key="GA.Size.DateWidth">150</sys:Double>
+  <sys:Double x:Key="GA.Size.PagerWidth">80</sys:Double>
+  <sys:Double x:Key="GA.Size.ProfileGrid">220</sys:Double>
   <sys:Double x:Key="GA.Size.Progress">24</sys:Double>
   <sys:Double x:Key="GA.Size.Dot">8</sys:Double>
 

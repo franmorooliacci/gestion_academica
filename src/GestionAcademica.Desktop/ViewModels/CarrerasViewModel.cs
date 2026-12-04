@@ -7,7 +7,7 @@ using GestionAcademica.Shared.Contracts.DTOs;
 
 namespace GestionAcademica.Desktop.ViewModels;
 
-/// <summary>Operación de carreras: grilla densa + editor lateral.</summary>
+/// <summary>Operación de carreras: grilla densa paginada + editor lateral.</summary>
 public partial class CarrerasViewModel : PageViewModelBase
 {
     private readonly ICarrerasApi _api;
@@ -34,18 +34,17 @@ public partial class CarrerasViewModel : PageViewModelBase
     [ObservableProperty]
     private CarreraEditorViewModel? _editor;
 
-    [ObservableProperty]
-    private int _totalCount;
+    partial void OnSearchTextChanged(string value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
-    [ObservableProperty]
-    private int _visibleCount;
-
-    [ObservableProperty]
-    private bool _mostrarVacio;
-
-    partial void OnSearchTextChanged(string value) => Rebuild();
-
-    partial void OnSoloActivasChanged(bool value) => Rebuild();
+    partial void OnSoloActivasChanged(bool value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
     [RelayCommand]
     private Task RefrescarAsync() => LoadAsync(Token);
@@ -105,15 +104,16 @@ public partial class CarrerasViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private async Task EliminarAsync()
+    private async Task DarDeBajaAsync()
     {
         var carrera = SelectedCarrera;
         if (carrera is null)
             return;
 
-        var confirmado = _confirmation.Confirm(
-            "Eliminar carrera",
-            $"¿Eliminar la carrera {carrera.Nombre}?\n\nQuedará inactiva.");
+        var confirmado = await _confirmation.ConfirmAsync(
+            "Dar de baja carrera",
+            $"¿Dar de baja la carrera {carrera.Nombre}?\n\nQuedará inactiva.",
+            "Dar de baja");
 
         if (!confirmado)
             return;
@@ -138,25 +138,21 @@ public partial class CarrerasViewModel : PageViewModelBase
         Rebuild();
     }
 
-    private void Rebuild()
+    protected override void Rebuild()
     {
         var selectedId = SelectedCarrera?.Id;
         var term = SearchText.Trim();
 
-        var visibles = _todas.Where(carrera =>
-            (!SoloActivas || carrera.Activa) &&
-            (term.Length == 0 ||
-             carrera.Nombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-             carrera.TituloOtorgado.Contains(term, StringComparison.OrdinalIgnoreCase)));
+        var visibles = _todas
+            .Where(carrera =>
+                (!SoloActivas || carrera.Activa) &&
+                (term.Length == 0 ||
+                 carrera.Nombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                 carrera.TituloOtorgado.Contains(term, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
 
-        Carreras.Clear();
-        foreach (var carrera in visibles)
-            Carreras.Add(carrera);
+        Paginar(visibles, Carreras);
 
         SelectedCarrera = Carreras.FirstOrDefault(carrera => carrera.Id == selectedId);
-
-        TotalCount = _todas.Count;
-        VisibleCount = Carreras.Count;
-        MostrarVacio = !IsBusy && Carreras.Count == 0;
     }
 }

@@ -15,6 +15,7 @@ public partial class AsignacionesDocentesViewModel : PageViewModelBase
     private readonly IMateriasApi _materiasApi;
     private readonly IPersonasApi _personasApi;
     private readonly IComisionesApi _comisionesApi;
+    private readonly ICarrerasApi _carrerasApi;
     private readonly IConfirmationService _confirmation;
     private readonly List<AsignacionDocenteDto> _todas = [];
 
@@ -27,14 +28,14 @@ public partial class AsignacionesDocentesViewModel : PageViewModelBase
         IMateriasApi materiasApi,
         IPersonasApi personasApi,
         IComisionesApi comisionesApi,
-        IConfirmationService confirmation,
-        SessionService session)
-        : base(session)
+        ICarrerasApi carrerasApi,
+        IConfirmationService confirmation)
     {
         _api = api;
         _materiasApi = materiasApi;
         _personasApi = personasApi;
         _comisionesApi = comisionesApi;
+        _carrerasApi = carrerasApi;
         _confirmation = confirmation;
     }
 
@@ -43,6 +44,8 @@ public partial class AsignacionesDocentesViewModel : PageViewModelBase
     public ObservableCollection<OpcionSeleccion<MateriaDto?>> MateriasFiltro { get; } = [];
 
     public ObservableCollection<OpcionSeleccion<PersonaDto?>> DocentesFiltro { get; } = [];
+
+    public ObservableCollection<OpcionSeleccion<CarreraDto?>> CarrerasFiltro { get; } = [];
 
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -54,6 +57,15 @@ public partial class AsignacionesDocentesViewModel : PageViewModelBase
     private OpcionSeleccion<PersonaDto?>? _docenteFiltro;
 
     [ObservableProperty]
+    private OpcionSeleccion<CarreraDto?>? _carreraFiltro;
+
+    [ObservableProperty]
+    private DateTime? _fechaDesdeFiltro;
+
+    [ObservableProperty]
+    private DateTime? _fechaHastaFiltro;
+
+    [ObservableProperty]
     private bool _soloActivas = true;
 
     [ObservableProperty]
@@ -62,30 +74,53 @@ public partial class AsignacionesDocentesViewModel : PageViewModelBase
     [ObservableProperty]
     private AsignacionEditorViewModel? _editor;
 
-    [ObservableProperty]
-    private int _totalCount;
-
-    [ObservableProperty]
-    private int _visibleCount;
-
-    [ObservableProperty]
-    private bool _mostrarVacio;
-
     protected override async Task InitializeCoreAsync(CancellationToken ct)
     {
         await LoadCatalogosAsync(ct);
         await LoadAsync(ct);
     }
 
-    partial void OnSearchTextChanged(string value) => Rebuild();
+    partial void OnSearchTextChanged(string value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
-    partial void OnMateriaFiltroChanged(OpcionSeleccion<MateriaDto?>? value) => Rebuild();
+    partial void OnMateriaFiltroChanged(OpcionSeleccion<MateriaDto?>? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
-    partial void OnDocenteFiltroChanged(OpcionSeleccion<PersonaDto?>? value) => Rebuild();
+    partial void OnDocenteFiltroChanged(OpcionSeleccion<PersonaDto?>? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
-    partial void OnSoloActivasChanged(bool value) => Rebuild();
+    partial void OnCarreraFiltroChanged(OpcionSeleccion<CarreraDto?>? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
-    protected override void OnCarreraActivaChanged() => Rebuild();
+    partial void OnFechaDesdeFiltroChanged(DateTime? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
+
+    partial void OnFechaHastaFiltroChanged(DateTime? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
+
+    partial void OnSoloActivasChanged(bool value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
     [RelayCommand]
     private Task RefrescarAsync() => LoadAsync(Token);
@@ -94,7 +129,7 @@ public partial class AsignacionesDocentesViewModel : PageViewModelBase
     private void Nueva()
     {
         Editor = new AsignacionEditorViewModel(
-            null, _materias, _docentes, _comisiones, CarreraActivaId);
+            null, _materias, _docentes, _comisiones, CarreraFiltro?.Valor?.Id);
         IsEditorOpen = true;
         SetError(null);
     }
@@ -147,15 +182,16 @@ public partial class AsignacionesDocentesViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private async Task EliminarAsync()
+    private async Task DarDeBajaAsync()
     {
         var asignacion = SelectedAsignacion;
         if (asignacion is null)
             return;
 
-        var confirmado = _confirmation.Confirm(
-            "Eliminar asignación",
-            $"¿Eliminar la asignación de {asignacion.DocenteNombre} en {asignacion.MateriaNombre}?\n\nQuedará inactiva.");
+        var confirmado = await _confirmation.ConfirmAsync(
+            "Dar de baja asignación",
+            $"¿Dar de baja la asignación de {asignacion.DocenteNombre} en {asignacion.MateriaNombre}?\n\nQuedará inactiva.",
+            "Dar de baja");
 
         if (!confirmado)
             return;
@@ -185,6 +221,7 @@ public partial class AsignacionesDocentesViewModel : PageViewModelBase
         var materias = await _materiasApi.GetAllAsync(null, token);
         var personas = await _personasApi.GetAllAsync(null, token);
         var comisiones = await _comisionesApi.GetAllAsync(null, null, token);
+        var carreras = await _carrerasApi.GetAllAsync(token);
 
         _materias = materias.ToList();
         MateriasPorId = _materias.ToDictionary(materia => materia.Id);
@@ -206,34 +243,41 @@ public partial class AsignacionesDocentesViewModel : PageViewModelBase
         foreach (var docente in _docentes)
             DocentesFiltro.Add(new OpcionSeleccion<PersonaDto?>(docente, $"{docente.Apellido}, {docente.Nombre}"));
 
+        CarrerasFiltro.Clear();
+        CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(null, "Todas las carreras"));
+        foreach (var carrera in carreras.OrderBy(carrera => carrera.Nombre))
+            CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(carrera, carrera.Nombre));
+
         MateriaFiltro = MateriasFiltro[0];
         DocenteFiltro = DocentesFiltro[0];
+        CarreraFiltro = CarrerasFiltro[0];
     }, ct, "No se pudieron cargar los catálogos. Revisá la conexión con la API.");
 
-    private void Rebuild()
+    protected override void Rebuild()
     {
         var selectedId = SelectedAsignacion?.Id;
         var term = SearchText.Trim();
         var idMateria = MateriaFiltro?.Valor?.Id;
         var idPersona = DocenteFiltro?.Valor?.Id;
+        var idCarrera = CarreraFiltro?.Valor?.Id;
+        var desde = FechaDesdeFiltro?.Date;
+        var hasta = FechaHastaFiltro?.Date;
 
-        var visibles = _todas.Where(asignacion =>
-            (!SoloActivas || asignacion.Activo) &&
-            (idMateria is null || asignacion.IdMateria == idMateria) &&
-            (idPersona is null || asignacion.IdPersona == idPersona) &&
-            PerteneceACarreraActiva(asignacion.IdMateria) &&
-            (term.Length == 0 ||
-             asignacion.DocenteNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-             asignacion.MateriaNombre.Contains(term, StringComparison.OrdinalIgnoreCase)));
+        var visibles = _todas
+            .Where(asignacion =>
+                (!SoloActivas || asignacion.Activo) &&
+                (idMateria is null || asignacion.IdMateria == idMateria) &&
+                (idPersona is null || asignacion.IdPersona == idPersona) &&
+                PerteneceACarrera(asignacion.IdMateria, idCarrera) &&
+                (desde is null || asignacion.FechaDesde.ToDateTime(TimeOnly.MinValue) >= desde) &&
+                (hasta is null || asignacion.FechaDesde.ToDateTime(TimeOnly.MinValue) <= hasta) &&
+                (term.Length == 0 ||
+                 asignacion.DocenteNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                 asignacion.MateriaNombre.Contains(term, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
 
-        Asignaciones.Clear();
-        foreach (var asignacion in visibles)
-            Asignaciones.Add(asignacion);
+        Paginar(visibles, Asignaciones);
 
         SelectedAsignacion = Asignaciones.FirstOrDefault(asignacion => asignacion.Id == selectedId);
-
-        TotalCount = _todas.Count;
-        VisibleCount = Asignaciones.Count;
-        MostrarVacio = !IsBusy && Asignaciones.Count == 0;
     }
 }

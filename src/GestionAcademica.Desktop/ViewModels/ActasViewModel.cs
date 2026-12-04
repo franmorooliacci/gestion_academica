@@ -38,6 +38,7 @@ public partial class ActasViewModel : PageViewModelBase
     private readonly IExamenesApi _api;
     private readonly IMateriasApi _materiasApi;
     private readonly IPeriodosApi _periodosApi;
+    private readonly ICarrerasApi _carrerasApi;
     private readonly List<ExamenRow> _todas = [];
 
     private CancellationTokenSource? _actaCts;
@@ -47,12 +48,12 @@ public partial class ActasViewModel : PageViewModelBase
         IExamenesApi api,
         IMateriasApi materiasApi,
         IPeriodosApi periodosApi,
-        SessionService session)
-        : base(session)
+        ICarrerasApi carrerasApi)
     {
         _api = api;
         _materiasApi = materiasApi;
         _periodosApi = periodosApi;
+        _carrerasApi = carrerasApi;
     }
 
     public ObservableCollection<ExamenRow> Mesas { get; } = [];
@@ -63,6 +64,8 @@ public partial class ActasViewModel : PageViewModelBase
 
     public ObservableCollection<OpcionSeleccion<PeriodoDto?>> PeriodosFiltro { get; } = [];
 
+    public ObservableCollection<OpcionSeleccion<CarreraDto?>> CarrerasFiltro { get; } = [];
+
     [ObservableProperty]
     private string _searchText = string.Empty;
 
@@ -71,6 +74,15 @@ public partial class ActasViewModel : PageViewModelBase
 
     [ObservableProperty]
     private OpcionSeleccion<PeriodoDto?>? _periodoFiltro;
+
+    [ObservableProperty]
+    private OpcionSeleccion<CarreraDto?>? _carreraFiltro;
+
+    [ObservableProperty]
+    private DateTime? _fechaDesdeFiltro;
+
+    [ObservableProperty]
+    private DateTime? _fechaHastaFiltro;
 
     [ObservableProperty]
     private ExamenRow? _selectedExamen;
@@ -93,15 +105,6 @@ public partial class ActasViewModel : PageViewModelBase
     [ObservableProperty]
     private bool _mostrarActaVacia;
 
-    [ObservableProperty]
-    private int _totalCount;
-
-    [ObservableProperty]
-    private int _visibleCount;
-
-    [ObservableProperty]
-    private bool _mostrarVacio;
-
     protected override async Task InitializeCoreAsync(CancellationToken ct)
     {
         // Al volver a la pantalla no se reutiliza el acta anterior: se recarga completa.
@@ -121,13 +124,37 @@ public partial class ActasViewModel : PageViewModelBase
 
     partial void OnSearchTextChanged(string value) => _ = SearchDebouncedAsync();
 
-    partial void OnMateriaFiltroChanged(OpcionSeleccion<MateriaDto?>? value) => Rebuild();
+    partial void OnMateriaFiltroChanged(OpcionSeleccion<MateriaDto?>? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
-    partial void OnPeriodoFiltroChanged(OpcionSeleccion<PeriodoDto?>? value) => Rebuild();
+    partial void OnPeriodoFiltroChanged(OpcionSeleccion<PeriodoDto?>? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
+
+    partial void OnCarreraFiltroChanged(OpcionSeleccion<CarreraDto?>? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
+
+    partial void OnFechaDesdeFiltroChanged(DateTime? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
+
+    partial void OnFechaHastaFiltroChanged(DateTime? value)
+    {
+        ResetPage();
+        Rebuild();
+    }
 
     partial void OnSelectedExamenChanged(ExamenRow? value) => _ = LoadActaAsync(value);
-
-    protected override void OnCarreraActivaChanged() => Rebuild();
 
     private async Task SearchDebouncedAsync()
     {
@@ -146,6 +173,7 @@ public partial class ActasViewModel : PageViewModelBase
             return;
         }
 
+        ResetPage();
         Rebuild();
     }
 
@@ -181,6 +209,7 @@ public partial class ActasViewModel : PageViewModelBase
     {
         var materias = await _materiasApi.GetAllAsync(null, token);
         var periodos = await _periodosApi.GetAllAsync(token);
+        var carreras = await _carrerasApi.GetAllAsync(token);
 
         MateriasPorId = materias.ToDictionary(materia => materia.Id);
 
@@ -198,8 +227,14 @@ public partial class ActasViewModel : PageViewModelBase
                 EnumTextos.Periodo(periodo.Anio, periodo.Tipo)));
         }
 
+        CarrerasFiltro.Clear();
+        CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(null, "Todas las carreras"));
+        foreach (var carrera in carreras.OrderBy(carrera => carrera.Nombre))
+            CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(carrera, carrera.Nombre));
+
         MateriaFiltro = MateriasFiltro[0];
         PeriodoFiltro = PeriodosFiltro[0];
+        CarreraFiltro = CarrerasFiltro[0];
     }, ct, "No se pudieron cargar los catálogos. Revisá la conexión con la API.");
 
     private async Task LoadActaAsync(ExamenRow? mesa)
@@ -292,30 +327,31 @@ public partial class ActasViewModel : PageViewModelBase
     private static string Cantidad(int cantidad, string singular, string plural)
         => $"{cantidad} {(cantidad == 1 ? singular : plural)}";
 
-    private void Rebuild()
+    protected override void Rebuild()
     {
         var selectedId = SelectedExamen?.Id;
         var term = SearchText.Trim();
         var idMateria = MateriaFiltro?.Valor?.Id;
         var idPeriodo = PeriodoFiltro?.Valor?.Id;
+        var idCarrera = CarreraFiltro?.Valor?.Id;
+        var desde = FechaDesdeFiltro?.Date;
+        var hasta = FechaHastaFiltro?.Date;
 
-        var visibles = _todas.Where(row =>
-            (idMateria is null || row.Examen.IdMateria == idMateria) &&
-            (idPeriodo is null || row.Examen.IdPeriodo == idPeriodo) &&
-            PerteneceACarreraActiva(row.Examen.IdMateria) &&
-            (term.Length == 0 ||
-             row.MateriaNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-             (row.Aula?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)));
+        var visibles = _todas
+            .Where(row =>
+                (idMateria is null || row.Examen.IdMateria == idMateria) &&
+                (idPeriodo is null || row.Examen.IdPeriodo == idPeriodo) &&
+                PerteneceACarrera(row.Examen.IdMateria, idCarrera) &&
+                (desde is null || row.Fecha.Date >= desde) &&
+                (hasta is null || row.Fecha.Date <= hasta) &&
+                (term.Length == 0 ||
+                 row.MateriaNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                 (row.Aula?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)))
+            .ToList();
 
-        Mesas.Clear();
-        foreach (var mesa in visibles)
-            Mesas.Add(mesa);
+        Paginar(visibles, Mesas);
 
         // Sin selección automática: el acta se abre recién cuando el usuario elige una mesa.
         SelectedExamen = Mesas.FirstOrDefault(mesa => mesa.Id == selectedId);
-
-        TotalCount = _todas.Count;
-        VisibleCount = Mesas.Count;
-        MostrarVacio = !IsBusy && Mesas.Count == 0;
     }
 }
