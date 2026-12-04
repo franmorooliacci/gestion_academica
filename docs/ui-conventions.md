@@ -86,8 +86,8 @@ Radios: `GA.Radius.Control` (4) y `GA.Radius.Card` (8).
 - **MUST** navegar por tipo de página: `NavigationViewItem.TargetPageType` + `NavigationView.SetServiceProvider`
   (las páginas se resuelven por DI). Ver `Views/ShellWindow.xaml`.
 - **MUST** un único menú lateral plano, sin encabezados de sección ("Operación"/"Consulta") ni filtro
-  global de carrera en el shell. Las pantallas de detalle (perfil de persona, "Mi perfil") se
-  navegan programáticamente con `INavigationService` (ver §9).
+  global de carrera en el shell. Las pantallas de detalle (perfil de persona, "Mi perfil", inscriptos
+  de una comisión y acta de una mesa) se navegan programáticamente con `INavigationService` (ver §9).
 - **MUST** que la barra de estado ofrezca "Mi perfil" y "Cerrar sesión".
 - **MUST** que el `<Page>` raíz declare `ScrollViewer.CanContentScroll="False"`. WPF-UI fuerza
   `CanContentScroll = true` en `Page` y con eso envuelve la página en un `DynamicScrollViewer`: la
@@ -218,7 +218,8 @@ GestionAcademica.Desktop/
 - **MUST** que el filtro por carrera viva en la toolbar de cada pantalla, no en el shell. El filtro
   por rango de fechas también es local a la pantalla que lo necesita.
 - **MUST** que `INavigationService` (singleton, con `NavigationContext`) resuelva la navegación
-  programática al perfil de una persona (`AbrirPersona`) y a "Mi perfil" (`AbrirMiPerfil`).
+  programática al perfil de una persona (`AbrirPersona`), a "Mi perfil" (`AbrirMiPerfil`), a los
+  inscriptos de una comisión (`AbrirComisionInscriptos`) y al acta de una mesa (`AbrirActa`).
 - **MUST** que el perfil del expediente se organice como reporte: encabezado con datos en grilla,
   resumen numérico (calculado por la API), pestañas de alumno/profesor con barra de filtros y,
   en pantallas de detalle, un botón de volver como flecha a la izquierda.

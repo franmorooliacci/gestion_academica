@@ -29,12 +29,6 @@
           </ui:NavigationViewItem.Icon>
         </ui:NavigationViewItem>
 
-        <ui:NavigationViewItem Content="Inscripciones a carrera" TargetPageType="{x:Type views:InscripcionesCarreraPage}">
-          <ui:NavigationViewItem.Icon>
-            <ui:SymbolIcon Symbol="PeopleAdd24" />
-          </ui:NavigationViewItem.Icon>
-        </ui:NavigationViewItem>
-
         <ui:NavigationViewItem Content="Carreras" TargetPageType="{x:Type views:CarrerasPage}">
           <ui:NavigationViewItem.Icon>
             <ui:SymbolIcon Symbol="Book24" />
@@ -61,25 +55,19 @@
 
         <ui:NavigationViewItem Content="Asignaciones docentes" TargetPageType="{x:Type views:AsignacionesDocentesPage}">
           <ui:NavigationViewItem.Icon>
-            <ui:SymbolIcon Symbol="Person24" />
+            <ui:SymbolIcon Symbol="PersonBoard24" />
+          </ui:NavigationViewItem.Icon>
+        </ui:NavigationViewItem>
+
+        <ui:NavigationViewItem Content="Inscripciones a carrera" TargetPageType="{x:Type views:InscripcionesCarreraPage}">
+          <ui:NavigationViewItem.Icon>
+            <ui:SymbolIcon Symbol="PeopleAdd24" />
           </ui:NavigationViewItem.Icon>
         </ui:NavigationViewItem>
 
         <ui:NavigationViewItem Content="Exámenes" TargetPageType="{x:Type views:ExamenesPage}">
           <ui:NavigationViewItem.Icon>
             <ui:SymbolIcon Symbol="Document24" />
-          </ui:NavigationViewItem.Icon>
-        </ui:NavigationViewItem>
-
-        <ui:NavigationViewItem Content="Inscripciones" TargetPageType="{x:Type views:InscripcionesPage}">
-          <ui:NavigationViewItem.Icon>
-            <ui:SymbolIcon Symbol="Clipboard24" />
-          </ui:NavigationViewItem.Icon>
-        </ui:NavigationViewItem>
-
-        <ui:NavigationViewItem Content="Actas" TargetPageType="{x:Type views:ActasPage}">
-          <ui:NavigationViewItem.Icon>
-            <ui:SymbolIcon Symbol="DocumentBulletList24" />
           </ui:NavigationViewItem.Icon>
         </ui:NavigationViewItem>
 

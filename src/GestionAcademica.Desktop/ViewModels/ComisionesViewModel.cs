@@ -36,6 +36,7 @@ public partial class ComisionesViewModel : PageViewModelBase
     private readonly IPeriodosApi _periodosApi;
     private readonly ICarrerasApi _carrerasApi;
     private readonly IConfirmationService _confirmation;
+    private readonly INavigationService _navigation;
     private readonly List<ComisionRow> _todas = [];
 
     private List<MateriaDto> _materias = [];
@@ -46,13 +47,15 @@ public partial class ComisionesViewModel : PageViewModelBase
         IMateriasApi materiasApi,
         IPeriodosApi periodosApi,
         ICarrerasApi carrerasApi,
-        IConfirmationService confirmation)
+        IConfirmationService confirmation,
+        INavigationService navigation)
     {
         _api = api;
         _materiasApi = materiasApi;
         _periodosApi = periodosApi;
         _carrerasApi = carrerasApi;
         _confirmation = confirmation;
+        _navigation = navigation;
     }
 
     public ObservableCollection<ComisionRow> Comisiones { get; } = [];
@@ -122,6 +125,15 @@ public partial class ComisionesViewModel : PageViewModelBase
 
     [RelayCommand]
     private Task RefrescarAsync() => LoadAsync(Token);
+
+    [RelayCommand]
+    private void VerInscriptos()
+    {
+        if (SelectedComision is not { } comision)
+            return;
+
+        _navigation.AbrirComisionInscriptos(comision.Id);
+    }
 
     [RelayCommand]
     private void Nueva()

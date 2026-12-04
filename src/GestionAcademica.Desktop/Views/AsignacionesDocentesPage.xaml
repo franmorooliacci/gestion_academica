@@ -144,7 +144,7 @@
           </ui:DataGrid>
 
           <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding MostrarVacio, Converter={StaticResource GA.BoolToVisibility}}">
-            <ui:SymbolIcon Symbol="Person24" FontSize="{StaticResource GA.Size.ControlLarge}" HorizontalAlignment="Center" Foreground="{DynamicResource GA.Brush.Text.Secondary}" />
+            <ui:SymbolIcon Symbol="PersonBoard24" FontSize="{StaticResource GA.Size.ControlLarge}" HorizontalAlignment="Center" Foreground="{DynamicResource GA.Brush.Text.Secondary}" />
             <TextBlock Text="Sin asignaciones para mostrar" Style="{StaticResource GA.Text.Subtitle}" HorizontalAlignment="Center" Margin="{StaticResource GA.Gap.Top8}" />
             <TextBlock Text="Ajustá los filtros o creá una asignación nueva." Style="{StaticResource GA.Text.Caption}" HorizontalAlignment="Center" />
           </StackPanel>

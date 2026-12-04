@@ -180,9 +180,9 @@ public partial class App : Application
         services.AddTransient<ComisionesViewModel>();
         services.AddTransient<AsignacionesDocentesViewModel>();
         services.AddTransient<ExamenesViewModel>();
-        services.AddTransient<InscripcionesViewModel>();
+        services.AddTransient<ComisionInscriptosViewModel>();
         services.AddTransient<InscripcionesCarreraViewModel>();
-        services.AddTransient<ActasViewModel>();
+        services.AddTransient<ActaViewModel>();
         services.AddTransient<PersonaPerfilViewModel>();
         services.AddTransient<MiPerfilViewModel>();
 
@@ -195,9 +195,9 @@ public partial class App : Application
         services.AddTransient<ComisionesPage>();
         services.AddTransient<AsignacionesDocentesPage>();
         services.AddTransient<ExamenesPage>();
-        services.AddTransient<InscripcionesPage>();
+        services.AddTransient<ComisionInscriptosPage>();
         services.AddTransient<InscripcionesCarreraPage>();
-        services.AddTransient<ActasPage>();
+        services.AddTransient<ActaPage>();
         services.AddTransient<PersonaPerfilPage>();
         services.AddTransient<MiPerfilPage>();
     }

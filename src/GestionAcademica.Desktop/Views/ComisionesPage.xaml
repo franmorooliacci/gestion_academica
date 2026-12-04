@@ -28,6 +28,11 @@
 
       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
         <ui:Button Content="Dar de Baja" Style="{StaticResource GA.Button.DangerOutline}" Command="{Binding DarDeBajaCommand}" Height="{StaticResource GA.Size.Control}" Margin="{StaticResource GA.Gap.Right8}" />
+        <ui:Button Content="Ver inscriptos" Command="{Binding VerInscriptosCommand}" Height="{StaticResource GA.Size.Control}" Margin="{StaticResource GA.Gap.Right8}">
+          <ui:Button.Icon>
+            <ui:SymbolIcon Symbol="Clipboard24" />
+          </ui:Button.Icon>
+        </ui:Button>
         <ui:Button Content="Editar" Command="{Binding EditarCommand}" Height="{StaticResource GA.Size.Control}" Margin="{StaticResource GA.Gap.Right8}" />
         <ui:Button Content="Nueva comisión" Appearance="Primary" Command="{Binding NuevaCommand}" Height="{StaticResource GA.Size.Control}">
           <ui:Button.Icon>

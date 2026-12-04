@@ -10,6 +10,12 @@ namespace GestionAcademica.Desktop.Services;
 public sealed class NavigationContext
 {
     public int? PersonaId { get; set; }
+
+    /// <summary>Comisión cuyos inscriptos se quieren consultar.</summary>
+    public int? IdComision { get; set; }
+
+    /// <summary>Mesa de examen cuyo acta se quiere consultar.</summary>
+    public int? IdExamen { get; set; }
 }
 
 /// <summary>
@@ -32,6 +38,18 @@ public interface INavigationService
     /// <summary>Vuelve al listado de personas.</summary>
     bool AbrirPersonas();
 
+    /// <summary>Vuelve al listado de comisiones.</summary>
+    bool AbrirComisiones();
+
+    /// <summary>Abre la consulta de inscriptos de una comisión.</summary>
+    bool AbrirComisionInscriptos(int idComision);
+
+    /// <summary>Vuelve al listado de mesas de examen.</summary>
+    bool AbrirExamenes();
+
+    /// <summary>Abre el acta de una mesa de examen.</summary>
+    bool AbrirActa(int idExamen);
+
     NavigationContext Context { get; }
 }
 
@@ -45,8 +63,10 @@ public sealed class NavigationService : INavigationService
 
     public bool NavigateTo(Type pageType, Action<NavigationContext>? configure = null)
     {
-        // Se limpia el contexto para que no se filtre el expediente anterior.
+        // Se limpia el contexto para que no se filtre el detalle anterior.
         Context.PersonaId = null;
+        Context.IdComision = null;
+        Context.IdExamen = null;
         configure?.Invoke(Context);
 
         return _navigationView?.Navigate(pageType) ?? false;
@@ -58,4 +78,14 @@ public sealed class NavigationService : INavigationService
         => NavigateTo(typeof(PersonaPerfilPage), context => context.PersonaId = idPersona);
 
     public bool AbrirPersonas() => NavigateTo(typeof(PersonasPage));
+
+    public bool AbrirComisiones() => NavigateTo(typeof(ComisionesPage));
+
+    public bool AbrirComisionInscriptos(int idComision)
+        => NavigateTo(typeof(ComisionInscriptosPage), context => context.IdComision = idComision);
+
+    public bool AbrirExamenes() => NavigateTo(typeof(ExamenesPage));
+
+    public bool AbrirActa(int idExamen)
+        => NavigateTo(typeof(ActaPage), context => context.IdExamen = idExamen);
 }

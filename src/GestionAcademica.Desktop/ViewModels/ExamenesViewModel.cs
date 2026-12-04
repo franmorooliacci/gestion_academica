@@ -33,6 +33,7 @@ public partial class ExamenesViewModel : PageViewModelBase
     private readonly IPeriodosApi _periodosApi;
     private readonly ICarrerasApi _carrerasApi;
     private readonly IConfirmationService _confirmation;
+    private readonly INavigationService _navigation;
     private readonly List<ExamenRow> _todas = [];
 
     private List<MateriaDto> _materias = [];
@@ -43,13 +44,15 @@ public partial class ExamenesViewModel : PageViewModelBase
         IMateriasApi materiasApi,
         IPeriodosApi periodosApi,
         ICarrerasApi carrerasApi,
-        IConfirmationService confirmation)
+        IConfirmationService confirmation,
+        INavigationService navigation)
     {
         _api = api;
         _materiasApi = materiasApi;
         _periodosApi = periodosApi;
         _carrerasApi = carrerasApi;
         _confirmation = confirmation;
+        _navigation = navigation;
     }
 
     public ObservableCollection<ExamenRow> Examenes { get; } = [];
@@ -130,6 +133,15 @@ public partial class ExamenesViewModel : PageViewModelBase
     private Task RefrescarAsync() => LoadAsync(Token);
 
     [RelayCommand]
+    private void VerActa()
+    {
+        if (SelectedExamen is not { } examen)
+            return;
+
+        _navigation.AbrirActa(examen.Id);
+    }
+
+    [RelayCommand]
     private void Nueva()
     {
         Editor = new ExamenEditorViewModel(
@@ -186,16 +198,16 @@ public partial class ExamenesViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private async Task EliminarAsync()
+    private async Task DarDeBajaAsync()
     {
         var examen = SelectedExamen;
         if (examen is null)
             return;
 
         var confirmado = await _confirmation.ConfirmAsync(
-            "Eliminar mesa de examen",
-            $"¿Eliminar la mesa de {examen.MateriaNombre} del {examen.Fecha:dd/MM/yyyy HH:mm}?",
-            "Eliminar");
+            "Dar de baja mesa de examen",
+            $"¿Dar de baja la mesa de {examen.MateriaNombre} del {examen.Fecha:dd/MM/yyyy HH:mm}?\n\nQuedará inactiva.",
+            "Dar de baja");
 
         if (!confirmado)
             return;

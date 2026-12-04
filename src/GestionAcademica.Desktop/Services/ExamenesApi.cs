@@ -8,6 +8,8 @@ public interface IExamenesApi
 {
     Task<IReadOnlyList<ExamenDto>> GetAllAsync(int? idMateria, int? idPeriodo, CancellationToken ct);
 
+    Task<ExamenDto> GetByIdAsync(int id, CancellationToken ct);
+
     Task<IReadOnlyList<InscripcionExamenDto>> GetInscripcionesAsync(int idExamen, CancellationToken ct);
 
     Task<ExamenDto> CreateAsync(CrearExamenRequest request, CancellationToken ct);
@@ -29,6 +31,14 @@ public sealed class ExamenesApi(HttpClient http) : IExamenesApi
         await ApiHttp.EnsureSuccessAsync(response, ct);
 
         return await ApiHttp.ReadAsync<List<ExamenDto>>(response, ct);
+    }
+
+    public async Task<ExamenDto> GetByIdAsync(int id, CancellationToken ct)
+    {
+        using var response = await http.GetAsync($"api/examenes/{id}", ct);
+        await ApiHttp.EnsureSuccessAsync(response, ct);
+
+        return await ApiHttp.ReadAsync<ExamenDto>(response, ct);
     }
 
     public async Task<IReadOnlyList<InscripcionExamenDto>> GetInscripcionesAsync(

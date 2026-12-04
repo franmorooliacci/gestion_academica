@@ -1,15 +1,15 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using GestionAcademica.Desktop.ViewModels;
 using Wpf.Ui.Abstractions.Controls;
 
 namespace GestionAcademica.Desktop.Views;
 
-public partial class InscripcionesPage : Page, INavigableView<InscripcionesViewModel>
+public partial class ComisionInscriptosPage : Page, INavigableView<ComisionInscriptosViewModel>
 {
-    private readonly InscripcionesViewModel _viewModel;
+    private readonly ComisionInscriptosViewModel _viewModel;
 
-    public InscripcionesPage(InscripcionesViewModel viewModel)
+    public ComisionInscriptosPage(ComisionInscriptosViewModel viewModel)
     {
         _viewModel = viewModel;
 
@@ -21,7 +21,7 @@ public partial class InscripcionesPage : Page, INavigableView<InscripcionesViewM
     }
 
     /// <summary>Expone el ViewModel para que WPF-UI dispare <c>INavigationAware</c>.</summary>
-    public InscripcionesViewModel ViewModel => _viewModel;
+    public ComisionInscriptosViewModel ViewModel => _viewModel;
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
