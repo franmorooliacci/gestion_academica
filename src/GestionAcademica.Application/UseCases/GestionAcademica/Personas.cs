@@ -230,9 +230,6 @@ public sealed class CreatePersonaCommandHandler : IRequestHandler<CreatePersonaC
         var req = command.Request;
         await PersonaReglas.EnsureUniquenessAsync(_db, req.Dni, req.Email, req.Username, null, ct);
 
-        var idRolAdministrativo = await RolAdministrativo.GetIdAsync(_db, ct);
-        RoleAssignmentPolicy.ValidarAlta(req.IdsRoles, idRolAdministrativo);
-
         var persona = new Persona
         {
             Nombre = req.Nombre,
@@ -273,15 +270,13 @@ public sealed class UpdatePersonaCommandHandler : IRequestHandler<UpdatePersonaC
             ?? throw new NotFoundException($"persona {command.Id}");
 
         var idRolAdministrativo = await RolAdministrativo.GetIdAsync(_db, ct);
-        var rolesActuales = persona.PersonaRoles
-            .Where(pr => pr.Activo && pr.Rol is not null)
-            .Select(pr => pr.IdRol)
-            .ToHashSet();
-        var tieneRolAdministrativo = persona.PersonaRoles
-            .Any(pr => pr.Activo && pr.Rol?.Nombre == AppRoles.Administrativo);
+        var esAdministrativoActivo = persona.Activo
+            && persona.PersonaRoles.Any(pr => pr.Activo && pr.Rol?.Nombre == AppRoles.Administrativo);
+        var hayOtroAdministrativoActivo =
+            await RolAdministrativo.HayOtroActivoAsync(_db, idRolAdministrativo, command.Id, ct);
 
         RoleAssignmentPolicy.ValidarActualizacion(
-            tieneRolAdministrativo, req.IdsRoles, rolesActuales, idRolAdministrativo);
+            esAdministrativoActivo, req.IdsRoles, hayOtroAdministrativoActivo, idRolAdministrativo);
 
         await PersonaReglas.EnsureUniquenessAsync(_db, req.Dni, req.Email, req.Username, command.Id, ct);
 
@@ -296,9 +291,9 @@ public sealed class UpdatePersonaCommandHandler : IRequestHandler<UpdatePersonaC
         persona.Username = req.Username;
 
         // La baja lógica de una cuenta administrativa sigue la misma regla que el DELETE:
-        // el rol de gestión no se desactiva desde la API.
+        // no se puede dar de baja al último administrativo activo.
         if (req.Activo == false)
-            RoleAssignmentPolicy.ValidarBaja(tieneRolAdministrativo);
+            RoleAssignmentPolicy.ValidarBaja(esAdministrativoActivo, hayOtroAdministrativoActivo);
 
         if (req.Activo is bool activo)
             persona.Activo = activo;
@@ -326,9 +321,13 @@ public sealed class DeletePersonaCommandHandler : IRequestHandler<DeletePersonaC
             .FirstOrDefaultAsync(p => p.IdPersona == command.Id, ct)
             ?? throw new NotFoundException($"persona {command.Id}");
 
-        var tieneRolAdministrativo = persona.PersonaRoles
-            .Any(pr => pr.Activo && pr.Rol?.Nombre == AppRoles.Administrativo);
-        RoleAssignmentPolicy.ValidarBaja(tieneRolAdministrativo);
+        var idRolAdministrativo = await RolAdministrativo.GetIdAsync(_db, ct);
+        var esAdministrativoActivo = persona.Activo
+            && persona.PersonaRoles.Any(pr => pr.Activo && pr.Rol?.Nombre == AppRoles.Administrativo);
+        var hayOtroAdministrativoActivo =
+            await RolAdministrativo.HayOtroActivoAsync(_db, idRolAdministrativo, command.Id, ct);
+
+        RoleAssignmentPolicy.ValidarBaja(esAdministrativoActivo, hayOtroAdministrativoActivo);
 
         persona.Activo = false;
         await _db.SaveChangesAsync(ct);
@@ -346,4 +345,12 @@ internal static class RolAdministrativo
         return rol?.IdRol
             ?? throw new ReglaDeNegocioException("No está configurado el rol 'administrativo'.");
     }
+
+    /// <summary>Indica si existe otro administrativo activo además de <paramref name="idPersona"/>.</summary>
+    public static Task<bool> HayOtroActivoAsync(
+        IApplicationDbContext db, int idRolAdministrativo, int idPersona, CancellationToken ct)
+        => db.Personas.IgnoreQueryFilters().AnyAsync(
+            p => p.Activo
+                 && p.IdPersona != idPersona
+                 && p.PersonaRoles.Any(pr => pr.Activo && pr.IdRol == idRolAdministrativo), ct);
 }

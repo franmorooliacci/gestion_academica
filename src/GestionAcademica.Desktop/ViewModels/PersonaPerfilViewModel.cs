@@ -164,8 +164,9 @@ public partial class PersonaPerfilViewModel : PageViewModelBase
         EstadoTexto = value is null ? string.Empty : (value.Activo ? "Activa" : "Inactiva");
         EstaActiva = value?.Activo ?? false;
 
-        PuedeDarDeBaja = value is not null
-                         && !value.Roles.Any(rol => rol.Nombre == AppRoles.Administrativo);
+        // La baja de un administrativo está permitida; el backend solo la rechaza
+        // si se trata del último administrativo activo.
+        PuedeDarDeBaja = value is not null;
     }
 
     partial void OnSearchAlumnoChanged(string value) => FiltrarAlumno();
@@ -209,9 +210,7 @@ public partial class PersonaPerfilViewModel : PageViewModelBase
         if (Persona is null)
             return;
 
-        Editor = new PersonaEditorViewModel(
-            Persona,
-            _roles.Where(rol => rol.Nombre != AppRoles.Administrativo).ToArray());
+        Editor = new PersonaEditorViewModel(Persona, _roles.ToArray());
         IsEditorOpen = true;
         SetError(null);
     }
@@ -412,6 +411,6 @@ public partial class PersonaPerfilViewModel : PageViewModelBase
     private Task LoadRolesAsync(CancellationToken ct) => RunGuardedAsync(async token =>
     {
         var roles = await _rolesApi.GetAllAsync(token);
-        _roles = roles.Where(rol => rol.Nombre != AppRoles.Administrativo).ToList();
+        _roles = roles.ToList();
     }, ct, "No se pudieron cargar los roles. Revisá la conexión con la API.");
 }

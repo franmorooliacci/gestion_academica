@@ -11,45 +11,83 @@ public sealed class RoleAssignmentPolicyTests
     private const int RolProfesor = 3;
 
     [Fact]
-    public void Rechaza_asignar_el_rol_administrativo()
+    public void Permite_asignar_el_rol_administrativo()
     {
-        var ex = Assert.Throws<AccesoDenegadoException>(
-            () => RoleAssignmentPolicy.ValidarAlta(new[] { RolAlumno, RolAdministrativo }, RolAdministrativo));
-
-        Assert.Contains("rol de gestión", ex.Message);
-    }
-
-    [Fact]
-    public void Permite_asignar_alumno_y_profesor()
-    {
-        RoleAssignmentPolicy.ValidarAlta(new[] { RolAlumno, RolProfesor }, RolAdministrativo);
-    }
-
-    [Fact]
-    public void No_permite_quitar_el_rol_a_un_administrativo()
-    {
-        Assert.Throws<AccesoDenegadoException>(() =>
-            RoleAssignmentPolicy.ValidarActualizacion(
-                tieneRolAdministrativo: true,
-                idsRolesSolicitados: new[] { RolAlumno },
-                idsRolesActuales: new[] { RolAdministrativo },
-                idRolAdministrativo: RolAdministrativo));
+        // Quien no es administrativo puede recibir el rol (alta o promoción).
+        RoleAssignmentPolicy.ValidarActualizacion(
+            esAdministrativoActivo: false,
+            idsRolesSolicitados: new[] { RolAlumno, RolAdministrativo },
+            hayOtroAdministrativoActivo: false,
+            idRolAdministrativo: RolAdministrativo);
     }
 
     [Fact]
     public void Permite_editar_perfil_sin_tocar_los_roles_de_un_administrativo()
     {
         RoleAssignmentPolicy.ValidarActualizacion(
-            tieneRolAdministrativo: true,
+            esAdministrativoActivo: true,
             idsRolesSolicitados: null,
-            idsRolesActuales: new[] { RolAdministrativo },
+            hayOtroAdministrativoActivo: false,
             idRolAdministrativo: RolAdministrativo);
     }
 
     [Fact]
-    public void No_permite_dar_de_baja_a_un_administrativo()
+    public void Permite_conservar_el_rol_administrativo()
     {
-        Assert.Throws<AccesoDenegadoException>(
-            () => RoleAssignmentPolicy.ValidarBaja(tieneRolAdministrativo: true));
+        RoleAssignmentPolicy.ValidarActualizacion(
+            esAdministrativoActivo: true,
+            idsRolesSolicitados: new[] { RolAdministrativo, RolProfesor },
+            hayOtroAdministrativoActivo: false,
+            idRolAdministrativo: RolAdministrativo);
+    }
+
+    [Fact]
+    public void No_permite_quitar_el_rol_al_ultimo_administrativo_activo()
+    {
+        var ex = Assert.Throws<AccesoDenegadoException>(() =>
+            RoleAssignmentPolicy.ValidarActualizacion(
+                esAdministrativoActivo: true,
+                idsRolesSolicitados: new[] { RolAlumno },
+                hayOtroAdministrativoActivo: false,
+                idRolAdministrativo: RolAdministrativo));
+
+        Assert.Contains("último administrativo activo", ex.Message);
+    }
+
+    [Fact]
+    public void Permite_quitar_el_rol_si_hay_otro_administrativo_activo()
+    {
+        RoleAssignmentPolicy.ValidarActualizacion(
+            esAdministrativoActivo: true,
+            idsRolesSolicitados: new[] { RolAlumno },
+            hayOtroAdministrativoActivo: true,
+            idRolAdministrativo: RolAdministrativo);
+    }
+
+    [Fact]
+    public void No_permite_dar_de_baja_al_ultimo_administrativo_activo()
+    {
+        var ex = Assert.Throws<AccesoDenegadoException>(
+            () => RoleAssignmentPolicy.ValidarBaja(
+                esAdministrativoActivo: true,
+                hayOtroAdministrativoActivo: false));
+
+        Assert.Contains("último administrativo activo", ex.Message);
+    }
+
+    [Fact]
+    public void Permite_dar_de_baja_si_hay_otro_administrativo_activo()
+    {
+        RoleAssignmentPolicy.ValidarBaja(
+            esAdministrativoActivo: true,
+            hayOtroAdministrativoActivo: true);
+    }
+
+    [Fact]
+    public void Permite_dar_de_baja_a_quien_no_es_administrativo()
+    {
+        RoleAssignmentPolicy.ValidarBaja(
+            esAdministrativoActivo: false,
+            hayOtroAdministrativoActivo: false);
     }
 }

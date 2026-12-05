@@ -34,8 +34,8 @@ public partial class PersonaEditorViewModel : EditorViewModelBase
             .Select(rol => new RolOpcion(rol, persona?.Roles.Any(actual => actual.Id == rol.Id) ?? false))
             .ToList();
 
-        // Al editar, preservar los roles existentes que no son asignables desde la grilla
-        // (p. ej. administrativo) para no perderlos al guardar.
+        // Al editar, preservar los roles existentes que no estén entre los disponibles
+        // (por ejemplo, un rol inactivo que la API no devuelve) para no perderlos al guardar.
         if (persona is not null)
         {
             foreach (var rol in persona.Roles.Where(actual => roles.All(disponible => disponible.Id != actual.Id)))

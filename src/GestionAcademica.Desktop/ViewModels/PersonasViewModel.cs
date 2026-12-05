@@ -3,7 +3,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GestionAcademica.Desktop.Services;
 using GestionAcademica.Desktop.ViewModels.Infrastructure;
-using GestionAcademica.Shared.Contracts.Constants;
 using GestionAcademica.Shared.Contracts.DTOs;
 
 namespace GestionAcademica.Desktop.ViewModels;
@@ -164,7 +163,7 @@ public partial class PersonasViewModel : PageViewModelBase
         var roles = await _rolesApi.GetAllAsync(token);
 
         RolesDisponibles.Clear();
-        foreach (var rol in roles.Where(rol => rol.Nombre != AppRoles.Administrativo))
+        foreach (var rol in roles)
             RolesDisponibles.Add(new RolOpcion(rol, false));
     }, ct, "No se pudieron cargar los roles. Revisá la conexión con la API.");
 

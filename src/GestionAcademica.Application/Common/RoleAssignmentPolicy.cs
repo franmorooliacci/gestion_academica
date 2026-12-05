@@ -3,36 +3,29 @@ using GestionAcademica.Domain.Exceptions;
 namespace GestionAcademica.Application.Common;
 
 /// <summary>
-/// El rol administrativo es el único rol de gestión del sistema y no se asigna
-/// ni se retira desde la API: las cuentas administrativas se administran por seed/BD.
+/// El rol administrativo se gestiona desde el escritorio (alta, promoción y baja),
+/// con una única protección: no se puede quitar el rol ni dar de baja al último
+/// administrativo activo, para no dejar el sistema sin acceso de gestión.
 /// </summary>
 public static class RoleAssignmentPolicy
 {
-    public static void ValidarAlta(IReadOnlyCollection<int>? idsRoles, int idRolAdministrativo)
-    {
-        if (idsRoles is not null && idsRoles.Contains(idRolAdministrativo))
-            throw new AccesoDenegadoException("No se puede asignar el rol de gestión.");
-    }
-
     public static void ValidarActualizacion(
-        bool tieneRolAdministrativo,
+        bool esAdministrativoActivo,
         IReadOnlyCollection<int>? idsRolesSolicitados,
-        IReadOnlyCollection<int> idsRolesActuales,
+        bool hayOtroAdministrativoActivo,
         int idRolAdministrativo)
     {
-        if (tieneRolAdministrativo)
-        {
-            if (idsRolesSolicitados is not null && !idsRolesSolicitados.ToHashSet().SetEquals(idsRolesActuales))
-                throw new AccesoDenegadoException("El rol de gestión no se puede modificar.");
+        if (!esAdministrativoActivo || idsRolesSolicitados is null)
             return;
-        }
 
-        ValidarAlta(idsRolesSolicitados, idRolAdministrativo);
+        // Quitar el rol de gestión solo se permite si queda otro administrativo activo.
+        if (!idsRolesSolicitados.Contains(idRolAdministrativo) && !hayOtroAdministrativoActivo)
+            throw new AccesoDenegadoException("No se puede quitar el rol de gestión al último administrativo activo.");
     }
 
-    public static void ValidarBaja(bool tieneRolAdministrativo)
+    public static void ValidarBaja(bool esAdministrativoActivo, bool hayOtroAdministrativoActivo)
     {
-        if (tieneRolAdministrativo)
-            throw new AccesoDenegadoException("No se puede dar de baja a un usuario administrativo.");
+        if (esAdministrativoActivo && !hayOtroAdministrativoActivo)
+            throw new AccesoDenegadoException("No se puede dar de baja al último administrativo activo.");
     }
 }
