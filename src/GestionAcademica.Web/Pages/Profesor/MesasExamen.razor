@@ -1,0 +1,343 @@
+@page "/profesor/mesas"
+@attribute [Authorize(Roles = AppRoles.Profesor)]
+@implements IDisposable
+@inject IExamenesApi ExamenesApi
+@inject IAsignacionesDocentesApi AsignacionesApi
+
+<PageTitle>Mesas de examen · Gestión Académica</PageTitle>
+
+<PageHeader Title="Mesas de examen"
+            Subtitle="Actas de tus materias: cargá presentes, ausentes y notas para cerrar el acta." />
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+  <FluentMessageBar Intent="MessageIntent.Error" Title="No se pudo completar la operación" AllowDismiss="false">
+    @_error
+  </FluentMessageBar>
+}
+
+@if (!string.IsNullOrWhiteSpace(_ok))
+{
+  <FluentMessageBar Intent="MessageIntent.Success" Title="Listo" AllowDismiss="false">
+    @_ok
+  </FluentMessageBar>
+}
+
+@if (_busy && !_cargado)
+{
+  <div class="ga-loading"><FluentProgressRing /></div>
+}
+else
+{
+  <div class="ga-grid-wrap ga-section">
+    <div class="ga-grid-toolbar">
+      <div class="ga-filters">
+        <div class="ga-field">
+          <label for="filtro-mesas">Buscar</label>
+          <input id="filtro-mesas" class="ga-control" placeholder="Materia"
+                 @bind="_texto" @bind:event="oninput" />
+        </div>
+        <div class="ga-field">
+          <label for="filtro-materia-mesas">Materia</label>
+          <select id="filtro-materia-mesas" @bind="_materiaFiltro">
+            <option value="0">Todas</option>
+            @foreach (var materia in MateriasDisponibles)
+            {
+              <option value="@materia.Id">@materia.Nombre</option>
+            }
+          </select>
+        </div>
+      </div>
+      <div class="ga-toolbar-actions">
+        <FluentButton Appearance="Appearance.Stealth" OnClick="CargarAsync" Disabled="_busy">
+          Actualizar
+        </FluentButton>
+      </div>
+    </div>
+
+    @if (Filtradas.Count == 0)
+    {
+      <div class="ga-empty">
+        <h3>Sin mesas para mostrar</h3>
+        <p>No hay mesas activas de tus materias con los filtros seleccionados.</p>
+      </div>
+    }
+    else
+    {
+      <FluentDataGrid Items="@_pager.Of(Filtradas).AsQueryable()"
+                      GridTemplateColumns="1.8fr 1.2fr 1.2fr 1fr 1.2fr">
+        <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
+        <PropertyColumn Title="Fecha" Property="@(x => UiFormat.FechaHora(x.Fecha))" />
+        <TemplateColumn Title="Período">
+          @(context.PeriodoAnio is null ? "—" : $"{context.PeriodoAnio} · {EnumTextos.De(context.PeriodoTipo)}")
+        </TemplateColumn>
+        <PropertyColumn Title="Aula" Property="@(x => x.Aula ?? "—")" />
+        <TemplateColumn Title="Acción">
+          <FluentButton Appearance="Appearance.Stealth" OnClick="() => VerActaAsync(context)">
+            Ver acta
+          </FluentButton>
+        </TemplateColumn>
+      </FluentDataGrid>
+      <Pager Total="@Filtradas.Count"
+             Page="@_pager.Page"
+             PageSize="@_pager.PageSize"
+             PageSizes="@_pager.PageSizes"
+             PageChanged="p => _pager.Page = p"
+             PageSizeChanged="s => _pager.ChangeSize(s)" />
+    }
+  </div>
+
+  @if (_seleccionado is not null)
+  {
+    <section class="ga-card-surface">
+      <div class="ga-section-title">
+        <div>
+          <h2>Acta · @_seleccionado.MateriaNombre</h2>
+          <span class="ga-caption">@UiFormat.FechaHora(_seleccionado.Fecha) · Aula @(_seleccionado.Aula ?? "a confirmar")</span>
+        </div>
+        <div class="ga-toolbar-actions">
+          @if (ActaCerrada)
+          {
+            <span class="ga-badge ga-badge-success">Acta cerrada</span>
+          }
+          else
+          {
+            <span class="ga-badge ga-badge-warning">Acta abierta</span>
+          }
+          <FluentButton Appearance="Appearance.Stealth" OnClick="CerrarActa">Cerrar</FluentButton>
+        </div>
+      </div>
+
+      @if (_cargandoActa)
+      {
+        <div class="ga-loading"><FluentProgressRing /></div>
+      }
+      else if (_acta.Count == 0)
+      {
+        <div class="ga-empty">
+          <h3>Acta sin inscriptos</h3>
+          <p>No hay alumnos inscriptos en esta mesa.</p>
+        </div>
+      }
+      else
+      {
+        <div class="ga-grid-wrap ga-section">
+          <FluentDataGrid Items="@_acta.AsQueryable()"
+                          GridTemplateColumns="2fr 1.2fr 1fr 1fr">
+            <PropertyColumn Title="Alumno" Property="@(x => x.Inscripcion.PersonaNombre)" />
+            <TemplateColumn Title="Estado">
+              <select @bind="context.Estado" @bind:after="() => AjustarEstado(context)"
+                      aria-label="Estado del alumno">
+                <option value="@EstadoInscripcionExamen.Presente">Presente</option>
+                <option value="@EstadoInscripcionExamen.Ausente">Ausente</option>
+              </select>
+            </TemplateColumn>
+            <TemplateColumn Title="Nota">
+              <input type="number"
+                     min="1"
+                     max="10"
+                     step="0.01"
+                     class="ga-control"
+                     disabled="@(context.Estado == EstadoInscripcionExamen.Ausente)"
+                     @bind="context.Nota" />
+            </TemplateColumn>
+            <PropertyColumn Title="Inscripción" Property="@(x => UiFormat.Fecha(x.Inscripcion.FechaInscripcion))" />
+          </FluentDataGrid>
+        </div>
+
+        <div class="ga-form-actions">
+          <FluentButton Appearance="Appearance.Accent"
+                        Disabled="_guardando"
+                        OnClick="GuardarActaAsync">
+            @(_guardando ? "Guardando..." : "Cerrar acta")
+          </FluentButton>
+        </div>
+      }
+    </section>
+  }
+}
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+    private readonly PagerState _pager = new();
+
+    private List<AsignacionDocenteDto> _asignaciones = [];
+    private List<ExamenDto> _examenes = [];
+    private List<ActaItemEdicion> _acta = [];
+    private ExamenDto? _seleccionado;
+    private string? _texto;
+    private int _materiaFiltro;
+    private bool _busy;
+    private bool _cargado;
+    private bool _cargandoActa;
+    private bool _guardando;
+    private string? _error;
+    private string? _ok;
+
+    private IReadOnlyList<MateriaOpcion> MateriasDisponibles => _asignaciones
+        .Select(a => new MateriaOpcion(a.IdMateria, a.MateriaNombre))
+        .DistinctBy(m => m.Id)
+        .OrderBy(m => m.Nombre)
+        .ToList();
+
+    private IReadOnlyList<ExamenDto> Filtradas
+    {
+        get
+        {
+            var texto = (_texto ?? string.Empty).Trim();
+            var materias = _asignaciones.Select(a => a.IdMateria).ToHashSet();
+
+            return _examenes
+                .Where(e => materias.Contains(e.IdMateria))
+                .Where(e => _materiaFiltro == 0 || e.IdMateria == _materiaFiltro)
+                .Where(e => texto.Length == 0
+                            || e.MateriaNombre.Contains(texto, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(e => e.Fecha)
+                .ToList();
+        }
+    }
+
+    private bool ActaCerrada => _acta.Count > 0
+        && _acta.All(i => i.Inscripcion.Estado != EstadoInscripcionExamen.Inscripto);
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            var asignacionesTask = AsignacionesApi.GetAllAsync(null, null, _cts.Token);
+            var examenesTask = ExamenesApi.GetAllAsync(null, null, _cts.Token);
+
+            await Task.WhenAll(asignacionesTask, examenesTask);
+
+            _asignaciones = await asignacionesTask;
+            _examenes = await examenesTask;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            _cargado = true;
+        }
+    }
+
+    private async Task VerActaAsync(ExamenDto examen)
+    {
+        _seleccionado = examen;
+        _acta = [];
+        _cargandoActa = true;
+        _error = null;
+        _ok = null;
+
+        try
+        {
+            var inscripciones = await ExamenesApi.GetInscripcionesAsync(examen.Id, _cts.Token);
+            _acta = inscripciones.Select(i => new ActaItemEdicion
+            {
+                Inscripcion = i,
+                Estado = i.Estado == EstadoInscripcionExamen.Inscripto
+                    ? EstadoInscripcionExamen.Presente
+                    : i.Estado,
+                Nota = i.Nota,
+            }).ToList();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _cargandoActa = false;
+        }
+    }
+
+    private void CerrarActa()
+    {
+        _seleccionado = null;
+        _acta = [];
+    }
+
+    private static void AjustarEstado(ActaItemEdicion item)
+    {
+        if (item.Estado == EstadoInscripcionExamen.Ausente)
+            item.Nota = null;
+    }
+
+    private async Task GuardarActaAsync()
+    {
+        if (_seleccionado is null)
+            return;
+
+        var invalido = _acta.FirstOrDefault(i =>
+            i.Estado == EstadoInscripcionExamen.Presente
+            && (i.Nota is null || i.Nota < 1m || i.Nota > 10m));
+
+        if (invalido is not null)
+        {
+            _error = $"Cargá una nota entre 1 y 10 para {invalido.Inscripcion.PersonaNombre}.";
+            return;
+        }
+
+        _guardando = true;
+        _error = null;
+        _ok = null;
+
+        try
+        {
+            var items = _acta
+                .Select(i => new ActaInscripcionItem(
+                    i.Inscripcion.Id,
+                    i.Estado,
+                    i.Estado == EstadoInscripcionExamen.Ausente ? null : i.Nota))
+                .ToList();
+
+            await ExamenesApi.CerrarActaAsync(
+                _seleccionado.Id,
+                new CerrarActaExamenRequest(items),
+                _cts.Token);
+
+            await VerActaAsync(_seleccionado);
+            if (string.IsNullOrWhiteSpace(_error))
+                _ok = "El acta se cerró correctamente.";
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+
+    private sealed class ActaItemEdicion
+    {
+        public required InscripcionExamenDto Inscripcion { get; init; }
+        public EstadoInscripcionExamen Estado { get; set; }
+        public decimal? Nota { get; set; }
+    }
+
+    private sealed record MateriaOpcion(int Id, string Nombre);
+}

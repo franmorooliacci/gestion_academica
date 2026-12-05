@@ -1,0 +1,159 @@
+@page "/profesor"
+@attribute [Authorize(Roles = AppRoles.Profesor)]
+@implements IDisposable
+@inject IAsignacionesDocentesApi AsignacionesApi
+
+<PageTitle>Mis asignaciones · Gestión Académica</PageTitle>
+
+<PageHeader Title="Mis asignaciones"
+            Subtitle="Materias y comisiones a tu cargo en el año académico vigente." />
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+  <FluentMessageBar Intent="MessageIntent.Error" Title="No se pudieron cargar las asignaciones" AllowDismiss="false">
+    @_error
+  </FluentMessageBar>
+}
+
+@if (_busy && !_cargado)
+{
+  <div class="ga-loading"><FluentProgressRing /></div>
+}
+else
+{
+  <div class="ga-grid-wrap">
+    <div class="ga-grid-toolbar">
+      <div class="ga-filters">
+        <div class="ga-field">
+          <label for="filtro-asignaciones">Buscar</label>
+          <input id="filtro-asignaciones" class="ga-control" placeholder="Materia o comisión"
+                 @bind="_texto" @bind:event="oninput" />
+        </div>
+        <div class="ga-field">
+          <label for="filtro-carrera-asignaciones">Carrera</label>
+          <select id="filtro-carrera-asignaciones" @bind="_carreraFiltro">
+            <option value="0">Todas</option>
+            @foreach (var carrera in CarrerasDisponibles)
+            {
+              <option value="@carrera.Id">@carrera.Nombre</option>
+            }
+          </select>
+        </div>
+      </div>
+      <div class="ga-toolbar-actions">
+        <FluentButton Appearance="Appearance.Stealth" OnClick="CargarAsync" Disabled="_busy">
+          Actualizar
+        </FluentButton>
+      </div>
+    </div>
+
+    @if (Filtradas.Count == 0)
+    {
+      <div class="ga-empty">
+        <h3>Sin asignaciones para mostrar</h3>
+        <p>Cuando la institución te asigne materias o comisiones, van a aparecer en esta sección.</p>
+      </div>
+    }
+    else
+    {
+      <FluentDataGrid Items="@_pager.Of(Filtradas).AsQueryable()"
+                      GridTemplateColumns="1.6fr 1.2fr 0.9fr 1.2fr 1fr 1fr 0.8fr">
+        <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
+        <PropertyColumn Title="Carrera" Property="@(x => x.CarreraNombre)" />
+        <TemplateColumn Title="Comisión">
+          @(context.ComisionCodigo ?? "Todas")
+        </TemplateColumn>
+        <PropertyColumn Title="Cargo" Property="@(x => EnumTextos.De(x.Cargo))" />
+        <PropertyColumn Title="Desde" Property="@(x => UiFormat.Fecha(x.FechaDesde))" />
+        <TemplateColumn Title="Hasta">
+          @(context.FechaHasta is null ? "Sin fin" : UiFormat.Fecha(context.FechaHasta.Value))
+        </TemplateColumn>
+        <TemplateColumn Title="Estado">
+          @if (context.Activo)
+          {
+            <span class="ga-badge ga-badge-success">Activa</span>
+          }
+          else
+          {
+            <span class="ga-badge ga-badge-neutral">Inactiva</span>
+          }
+        </TemplateColumn>
+      </FluentDataGrid>
+      <Pager Total="@Filtradas.Count"
+             Page="@_pager.Page"
+             PageSize="@_pager.PageSize"
+             PageSizes="@_pager.PageSizes"
+             PageChanged="p => _pager.Page = p"
+             PageSizeChanged="s => _pager.ChangeSize(s)" />
+    }
+  </div>
+}
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+    private readonly PagerState _pager = new();
+
+    private List<AsignacionDocenteDto> _asignaciones = [];
+    private string? _texto;
+    private int _carreraFiltro;
+    private bool _busy;
+    private bool _cargado;
+    private string? _error;
+
+    private IReadOnlyList<CarreraOpcion> CarrerasDisponibles => _asignaciones
+        .Select(a => new CarreraOpcion(a.IdCarrera, a.CarreraNombre))
+        .DistinctBy(c => c.Id)
+        .OrderBy(c => c.Nombre)
+        .ToList();
+
+    private IReadOnlyList<AsignacionDocenteDto> Filtradas
+    {
+        get
+        {
+            var texto = (_texto ?? string.Empty).Trim();
+
+            return _asignaciones
+                .Where(a => _carreraFiltro == 0 || a.IdCarrera == _carreraFiltro)
+                .Where(a => texto.Length == 0
+                            || a.MateriaNombre.Contains(texto, StringComparison.OrdinalIgnoreCase)
+                            || (a.ComisionCodigo ?? string.Empty).Contains(texto, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(a => a.CarreraNombre)
+                .ThenBy(a => a.MateriaNombre)
+                .ThenBy(a => a.ComisionCodigo)
+                .ToList();
+        }
+    }
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            _asignaciones = await AsignacionesApi.GetAllAsync(null, null, _cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            _cargado = true;
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+
+    private sealed record CarreraOpcion(int Id, string Nombre);
+}
