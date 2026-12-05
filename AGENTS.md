@@ -48,7 +48,8 @@ Guía para agentes de IA y desarrolladores que trabajen en este repositorio.
 - Roles: `administrativo` (escritorio), `alumno` y `profesor` (web). Los nombres viven en
   `AppRoles`; las policies validan el rol activo del token, no cualquier rol de la persona.
 - En `UpdatePersona`, `IdsRoles = null` significa "no modificar los roles"; una lista los sincroniza.
-  El rol `administrativo` no se asigna ni se retira desde la API (solo seed/BD).
+  El rol `administrativo` se gestiona desde el escritorio (alta, promoción y baja), con una única
+  protección: no se puede quitar el rol ni dar de baja al último administrativo activo.
 - Cambios de schema = editar `database/schema.sql` → re-aplicar → ajustar el mapeo EF
   (entidades + configuraciones). NO usar migraciones Code First.
 - Errores: excepciones de dominio → middleware global → ProblemDetails.
@@ -74,7 +75,7 @@ Guía para agentes de IA y desarrolladores que trabajen en este repositorio.
 
 ## Comandos
 - `dotnet build GestionAcademica.slnx`
-- `dotnet test GestionAcademica.slnx` (64 unitarios + 14 de integración; los de integración requieren MySQL local y usan la base `gestion_academica_test`)
+- `dotnet test GestionAcademica.slnx` (67 unitarios + 27 de integración; los de integración requieren MySQL local y usan la base `gestion_academica_test`)
 - `dotnet test tests/GestionAcademica.UnitTests`
 - `dotnet test tests/GestionAcademica.IntegrationTests` (conexión: `GESTIONACADEMICA_TEST_CONNECTION` o `appsettings.Development.json`)
 - Levantar primero la API: `dotnet run --project src/GestionAcademica.Api --launch-profile http`
