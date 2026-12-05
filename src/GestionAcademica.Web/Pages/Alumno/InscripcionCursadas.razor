@@ -1,0 +1,313 @@
+@page "/alumno/inscripcion-cursadas"
+@attribute [Authorize(Roles = AppRoles.Alumno)]
+@implements IDisposable
+@inject IInscripcionesCarreraApi InscripcionesCarreraApi
+@inject IInscripcionesComisionApi InscripcionesComisionApi
+@inject IPeriodosApi PeriodosApi
+@inject IMateriasApi MateriasApi
+@inject IComisionesApi ComisionesApi
+
+<PageTitle>Inscripción a cursadas · Gestión Académica</PageTitle>
+
+<PageHeader Title="Inscripción a cursadas"
+            Subtitle="Comisiones abiertas de tu carrera. La API valida cupos, correlatividades y reinscripción." />
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+  <FluentMessageBar Intent="MessageIntent.Error" Title="No se pudo completar la operación" AllowDismiss="false">
+    @_error
+  </FluentMessageBar>
+}
+
+@if (!string.IsNullOrWhiteSpace(_ok))
+{
+  <FluentMessageBar Intent="MessageIntent.Success" Title="Listo" AllowDismiss="false">
+    @_ok
+  </FluentMessageBar>
+}
+
+@if (_busy && !_cargado)
+{
+  <div class="ga-loading"><FluentProgressRing /></div>
+}
+else
+{
+  @if (_inscripcionesCarrera.Count == 0)
+  {
+    <div class="ga-warning-box ga-section">
+      No tenés una inscripción a carrera activa. Regularizá tu expediente antes de anotarte en comisiones.
+    </div>
+  }
+
+  <div class="ga-grid-wrap">
+    <div class="ga-grid-toolbar">
+      <div class="ga-filters">
+        <div class="ga-field">
+          <label for="filtro-cursadas">Buscar</label>
+          <input id="filtro-cursadas" class="ga-control" placeholder="Materia o comisión"
+                 @bind="_texto" @bind:event="oninput" />
+        </div>
+        <div class="ga-field">
+          <label for="filtro-carrera-cursadas">Carrera</label>
+          <select id="filtro-carrera-cursadas" @bind="_carreraFiltro">
+            <option value="0">Todas</option>
+            @foreach (var carrera in CarrerasDisponibles)
+            {
+              <option value="@carrera.Id">@carrera.Nombre</option>
+            }
+          </select>
+        </div>
+        <div class="ga-field">
+          <label for="filtro-periodo-cursadas">Período</label>
+          <select id="filtro-periodo-cursadas" @bind="_periodoFiltro">
+            <option value="0">Todos</option>
+            @foreach (var periodo in PeriodosDisponibles)
+            {
+              <option value="@periodo.Id">@periodo.Nombre</option>
+            }
+          </select>
+        </div>
+      </div>
+      <div class="ga-toolbar-actions">
+        <FluentButton Appearance="Appearance.Stealth" OnClick="CargarAsync" Disabled="_busy">
+          Actualizar
+        </FluentButton>
+      </div>
+    </div>
+
+    @if (Filtradas.Count == 0)
+    {
+      <div class="ga-empty">
+        <h3>Sin comisiones para mostrar</h3>
+        <p>No hay comisiones con inscripción abierta para tu carrera con los filtros seleccionados.</p>
+      </div>
+    }
+    else
+    {
+      <FluentDataGrid Items="@_pager.Of(Filtradas).AsQueryable()"
+                      GridTemplateColumns="1.6fr 0.8fr 1.2fr 0.8fr 1fr 1.3fr 1.4fr">
+        <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
+        <PropertyColumn Title="Comisión" Property="@(x => x.ComisionCodigo)" />
+        <PropertyColumn Title="Carrera" Property="@(x => x.CarreraNombre)" />
+        <PropertyColumn Title="Turno" Property="@(x => EnumTextos.De(x.Turno))" />
+        <PropertyColumn Title="Modalidad" Property="@(x => EnumTextos.De(x.Modalidad))" />
+        <PropertyColumn Title="Período" Property="@(x => x.PeriodoNombre)" />
+        <TemplateColumn Title="Acción">
+          @if (context.YaInscripto)
+          {
+            <span class="@UiFormat.BadgeClass(context.MiEstado)">@EnumTextos.De(context.MiEstado)</span>
+          }
+          else
+          {
+            <FluentButton Appearance="Appearance.Accent"
+                          Disabled="@(_inscribiendoId is not null)"
+                          OnClick="() => InscribirAsync(context)">
+              Inscribirme
+            </FluentButton>
+          }
+        </TemplateColumn>
+      </FluentDataGrid>
+      <Pager Total="@Filtradas.Count"
+             Page="@_pager.Page"
+             PageSize="@_pager.PageSize"
+             PageSizes="@_pager.PageSizes"
+             PageChanged="p => _pager.Page = p"
+             PageSizeChanged="s => _pager.ChangeSize(s)" />
+    }
+  </div>
+}
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+    private readonly PagerState _pager = new();
+
+    private List<InscripcionCarreraDto> _inscripcionesCarrera = [];
+    private List<InscripcionComisionDto> _cursadas = [];
+    private List<PeriodoDto> _periodos = [];
+    private List<MateriaDto> _materias = [];
+    private List<ComisionDto> _comisiones = [];
+    private List<OfertaCursada> _ofertas = [];
+
+    private string? _texto;
+    private int _carreraFiltro;
+    private int _periodoFiltro;
+    private int? _inscribiendoId;
+    private bool _busy;
+    private bool _cargado;
+    private string? _error;
+    private string? _ok;
+
+    private IReadOnlyList<CarreraOpcion> CarrerasDisponibles => _inscripcionesCarrera
+        .Select(ic => new CarreraOpcion(ic.IdCarrera, ic.CarreraNombre))
+        .DistinctBy(c => c.Id)
+        .OrderBy(c => c.Nombre)
+        .ToList();
+
+    private IReadOnlyList<PeriodoOpcion> PeriodosDisponibles => _periodos
+        .Where(p => p.InscripcionComisionesAbierta)
+        .OrderByDescending(p => p.Anio)
+        .ThenBy(p => p.Tipo)
+        .Select(p => new PeriodoOpcion(p.Id, $"{p.Anio} · {EnumTextos.De(p.Tipo)}"))
+        .ToList();
+
+    private IReadOnlyList<OfertaCursada> Filtradas
+    {
+        get
+        {
+            var texto = (_texto ?? string.Empty).Trim();
+            return _ofertas
+                .Where(o => _carreraFiltro == 0 || o.IdCarrera == _carreraFiltro)
+                .Where(o => _periodoFiltro == 0 || o.IdPeriodo == _periodoFiltro)
+                .Where(o => texto.Length == 0
+                            || o.MateriaNombre.Contains(texto, StringComparison.OrdinalIgnoreCase)
+                            || o.ComisionCodigo.Contains(texto, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(o => o.CarreraNombre)
+                .ThenBy(o => o.MateriaNombre)
+                .ThenBy(o => o.ComisionCodigo)
+                .ToList();
+        }
+    }
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            var inscripcionesTask = InscripcionesCarreraApi.GetAllAsync(null, null, _cts.Token);
+            var cursadasTask = InscripcionesComisionApi.GetAllAsync(null, null, _cts.Token);
+            var periodosTask = PeriodosApi.GetAllAsync(_cts.Token);
+            var materiasTask = MateriasApi.GetAllAsync(null, _cts.Token);
+            var comisionesTask = ComisionesApi.GetAllAsync(null, null, _cts.Token);
+
+            await Task.WhenAll(inscripcionesTask, cursadasTask, periodosTask, materiasTask, comisionesTask);
+
+            _inscripcionesCarrera = (await inscripcionesTask)
+                .Where(ic => ic.Estado == EstadoInscripcionCarrera.Activa)
+                .ToList();
+            _cursadas = await cursadasTask;
+            _periodos = await periodosTask;
+            _materias = await materiasTask;
+            _comisiones = await comisionesTask;
+
+            ConstruirOfertas();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            _cargado = true;
+        }
+    }
+
+    private void ConstruirOfertas()
+    {
+        var periodosAbiertos = _periodos
+            .Where(p => p.InscripcionComisionesAbierta)
+            .ToDictionary(p => p.Id);
+        var materias = _materias.ToDictionary(m => m.Id);
+        var inscripcionesPorCarrera = _inscripcionesCarrera
+            .GroupBy(ic => ic.IdCarrera)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var ofertas = new List<OfertaCursada>();
+
+        foreach (var comision in _comisiones.Where(c => c.Activo))
+        {
+            if (!periodosAbiertos.TryGetValue(comision.IdPeriodo, out var periodo))
+                continue;
+
+            if (!materias.TryGetValue(comision.IdMateria, out var materia))
+                continue;
+
+            if (!inscripcionesPorCarrera.TryGetValue(materia.IdCarrera, out var inscripcion))
+                continue;
+
+            var mia = _cursadas.FirstOrDefault(c =>
+                c.IdComision == comision.Id
+                && c.Estado != EstadoInscripcionComision.Baja);
+
+            ofertas.Add(new OfertaCursada(
+                comision.Id,
+                inscripcion.Id,
+                materia.Nombre,
+                inscripcion.CarreraNombre,
+                comision.Codigo,
+                comision.Turno,
+                comision.ModalidadDictado,
+                $"{periodo.Anio} · {EnumTextos.De(periodo.Tipo)}",
+                materia.IdCarrera,
+                comision.IdPeriodo,
+                mia is not null,
+                mia?.Estado));
+        }
+
+        _ofertas = ofertas;
+    }
+
+    private async Task InscribirAsync(OfertaCursada oferta)
+    {
+        _busy = true;
+        _inscribiendoId = oferta.IdComision;
+        _error = null;
+        _ok = null;
+
+        try
+        {
+            var dto = await InscripcionesComisionApi.CreateAsync(
+                new CrearInscripcionComisionRequest(oferta.IdInscripcionCarrera, oferta.IdComision),
+                _cts.Token);
+
+            _ok = dto.Estado == EstadoInscripcionComision.EnEspera
+                ? $"La comisión {oferta.ComisionCodigo} está completa: quedaste en lista de espera."
+                : $"Te inscribiste en {oferta.MateriaNombre} ({oferta.ComisionCodigo}).";
+
+            await CargarAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _inscribiendoId = null;
+            _busy = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+
+    private sealed record OfertaCursada(
+        int IdComision,
+        int IdInscripcionCarrera,
+        string MateriaNombre,
+        string CarreraNombre,
+        string ComisionCodigo,
+        Turno Turno,
+        ModalidadDictado Modalidad,
+        string PeriodoNombre,
+        int IdCarrera,
+        int IdPeriodo,
+        bool YaInscripto,
+        EstadoInscripcionComision? MiEstado);
+
+    private sealed record PeriodoOpcion(int Id, string Nombre);
+
+    private sealed record CarreraOpcion(int Id, string Nombre);
+}

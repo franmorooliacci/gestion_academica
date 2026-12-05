@@ -1,0 +1,206 @@
+@page "/alumno"
+@attribute [Authorize(Roles = AppRoles.Alumno)]
+@implements IDisposable
+@inject ICuentaApi CuentaApi
+
+<PageTitle>Estado académico · Gestión Académica</PageTitle>
+
+<PageHeader Title="Estado académico"
+            Subtitle="Resumen de tu situación como alumno, calculado por la API con las reglas de la institución." />
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+  <FluentMessageBar Intent="MessageIntent.Error" Title="No se pudo cargar el estado académico" AllowDismiss="false">
+    @_error
+  </FluentMessageBar>
+}
+
+@if (_busy && _estado is null)
+{
+  <div class="ga-loading"><FluentProgressRing /></div>
+}
+else if (_estado is not null)
+{
+  <div class="ga-summary-grid">
+    <div class="ga-summary-card">
+      <span>Carreras activas</span>
+      <strong>@_estado.Resumen.InscripcionesActivas</strong>
+    </div>
+    <div class="ga-summary-card">
+      <span>Materias regularizadas</span>
+      <strong>@_estado.Resumen.MateriasRegularizadas</strong>
+    </div>
+    <div class="ga-summary-card">
+      <span>Materias aprobadas</span>
+      <strong>@_estado.Resumen.MateriasAprobadas</strong>
+    </div>
+    <div class="ga-summary-card">
+      <span>Finales aprobados</span>
+      <strong>@_estado.Resumen.FinalesAprobados</strong>
+    </div>
+    <div class="ga-summary-card">
+      <span>Promedio de aprobadas</span>
+      <strong>@UiFormat.Nota(_estado.Resumen.PromedioAprobadas)</strong>
+    </div>
+  </div>
+
+  <section class="ga-section">
+    <div class="ga-section-title">
+      <h2>Inscripciones a carrera</h2>
+      <FluentButton Appearance="Appearance.Stealth" OnClick="CargarAsync" Disabled="_busy">
+        Actualizar
+      </FluentButton>
+    </div>
+
+    <div class="ga-grid-wrap">
+      @if (_estado.InscripcionesCarrera.Count == 0)
+      {
+        <div class="ga-empty">
+          <h3>Sin carreras registradas</h3>
+          <p>Cuando tengas una inscripción a carrera vas a verla acá.</p>
+        </div>
+      }
+      else
+      {
+        <FluentDataGrid Items="@_inscripcionesPage.Of(_estado.InscripcionesCarrera).AsQueryable()"
+                        GridTemplateColumns="1.5fr 1fr 1fr 1fr">
+          <PropertyColumn Title="Carrera" Property="@(x => x.CarreraNombre)" />
+          <PropertyColumn Title="Inscripción" Property="@(x => UiFormat.Fecha(x.FechaInscripcion))" />
+          <TemplateColumn Title="Última reinscripción">
+            @(context.AnioUltimaReinscripcion?.ToString() ?? "—")
+          </TemplateColumn>
+          <TemplateColumn Title="Estado">
+            <span class="@UiFormat.BadgeClass(context.Estado)">@EnumTextos.De(context.Estado)</span>
+          </TemplateColumn>
+        </FluentDataGrid>
+        <Pager Total="@_estado.InscripcionesCarrera.Count"
+               Page="@_inscripcionesPage.Page"
+               PageSize="@_inscripcionesPage.PageSize"
+               PageSizes="@_inscripcionesPage.PageSizes"
+               PageChanged="p => _inscripcionesPage.Page = p"
+               PageSizeChanged="s => _inscripcionesPage.ChangeSize(s)" />
+      }
+    </div>
+  </section>
+
+  <section class="ga-section">
+    <div class="ga-section-title">
+      <h2>Cursadas</h2>
+    </div>
+
+    <div class="ga-grid-wrap">
+      @if (_estado.Cursadas.Count == 0)
+      {
+        <div class="ga-empty">
+          <h3>Sin cursadas registradas</h3>
+          <p>Inscribite a una comisión para empezar a construir tu historial.</p>
+        </div>
+      }
+      else
+      {
+        <FluentDataGrid Items="@_cursadasPage.Of(_estado.Cursadas).AsQueryable()"
+                        GridTemplateColumns="1.6fr 1fr 1fr 1fr 1fr">
+          <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
+          <PropertyColumn Title="Comisión" Property="@(x => x.ComisionCodigo)" />
+          <PropertyColumn Title="Carrera" Property="@(x => x.CarreraNombre)" />
+          <TemplateColumn Title="Estado">
+            <span class="@UiFormat.BadgeClass(context.Estado)">@EnumTextos.De(context.Estado)</span>
+          </TemplateColumn>
+          <TemplateColumn Title="Condición">
+            @if (context.Condicion is null)
+              {
+                <span class="ga-caption">Sin cargar</span>
+              }
+              else
+              {
+                <span class="@UiFormat.BadgeClass(context.Condicion)">@EnumTextos.De(context.Condicion)</span>
+              }
+          </TemplateColumn>
+        </FluentDataGrid>
+        <Pager Total="@_estado.Cursadas.Count"
+               Page="@_cursadasPage.Page"
+               PageSize="@_cursadasPage.PageSize"
+               PageSizes="@_cursadasPage.PageSizes"
+               PageChanged="p => _cursadasPage.Page = p"
+               PageSizeChanged="s => _cursadasPage.ChangeSize(s)" />
+      }
+    </div>
+  </section>
+
+  <section class="ga-section">
+    <div class="ga-section-title">
+      <h2>Notas de finales</h2>
+    </div>
+
+    <div class="ga-grid-wrap">
+      @if (_estado.Notas.Count == 0)
+      {
+        <div class="ga-empty">
+          <h3>Sin finales rendidos</h3>
+          <p>Las notas de tus mesas de examen van a aparecer en esta sección.</p>
+        </div>
+      }
+      else
+      {
+        <FluentDataGrid Items="@_notasPage.Of(_estado.Notas).AsQueryable()"
+                        GridTemplateColumns="1.6fr 1fr 1fr 1fr 0.7fr">
+          <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
+          <PropertyColumn Title="Carrera" Property="@(x => x.CarreraNombre)" />
+          <PropertyColumn Title="Fecha" Property="@(x => UiFormat.Fecha(x.FechaExamen))" />
+          <TemplateColumn Title="Estado">
+            <span class="@UiFormat.BadgeClass(context.Estado)">@EnumTextos.De(context.Estado)</span>
+          </TemplateColumn>
+          <PropertyColumn Title="Nota" Property="@(x => UiFormat.Nota(x.Nota))" />
+        </FluentDataGrid>
+        <Pager Total="@_estado.Notas.Count"
+               Page="@_notasPage.Page"
+               PageSize="@_notasPage.PageSize"
+               PageSizes="@_notasPage.PageSizes"
+               PageChanged="p => _notasPage.Page = p"
+               PageSizeChanged="s => _notasPage.ChangeSize(s)" />
+      }
+    </div>
+  </section>
+}
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+    private readonly PagerState _inscripcionesPage = new();
+    private readonly PagerState _cursadasPage = new();
+    private readonly PagerState _notasPage = new();
+
+    private EstadoAcademicoDto? _estado;
+    private string? _error;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            _estado = await CuentaApi.GetEstadoAcademicoAsync(_cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // La página se cerró.
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

@@ -1,0 +1,236 @@
+@page "/alumno/certificados"
+@attribute [Authorize(Roles = AppRoles.Alumno)]
+@implements IDisposable
+@inject ICertificadosApi CertificadosApi
+@inject IInscripcionesCarreraApi InscripcionesCarreraApi
+@inject IJSRuntime Js
+
+<PageTitle>Certificados · Gestión Académica</PageTitle>
+
+<PageHeader Title="Certificados"
+            Subtitle="Solicitá tus documentos académicos y descargá los PDF emitidos." />
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+  <FluentMessageBar Intent="MessageIntent.Error" Title="No se pudo completar la operación" AllowDismiss="false">
+    @_error
+  </FluentMessageBar>
+}
+
+@if (!string.IsNullOrWhiteSpace(_ok))
+{
+  <FluentMessageBar Intent="MessageIntent.Success" Title="Listo" AllowDismiss="false">
+    @_ok
+  </FluentMessageBar>
+}
+
+@if (_busy && !_cargado)
+{
+  <div class="ga-loading"><FluentProgressRing /></div>
+}
+else
+{
+  <section class="ga-card-surface ga-section">
+    <h2>Solicitar un certificado</h2>
+
+    @if (_inscripcionesCarrera.Count == 0)
+    {
+      <div class="ga-warning-box">
+        No tenés una inscripción a carrera registrada. El certificado se emite sobre un expediente existente.
+      </div>
+    }
+    else
+    {
+      <div class="ga-form-grid">
+        <div class="ga-field">
+          <label for="cert-carrera">Carrera</label>
+          <select id="cert-carrera" @bind="_idInscripcionCarrera">
+            @foreach (var inscripcion in _inscripcionesCarrera)
+            {
+              <option value="@inscripcion.Id">@inscripcion.CarreraNombre</option>
+            }
+          </select>
+        </div>
+        <div class="ga-field">
+          <label for="cert-tipo">Tipo</label>
+          <select id="cert-tipo" @bind="_tipo">
+            <option value="@TipoCertificado.Analitico">Analítico</option>
+            <option value="@TipoCertificado.ConstanciaInscripcion">Constancia de inscripción</option>
+            <option value="@TipoCertificado.AlumnoRegular">Alumno regular</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="ga-form-actions">
+        <FluentButton Appearance="Appearance.Accent"
+                      Disabled="@(_generando || _idInscripcionCarrera == 0)"
+                      OnClick="GenerarAsync">
+          @(_generando ? "Generando..." : "Generar certificado")
+        </FluentButton>
+      </div>
+    }
+  </section>
+
+  <div class="ga-grid-wrap">
+    @if (_certificados.Count == 0)
+    {
+      <div class="ga-empty">
+        <h3>Sin certificados emitidos</h3>
+        <p>Generá tu primer certificado con el formulario de arriba.</p>
+      </div>
+    }
+    else
+    {
+      <FluentDataGrid Items="@_pager.Of(_certificados).AsQueryable()"
+                      GridTemplateColumns="1.2fr 1.5fr 1fr 1.2fr 0.8fr 1fr">
+        <PropertyColumn Title="Tipo" Property="@(x => EnumTextos.De(x.Tipo))" />
+        <PropertyColumn Title="Carrera" Property="@(x => x.CarreraNombre)" />
+        <PropertyColumn Title="Generado" Property="@(x => UiFormat.FechaHora(x.FechaGeneracion))" />
+        <PropertyColumn Title="Código" Property="@(x => x.CodigoValidacion)" />
+        <TemplateColumn Title="Archivo">
+          @if (context.TieneArchivo)
+          {
+            <span class="ga-badge ga-badge-success">Disponible</span>
+          }
+          else
+          {
+            <span class="ga-badge ga-badge-warning">Sin archivo</span>
+          }
+        </TemplateColumn>
+        <TemplateColumn Title="Acción">
+          <FluentButton Appearance="Appearance.Stealth"
+                        Disabled="@(_descargandoId is not null || !context.TieneArchivo)"
+                        OnClick="() => DescargarAsync(context)">
+            Descargar PDF
+          </FluentButton>
+        </TemplateColumn>
+      </FluentDataGrid>
+      <Pager Total="@_certificados.Count"
+             Page="@_pager.Page"
+             PageSize="@_pager.PageSize"
+             PageSizes="@_pager.PageSizes"
+             PageChanged="p => _pager.Page = p"
+             PageSizeChanged="s => _pager.ChangeSize(s)" />
+    }
+  </div>
+}
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+    private readonly PagerState _pager = new();
+
+    private List<CertificadoDto> _certificados = [];
+    private List<InscripcionCarreraDto> _inscripcionesCarrera = [];
+    private int _idInscripcionCarrera;
+    private TipoCertificado _tipo = TipoCertificado.Analitico;
+    private bool _busy;
+    private bool _cargado;
+    private bool _generando;
+    private int? _descargandoId;
+    private string? _error;
+    private string? _ok;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            var certificadosTask = CertificadosApi.GetAllAsync(null, _cts.Token);
+            var inscripcionesTask = InscripcionesCarreraApi.GetAllAsync(null, null, _cts.Token);
+
+            await Task.WhenAll(certificadosTask, inscripcionesTask);
+
+            _certificados = await certificadosTask;
+            _inscripcionesCarrera = (await inscripcionesTask)
+                .Where(ic => ic.Estado != EstadoInscripcionCarrera.Inactiva)
+                .ToList();
+
+            if (_idInscripcionCarrera == 0 && _inscripcionesCarrera.Count > 0)
+                _idInscripcionCarrera = _inscripcionesCarrera[0].Id;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            _cargado = true;
+        }
+    }
+
+    private async Task GenerarAsync()
+    {
+        _generando = true;
+        _error = null;
+        _ok = null;
+
+        try
+        {
+            var dto = await CertificadosApi.GenerarAsync(
+                new GenerarCertificadoRequest(_idInscripcionCarrera, _tipo),
+                _cts.Token);
+
+            _ok = $"El certificado de {EnumTextos.De(dto.Tipo).ToLowerInvariant()} se generó correctamente.";
+            await CargarAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _generando = false;
+        }
+    }
+
+    private async Task DescargarAsync(CertificadoDto certificado)
+    {
+        _descargandoId = certificado.Id;
+        _error = null;
+
+        try
+        {
+            var archivo = await CertificadosApi.DescargarAsync(certificado.Id, _cts.Token);
+            var base64 = Convert.ToBase64String(archivo.Contenido);
+            await Js.InvokeVoidAsync(
+                "gaDownload.saveFile",
+                archivo.NombreArchivo,
+                archivo.ContentType,
+                base64);
+
+            _ok = "La descarga del certificado comenzó.";
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (JSException)
+        {
+            _error = "El navegador no pudo iniciar la descarga del archivo.";
+        }
+        finally
+        {
+            _descargandoId = null;
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

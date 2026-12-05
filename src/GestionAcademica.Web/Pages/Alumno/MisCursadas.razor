@@ -1,0 +1,237 @@
+@page "/alumno/mis-cursadas"
+@attribute [Authorize(Roles = AppRoles.Alumno)]
+@implements IDisposable
+@inject IInscripcionesComisionApi InscripcionesApi
+
+<PageTitle>Mis cursadas · Gestión Académica</PageTitle>
+
+<PageHeader Title="Mis cursadas"
+            Subtitle="Inscripciones vigentes, en lista de espera y bajas de tu expediente." />
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+  <FluentMessageBar Intent="MessageIntent.Error" Title="No se pudo completar la operación" AllowDismiss="false">
+    @_error
+  </FluentMessageBar>
+}
+
+@if (!string.IsNullOrWhiteSpace(_ok))
+{
+  <FluentMessageBar Intent="MessageIntent.Success" Title="Listo" AllowDismiss="false">
+    @_ok
+  </FluentMessageBar>
+}
+
+@if (_busy && !_cargado)
+{
+  <div class="ga-loading"><FluentProgressRing /></div>
+}
+else
+{
+  <div class="ga-grid-wrap">
+    <div class="ga-grid-toolbar">
+      <div class="ga-filters">
+        <div class="ga-field">
+          <label for="filtro-mis-cursadas">Buscar</label>
+          <input id="filtro-mis-cursadas" class="ga-control" placeholder="Materia o comisión"
+                 @bind="_texto" @bind:event="oninput" />
+        </div>
+        <div class="ga-field">
+          <label for="filtro-estado-cursadas">Estado</label>
+          <select id="filtro-estado-cursadas" @bind="_estadoFiltro">
+            <option value="0">Todos</option>
+            <option value="1">Inscripto</option>
+            <option value="2">En espera</option>
+            <option value="3">Baja</option>
+          </select>
+        </div>
+        <div class="ga-field">
+          <label for="filtro-condicion-cursadas">Condición</label>
+          <select id="filtro-condicion-cursadas" @bind="_condicionFiltro">
+            <option value="0">Todas</option>
+            <option value="1">Regular</option>
+            <option value="2">Libre</option>
+          </select>
+        </div>
+      </div>
+      <div class="ga-toolbar-actions">
+        <FluentButton Appearance="Appearance.Stealth" OnClick="CargarAsync" Disabled="_busy">
+          Actualizar
+        </FluentButton>
+      </div>
+    </div>
+
+    @if (Filtradas.Count == 0)
+    {
+      <div class="ga-empty">
+        <h3>Sin cursadas para mostrar</h3>
+        <p>Anotate en una comisión desde "Inscripción a cursadas" o ajustá los filtros.</p>
+      </div>
+    }
+    else
+    {
+      <FluentDataGrid Items="@_pager.Of(Filtradas).AsQueryable()"
+                      GridTemplateColumns="1.6fr 0.8fr 1.2fr 1fr 1fr 1fr 1.6fr">
+        <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
+        <PropertyColumn Title="Comisión" Property="@(x => x.ComisionCodigo)" />
+        <PropertyColumn Title="Carrera" Property="@(x => x.CarreraNombre)" />
+        <TemplateColumn Title="Estado">
+          <span class="@UiFormat.BadgeClass(context.Estado)">@EnumTextos.De(context.Estado)</span>
+        </TemplateColumn>
+        <TemplateColumn Title="Condición">
+          @if (context.Condicion is null)
+          {
+            <span class="ga-caption">Sin cargar</span>
+          }
+          else
+          {
+            <span class="@UiFormat.BadgeClass(context.Condicion)">@EnumTextos.De(context.Condicion)</span>
+          }
+        </TemplateColumn>
+        <PropertyColumn Title="Inscripción" Property="@(x => UiFormat.Fecha(x.FechaInscripcion))" />
+        <TemplateColumn Title="Acción">
+          @if (context.Estado == EstadoInscripcionComision.Baja)
+          {
+            <span class="ga-caption">Baja registrada</span>
+          }
+          else if (_confirmandoId == context.Id)
+          {
+            <div class="ga-actions-cell">
+              <FluentButton Appearance="Appearance.Accent"
+                            Disabled="_busy"
+                            OnClick="() => ConfirmarBajaAsync(context)">
+                Confirmar baja
+              </FluentButton>
+              <FluentButton Appearance="Appearance.Stealth" OnClick="CancelarConfirmacion">
+                Cancelar
+              </FluentButton>
+            </div>
+          }
+          else
+          {
+            <FluentButton Appearance="Appearance.Outline"
+                          Disabled="_busy"
+                          OnClick="() => PedirConfirmacion(context.Id)">
+              Dar de baja
+            </FluentButton>
+          }
+        </TemplateColumn>
+      </FluentDataGrid>
+      <Pager Total="@Filtradas.Count"
+             Page="@_pager.Page"
+             PageSize="@_pager.PageSize"
+             PageSizes="@_pager.PageSizes"
+             PageChanged="p => _pager.Page = p"
+             PageSizeChanged="s => _pager.ChangeSize(s)" />
+    }
+  </div>
+}
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+    private readonly PagerState _pager = new();
+
+    private List<InscripcionComisionDto> _cursadas = [];
+    private string? _texto;
+    private int _estadoFiltro;
+    private int _condicionFiltro;
+    private int? _confirmandoId;
+    private bool _busy;
+    private bool _cargado;
+    private string? _error;
+    private string? _ok;
+
+    private IReadOnlyList<InscripcionComisionDto> Filtradas
+    {
+        get
+        {
+            var texto = (_texto ?? string.Empty).Trim();
+
+            return _cursadas
+                .Where(c => _estadoFiltro switch
+                {
+                    1 => c.Estado == EstadoInscripcionComision.Inscripto,
+                    2 => c.Estado == EstadoInscripcionComision.EnEspera,
+                    3 => c.Estado == EstadoInscripcionComision.Baja,
+                    _ => true,
+                })
+                .Where(c => _condicionFiltro switch
+                {
+                    1 => c.Condicion == CondicionCursada.Regular,
+                    2 => c.Condicion == CondicionCursada.Libre,
+                    _ => true,
+                })
+                .Where(c => texto.Length == 0
+                            || c.MateriaNombre.Contains(texto, StringComparison.OrdinalIgnoreCase)
+                            || c.ComisionCodigo.Contains(texto, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(c => c.FechaInscripcion)
+                .ToList();
+        }
+    }
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            _cursadas = await InscripcionesApi.GetAllAsync(null, null, _cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            _cargado = true;
+        }
+    }
+
+    private void PedirConfirmacion(int id)
+    {
+        _error = null;
+        _ok = null;
+        _confirmandoId = id;
+    }
+
+    private void CancelarConfirmacion() => _confirmandoId = null;
+
+    private async Task ConfirmarBajaAsync(InscripcionComisionDto cursada)
+    {
+        _busy = true;
+        _error = null;
+        _ok = null;
+
+        try
+        {
+            await InscripcionesApi.DarDeBajaAsync(cursada.Id, _cts.Token);
+            _confirmandoId = null;
+            _ok = $"Te diste de baja de {cursada.MateriaNombre} ({cursada.ComisionCodigo}).";
+            await CargarAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}
