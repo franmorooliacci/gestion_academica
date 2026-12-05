@@ -29,7 +29,6 @@ builder.Services.AddHttpClient<IAuthApi, AuthApi>(client => client.BaseAddress =
 
 AddAuthenticatedApi<ISessionApi, SessionApi>(builder.Services, apiUri);
 AddAuthenticatedApi<ICuentaApi, CuentaApi>(builder.Services, apiUri);
-AddAuthenticatedApi<ICarrerasApi, CarrerasApi>(builder.Services, apiUri);
 AddAuthenticatedApi<IMateriasApi, MateriasApi>(builder.Services, apiUri);
 AddAuthenticatedApi<IPeriodosApi, PeriodosApi>(builder.Services, apiUri);
 AddAuthenticatedApi<IComisionesApi, ComisionesApi>(builder.Services, apiUri);
