@@ -5,7 +5,7 @@ Sistema de gestión académica. Backend unificado (ASP.NET Core Web API) + clien
 > Fuente de arquitectura: `docs/Arquitectura Seminario.docx` (Clean Architecture, API-first).
 > El nombre del proyecto/solución es **GestionAcademica** (no `SistemaAcademico` ni `Academic`).
 
-> **Estado (2026-11-14)**: **Fase 1 completa** (hitos 1.1 a 1.7). **Fase 2 completa** (hitos 2.1 a 2.5). El escritorio cubre toda la operación administrativa: personas/roles, inscripciones a carrera, carreras, materias + correlatividades, períodos (apertura de ventanas), comisiones (cupo/lista de espera), asignaciones docentes, mesas de examen, consulta de inscripciones y actas, contexto de sesión con carrera activa, refresh de token y tema oscuro. Incluye un **seed SQL de demostración** (`database/seed_demo.sql`) con tres carreras de IT, materias, comisiones, docentes, alumnos, inscripciones y actas. No quedan hitos pendientes de Fase 2; el próximo objetivo es la **Fase 3 (web)**, fuera del alcance actual.
+> **Estado (2026-11-14)**: **Fase 1 completa** (hitos 1.1 a 1.7). **Fase 2 completa** (hitos 2.1 a 2.5). El escritorio cubre toda la operación administrativa: personas/roles, inscripciones a carrera, carreras, materias + correlatividades, períodos (apertura de ventanas), comisiones (cupo/lista de espera), asignaciones docentes, mesas de examen, consulta de inscripciones y actas, contexto de sesión con carrera activa, refresh de token y tema oscuro. Incluye un **seed SQL de demostración** (`database/seed_demo.sql`) con tres carreras de IT, materias, comisiones, docentes, alumnos, inscripciones y actas. No quedan hitos pendientes de Fase 2. La **Fase 3 (web)** está planificada en la sección 7 (hitos 3.1 a 3.5) y es el próximo objetivo.
 
 ---
 
@@ -25,7 +25,7 @@ Sistema de gestión académica. Backend unificado (ASP.NET Core Web API) + clien
 | Certificados | **QuestPDF + QRCoder**: PDFs en carpeta local protegida, validación pública por QR |
 | Tests | **xUnit**: unitarios de lógica pura + integración contra MySQL real en base aislada `gestion_academica_test` |
 | Alcance backend (fase 1) | Todos los módulos (entregados por hitos) |
-| Web (Blazor) | **Fase 3 futura** — fuera de este plan |
+| Web (Blazor) | **Blazor WASM standalone** + **Fluent UI Blazor** (mismo Fluent 2 / Windows 11 que el escritorio) |
 
 ---
 
@@ -101,6 +101,11 @@ src/
     Themes/                           # Tokens claros/oscuros y estilos compartidos
     Converters/                       # Converters de presentación (enums, visibilidad, roles)
     Behaviors/  Controls/             # DataGridRowActions y controles reutilizables (KeyCap)
+  GestionAcademica.Web/               # Portal web de alumnos/profesores (fase 3)
+    Layout/                           # MainLayout (shell: nav + barra de estado) y LoginLayout
+    Pages/                            # Login, Cuenta/*, Alumno/*, Profesor/*
+    Services/                         # SessionService, AuthStateProvider, clientes tipados de la API
+    DesignTokens/                     # tokens Fluent (acento, capas, tipografía, espaciado)
 tests/
   GestionAcademica.UnitTests/         # Correlatividades, cupos y JWT (sin BD)
   GestionAcademica.IntegrationTests/  # MySQL real: concurrencia de cupos (base gestion_academica_test)
@@ -117,6 +122,7 @@ database/
 | Infrastructure | Pomelo.EntityFrameworkCore.MySql 9.0.0, Microsoft.EntityFrameworkCore.Design 9.0.0, EFCore.NamingConventions 9.0.0, BCrypt.Net-Next 4.0.3, System.IdentityModel.Tokens.Jwt 8.23.0, MySqlConnector 2.6.2, QuestPDF 2026.9.1, QRCoder 1.8.1 |
 | Api | Swashbuckle.AspNetCore 6.9.0, Microsoft.AspNetCore.Authentication.JwtBearer 10.0.14 |
 | Desktop | CommunityToolkit.Mvvm, Microsoft.Extensions.DependencyInjection, Microsoft.Extensions.Http |
+| Web | Microsoft.FluentUI.AspNetCore.Components, Microsoft.AspNetCore.Components.WebAssembly, Microsoft.Extensions.Http |
 | Shared.Contracts | (solo enums/DTOs/serialización, sin dependencias externas) |
 | UnitTests | xunit 2.9.3, xunit.runner.visualstudio 3.1.5, Microsoft.NET.Test.Sdk 18.11.0 |
 | IntegrationTests | xunit 2.9.3, xunit.runner.visualstudio 3.1.5, Microsoft.NET.Test.Sdk 18.11.0, MySqlConnector 2.6.2 |
@@ -233,9 +239,130 @@ database/
 
 ---
 
-## 7. FASE 3 — Web (futura, fuera de alcance actual)
+## 7. FASE 3 — Portal web (alumnos y profesores)
 
-- `GestionAcademica.Web` (Blazor WASM + MudBlazor) como portal de autogestión de alumnos y profesores. Reutiliza `Shared.Contracts` y la misma API.
+> **Estado**: planificada, sin implementar. Reutiliza el backend existente y agrega endpoints
+> `self` acotados (sin tablas nuevas). El portal es de **autogestión**: el alumno gestiona su
+> cursada, finales, reinscripción y certificados; el profesor gestiona sus cursadas a cargo y
+> cierra las actas de sus mesas.
+
+### Decisiones de Fase 3
+
+| Decisión | Elección |
+|---|---|
+| Modelo de Blazor | **Blazor WASM standalone** (`net10.0`): SPA en el navegador que consume la API con JWT, igual que el escritorio |
+| Librería visual | **Fluent UI Blazor** (`Microsoft.FluentUI.AspNetCore.Components`): mismo sistema de diseño Fluent 2 / Windows 11 que WPF-UI (acento `#0067C0`, claro/oscuro) |
+| Contratos | Reutiliza `GestionAcademica.Shared.Contracts` (DTOs, enums, `AppRoles`, serialización) |
+| Auth | JWT `client=web` (roles `alumno`/`profesor` + `active_role` + carreras); refresh proactivo y `switch-role` |
+| Perfil / estado académico | Endpoints `self` (`/api/cuenta/*`) en la API; DTO de estado académico **acotado** (sin asignaciones docentes) |
+
+### Alcance por rol
+
+**Común a ambos roles**
+- Login (`client=web`), `POST /api/auth/refresh`, `GET /api/auth/me`, cambio de contraseña, `switch-role` (si la persona tiene ambos roles) y cerrar sesión.
+- Catálogos de lectura: carreras, materias, períodos, comisiones y exámenes.
+- **Mi perfil** (ver/editar datos propios) y **cambio de contraseña** (espejo de `MiPerfilPage` del escritorio).
+
+**Alumno** (`active_role=alumno`)
+- **Reinscripción anual** (`POST /api/inscripciones-carrera/{id}/reinscribir`).
+- **Inscripción a cursadas**: ver comisiones abiertas, inscribirse (`POST /api/inscripciones-comision`), darse de baja (`POST .../{id}/baja`) y ver las propias (`GET /api/inscripciones-comision`).
+- **Inscripción a finales**: ver mesas (`GET /api/examenes`), inscribirse (`POST /api/examenes/{id}/inscripciones`) y ver el estado de las propias (`GET /api/examenes/{id}/inscripciones`).
+- **Certificados**: listar, generar (`analitico`/`constancia_inscripcion`/`alumno_regular`) y descargar PDF.
+- **Estado académico**: resumen propio + cursadas + notas (nuevo endpoint self).
+
+**Profesor** (`active_role=profesor`)
+- **Mis asignaciones** (`GET /api/asignaciones-docentes`, solo las propias).
+- **Cursadas a cargo**: ver inscripciones de sus comisiones (`GET /api/inscripciones-comision`) y cargar condición de cursada (`PATCH /api/inscripciones-comision/{id}/condicion`, `regular`/`libre`).
+- **Mesas de examen / actas**: ver mesas de sus materias (`GET /api/examenes`), ver el acta (`GET /api/examenes/{id}/inscripciones`) y cerrarla (`PATCH /api/examenes/{id}/acta`) con `presente`/`ausente` + nota.
+
+### Backend — endpoints `self` (sin tocar el schema)
+
+Añadir `CuentaController` (`api/cuenta`, `[Authorize]`, cualquier rol autenticado) que opera sobre `SolicitanteActual.IdPersona`:
+
+| Endpoint | Retorna | Reutiliza |
+|---|---|---|
+| `GET /api/cuenta/persona` | `PersonaDto` propio | `GetPersonaByIdQuery` con `Id = self` |
+| `PUT /api/cuenta/persona` | `PersonaDto` propio | lógica de `UpdatePersonaCommand` forzando `IdsRoles=null` y `Activo=null` + `PersonaReglas.EnsureUniquenessAsync` |
+| `GET /api/cuenta/estado-academico` | `EstadoAcademicoDto` propio | `EstadoAcademicoService` + la misma consulta de `GetPersonaPerfilQueryHandler`, acotada a self |
+
+**DTO acotado** (nuevo en `Shared.Contracts`, sin `AsignacionesDocentes`):
+
+```csharp
+public sealed record EstadoAcademicoDto(
+    EstadoAcademicoResumenDto Resumen,
+    IReadOnlyList<InscripcionCarreraDto> InscripcionesCarrera,
+    IReadOnlyList<InscripcionComisionDto> Cursadas,
+    IReadOnlyList<NotaFinalDto> Notas);
+
+public sealed record EstadoAcademicoResumenDto(
+    int InscripcionesActivas,
+    int MateriasRegularizadas,
+    int MateriasAprobadas,
+    int FinalesAprobados,
+    decimal? PromedioAprobadas);
+```
+
+Reutiliza `InscripcionCarreraDto`, `InscripcionComisionDto` y `NotaFinalDto`; el resumen se calcula con `EstadoAcademicoService` (cero lógica duplicada). El `PUT` propio no puede cambiar roles ni darse de baja a sí mismo.
+
+### Estructura del proyecto web
+
+```
+src/GestionAcademica.Web/
+  Program.cs                    # DI, HttpClient tipados, Fluent UI, auth state, base URL (Api:BaseUrl)
+  wwwroot/appsettings.json      # Api:BaseUrl (http://localhost:5125)
+  Components/                   # App.razor, Routes.razor
+  Layout/                       # MainLayout.razor (shell), LoginLayout.razor
+  Pages/Login.razor
+  Pages/Cuenta/MiPerfil.razor             # ver/editar datos + cambio de contraseña
+  Pages/Alumno/EstadoAcademico.razor      # home del alumno: resumen + cursadas + notas
+  Pages/Alumno/InscripcionCursadas.razor  # comisiones abiertas → inscribirse
+  Pages/Alumno/MisCursadas.razor          # propias + baja
+  Pages/Alumno/Examenes.razor             # mesas → inscribirse a final + mis finales
+  Pages/Alumno/Reinscripcion.razor        # reinscripción anual
+  Pages/Alumno/Certificados.razor
+  Pages/Profesor/MisAsignaciones.razor
+  Pages/Profesor/CursadasACargo.razor     # ver + cargar condición
+  Pages/Profesor/MesasExamen.razor        # ver acta + cerrar acta
+  Services/                     # SessionService, AuthStateProvider, Api clients, ApiException, ApiJson, EnumTextos
+  DesignTokens/                 # tokens Fluent (acento, capas, tipografía, espaciado)
+```
+
+### Auth y sesión (WASM)
+
+- `SessionService` + `AuthenticationStateProvider` (espejo del escritorio): JWT en memoria, `ExpiresAt`, `User` (roles + carreras + `active_role`).
+- `ApiJson.Options` (enums como string + camelCase) y `ApiException` (traducción de `ProblemDetails` → mensaje listo) idénticos a los del escritorio.
+- Refresh proactivo cuando faltan ≤2 minutos y reintento único ante `401`; retorno al login si el refresh falla (espejo de `TokenRefreshHandler`/`TokenRefreshService`).
+- `switch-role`: selector en la barra si la persona tiene `alumno` y `profesor`; cambia el token y el menú.
+- Login envía `client: "web"` (la API ya filtra roles por `RoleScope`).
+
+### Diseño — imitar el escritorio
+
+Mapear 1:1 los tokens de `Themes/` del escritorio al `FluentDesignTheme`:
+
+| Escritorio | Web (Fluent UI Blazor) |
+|---|---|
+| Acento `GA.Brush.Accent` `#0067C0` | `AccentColor` del theme |
+| `GA.Brush.Layer` `#F3F3F3` / `LayerAlt` `#FFFFFF` / `Stroke` `#E1E1E1` | colores del theme / CSS |
+| Danger `#C42B1C`, Success `#0F7B0F`, Warning `#9D5D00` | colores de estado |
+| Segoe UI Variable, escala tipográfica 12/14/20/28/40 | tipografía + estilos propios |
+| Radios 4/8, espaciado 4 px, control 32/40 | variables CSS |
+| `NavigationView` izquierdo (220 px) + barra de estado | `FluentNavMenu` + barra de estado |
+| Grillas densas (row 32), filtros, contador, vacío, `ProgressRing`, paginación | `FluentDataGrid` + `FluentProgressRing` + paginador |
+| `InfoBar` (errores) | `FluentMessageBar` |
+| Editor lateral + `Cancelar`/`Guardar` | `FluentDialog` + confirmación destructiva |
+| Tema claro/oscuro en caliente | toggle del `FluentDesignTheme` |
+
+Menú en orden por dependencia, sin secciones, con **Mi perfil** y **Cerrar sesión** en la barra de estado (igual que el escritorio). Ítems no implementados visibles pero deshabilitados.
+
+### Hitos
+
+- **Hito 3.1 — Esqueleto**: proyecto WASM + Fluent UI + DI + login (`client=web`) + shell/nav + tema claro/oscuro + refresh + `switch-role`.
+- **Hito 3.2 — Backend `self`**: `CuentaController` + `EstadoAcademicoDto` + tests (unitarios e integración de titularidad).
+- **Hito 3.3 — Alumno**: estado académico, inscripción a cursadas (alta/baja), inscripción a finales, reinscripción y certificados.
+- **Hito 3.4 — Profesor**: mis asignaciones, cursadas a cargo (condición) y mesas/actas (cierre con notas).
+- **Hito 3.5 — Mi perfil + endurecimiento**: mi perfil (ver/editar + cambio de contraseña), estados vacíos, paginación y prueba end-to-end.
+
+**Verificación**: `dotnet build GestionAcademica.slnx` (0 warnings / 0 errores), `dotnet test GestionAcademica.slnx` en verde y prueba de humo con el alumno `atorres` / `Demo1234!` y el docente `malvarez` / `Demo1234!`.
 
 ---
 
@@ -248,6 +375,8 @@ database/
 | Desincronización de enums cliente/API | ENUMs como string en JSON + `Shared.Contracts` + (futuro) header `X-Client-Version` |
 | Certificados falsificados o acceso a PDFs ajenos | Código de validación aleatorio y único impreso en el QR; descarga autenticada con control de titularidad (403); PDFs fuera de `wwwroot`, servidos solo por la API |
 | Credenciales expuestas | Las credenciales locales de demo están versionadas a propósito; en un entorno real usar user-secrets o variables de entorno y rotar el secreto JWT. |
+| JWT en el navegador (WASM) | En memoria como el escritorio; si la UX lo pide, migrar a `ProtectedSessionStorage` (sessionStorage) documentando la excepción a "no persistir en disco" |
+| Acceso indebido a datos de otro usuario en la web | Los endpoints `self` (`/api/cuenta/*`) resuelven la identidad desde `SolicitanteActual.IdPersona`, nunca desde un parámetro; tests de titularidad (403) |
 
 ---
 
