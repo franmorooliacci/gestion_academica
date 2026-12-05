@@ -6,6 +6,7 @@ namespace GestionAcademica.Web.Services;
 public interface IExamenesApi
 {
     Task<List<ExamenDto>> GetAllAsync(int? idMateria, int? idPeriodo, CancellationToken ct);
+    Task<List<InscripcionExamenDto>> GetMisInscripcionesAsync(CancellationToken ct);
     Task<List<InscripcionExamenDto>> GetInscripcionesAsync(int idExamen, CancellationToken ct);
     Task<InscripcionExamenDto> InscribirAsync(
         int idExamen, CrearInscripcionExamenRequest request, CancellationToken ct);
@@ -22,6 +23,13 @@ public sealed class ExamenesApi(HttpClient http) : IExamenesApi
             $"api/examenes{ApiHttp.Query(("idMateria", idMateria), ("idPeriodo", idPeriodo))}", ct);
         await ApiHttp.EnsureSuccessAsync(response, ct);
         return await ApiHttp.ReadAsync<List<ExamenDto>>(response, ct);
+    }
+
+    public async Task<List<InscripcionExamenDto>> GetMisInscripcionesAsync(CancellationToken ct)
+    {
+        using var response = await http.GetAsync("api/examenes/mis-inscripciones", ct);
+        await ApiHttp.EnsureSuccessAsync(response, ct);
+        return await ApiHttp.ReadAsync<List<InscripcionExamenDto>>(response, ct);
     }
 
     public async Task<List<InscripcionExamenDto>> GetInscripcionesAsync(

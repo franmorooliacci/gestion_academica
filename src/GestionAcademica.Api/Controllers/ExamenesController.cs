@@ -27,6 +27,13 @@ public sealed class ExamenesController : ApiControllerBase
     public async Task<ActionResult<ExamenDto>> GetById(int id, CancellationToken ct)
         => Ok(await _sender.Send(new GetExamenByIdQuery(id), ct));
 
+    // Inscripciones del propio alumno a todos los finales, para mostrar el estado
+    // en la lista de mesas sin una llamada por mesa.
+    [HttpGet("mis-inscripciones")]
+    [Authorize(Policy = Policies.Alumno)]
+    public async Task<ActionResult<List<InscripcionExamenDto>>> GetMisInscripciones(CancellationToken ct)
+        => Ok(await _sender.Send(new GetInscripcionesExamenQuery(null, SolicitanteActual), ct));
+
     [HttpPost]
     [Authorize(Policy = Policies.Administrativo)]
     public async Task<ActionResult<ExamenDto>> Create([FromBody] CrearExamenRequest request, CancellationToken ct)
