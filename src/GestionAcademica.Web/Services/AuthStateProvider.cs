@@ -41,10 +41,8 @@ public sealed class AuthStateProvider : AuthenticationStateProvider, IDisposable
             new ClaimsPrincipal(new ClaimsIdentity(claims, "jwt"))));
     }
 
-    public void NotifyChanged()
+    private void OnSessionChanged(object? sender, EventArgs e)
         => NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
-
-    private void OnSessionChanged(object? sender, EventArgs e) => NotifyChanged();
 
     public void Dispose() => _session.Changed -= OnSessionChanged;
 

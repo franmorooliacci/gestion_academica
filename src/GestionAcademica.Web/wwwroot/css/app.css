@@ -5,10 +5,8 @@
   --ga-accent-subtle: #e5f1fb;
   --ga-layer: #f3f3f3;
   --ga-layer-alt: #ffffff;
-  --ga-layer-alt2: #fafafa;
   --ga-card: #ffffff;
   --ga-stroke: #e1e1e1;
-  --ga-stroke-strong: #c7c7c7;
   --ga-text: #1a1a1a;
   --ga-text-soft: #5c5c5c;
   --ga-danger: #c42b1c;
@@ -24,7 +22,6 @@
   --ga-space-32: 32px;
   --ga-radius-control: 4px;
   --ga-radius-card: 8px;
-  --ga-row: 40px;
   --ga-sidebar: 220px;
 }
 
@@ -35,10 +32,8 @@
   --ga-accent-subtle: #1f3a4d;
   --ga-layer: #202020;
   --ga-layer-alt: #272727;
-  --ga-layer-alt2: #2d2d2d;
   --ga-card: #272727;
   --ga-stroke: #3a3a3a;
-  --ga-stroke-strong: #5a5a5a;
   --ga-text: #ffffff;
   --ga-text-soft: #c7c7c7;
   --ga-danger: #ff99a4;
@@ -196,7 +191,6 @@ a {
 }
 
 .ga-statusbar-actions,
-.ga-page-actions,
 .ga-toolbar-actions {
   display: flex;
   align-items: center;
@@ -300,13 +294,6 @@ a {
 
 .ga-filters .ga-field {
   min-width: 180px;
-}
-
-.ga-counter {
-  padding: var(--ga-space-8) var(--ga-space-12);
-  border-top: 1px solid var(--ga-stroke);
-  color: var(--ga-text-soft);
-  font-size: 12px;
 }
 
 .ga-empty {
