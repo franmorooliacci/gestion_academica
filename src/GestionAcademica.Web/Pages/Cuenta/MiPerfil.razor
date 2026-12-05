@@ -1,0 +1,355 @@
+@page "/mi-perfil"
+@attribute [Authorize]
+@implements IDisposable
+@inject ICuentaApi CuentaApi
+@inject SessionService Session
+
+<PageTitle>Mi perfil · Gestión Académica</PageTitle>
+
+<PageHeader Title="Mi perfil"
+            Subtitle="Modificá tus datos personales y tu contraseña. Los roles y el estado de la cuenta los gestiona la institución." />
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+  <FluentMessageBar Intent="MessageIntent.Error" Title="No se pudo completar la operación" AllowDismiss="false">
+    @_error
+  </FluentMessageBar>
+}
+
+@if (!string.IsNullOrWhiteSpace(_ok))
+{
+  <FluentMessageBar Intent="MessageIntent.Success" Title="Listo" AllowDismiss="false">
+    @_ok
+  </FluentMessageBar>
+}
+
+@if (_busy && _persona is null)
+{
+  <div class="ga-loading"><FluentProgressRing /></div>
+}
+else if (_persona is not null)
+{
+  <div class="ga-profile-grid">
+    <section class="ga-card-surface">
+      <h2>Mis datos</h2>
+
+      <div class="ga-form-grid">
+        <div class="ga-field">
+          <label for="perfil-nombre">Nombre</label>
+          <FluentTextField id="perfil-nombre" @bind-Value="_nombre" Class="ga-control" />
+        </div>
+        <div class="ga-field">
+          <label for="perfil-apellido">Apellido</label>
+          <FluentTextField id="perfil-apellido" @bind-Value="_apellido" Class="ga-control" />
+        </div>
+        <div class="ga-field">
+          <label for="perfil-dni">DNI</label>
+          <FluentTextField id="perfil-dni" @bind-Value="_dni" Class="ga-control" />
+        </div>
+        <div class="ga-field">
+          <label for="perfil-nacimiento">Fecha de nacimiento</label>
+          <input id="perfil-nacimiento" type="date" class="ga-control" @bind="_fechaNacimiento" />
+        </div>
+        <div class="ga-field">
+          <label for="perfil-sexo">Sexo</label>
+          <select id="perfil-sexo" @bind="_sexo">
+            <option value="@Sexo.Femenino">Femenino</option>
+            <option value="@Sexo.Masculino">Masculino</option>
+            <option value="@Sexo.NoBinario">No binario</option>
+            <option value="@Sexo.Otro">Otro</option>
+            <option value="@Sexo.PrefieroNoDecir">Prefiero no decir</option>
+          </select>
+        </div>
+        <div class="ga-field">
+          <label for="perfil-telefono">Teléfono</label>
+          <FluentTextField id="perfil-telefono" @bind-Value="_telefono" Class="ga-control" />
+        </div>
+        <div class="ga-field ga-span-2">
+          <label for="perfil-domicilio">Domicilio</label>
+          <FluentTextField id="perfil-domicilio" @bind-Value="_domicilio" Class="ga-control" />
+        </div>
+        <div class="ga-field">
+          <label for="perfil-email">Email</label>
+          <FluentTextField id="perfil-email" @bind-Value="_email" Class="ga-control" />
+        </div>
+        <div class="ga-field">
+          <label for="perfil-usuario">Usuario</label>
+          <FluentTextField id="perfil-usuario" @bind-Value="_username" Class="ga-control" />
+        </div>
+      </div>
+
+      <div class="ga-form-actions">
+        <FluentButton Appearance="Appearance.Accent"
+                      Disabled="_guardando"
+                      OnClick="GuardarDatosAsync">
+          @(_guardando ? "Guardando..." : "Guardar datos")
+        </FluentButton>
+      </div>
+    </section>
+
+    <div>
+      <section class="ga-card-surface ga-section">
+        <h2>Cambiar contraseña</h2>
+
+        <div class="ga-field">
+          <label for="perfil-clave-actual">Contraseña actual</label>
+          <FluentTextField id="perfil-clave-actual"
+                           TextFieldType="TextFieldType.Password"
+                           @bind-Value="_actual"
+                           Class="ga-control" />
+        </div>
+        <div class="ga-field">
+          <label for="perfil-clave-nueva">Contraseña nueva</label>
+          <FluentTextField id="perfil-clave-nueva"
+                           TextFieldType="TextFieldType.Password"
+                           @bind-Value="_nueva"
+                           Class="ga-control" />
+          <span class="ga-caption">Mínimo 8 caracteres.</span>
+        </div>
+        <div class="ga-field">
+          <label for="perfil-clave-confirmar">Confirmar contraseña nueva</label>
+          <FluentTextField id="perfil-clave-confirmar"
+                           TextFieldType="TextFieldType.Password"
+                           @bind-Value="_confirmar"
+                           Class="ga-control" />
+        </div>
+
+        <div class="ga-form-actions">
+          <FluentButton Appearance="Appearance.Accent"
+                        Disabled="_cambiando"
+                        OnClick="CambiarContrasenaAsync">
+            @(_cambiando ? "Cambiando..." : "Cambiar contraseña")
+          </FluentButton>
+        </div>
+      </section>
+
+      <section class="ga-card-surface">
+        <h2>Mi cuenta</h2>
+        <dl class="ga-detail-list">
+          <div>
+            <dt>Usuario</dt>
+            <dd>@_persona.Username</dd>
+          </div>
+          <div>
+            <dt>Estado</dt>
+            <dd>
+              @if (_persona.Activo)
+              {
+                <span class="ga-badge ga-badge-success">Activa</span>
+              }
+              else
+              {
+                <span class="ga-badge ga-badge-danger">Inactiva</span>
+              }
+            </dd>
+          </div>
+        </dl>
+
+        <h3 class="ga-section" style="margin-top: 16px;">Roles</h3>
+        <div class="ga-toolbar-actions">
+          @foreach (var rol in _persona.Roles)
+          {
+            <span class="ga-badge ga-badge-accent">@EnumTextos.Rol(rol.Nombre)</span>
+          }
+        </div>
+
+        @if (_persona.Carreras.Count > 0)
+        {
+          <h3 class="ga-section" style="margin-top: 16px;">Carreras</h3>
+          <ul class="ga-caption">
+            @foreach (var carrera in _persona.Carreras)
+            {
+              <li>@carrera.NombreCarrera · @EnumTextos.De(carrera.Estado)</li>
+            }
+          </ul>
+        }
+      </section>
+    </div>
+  </div>
+}
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+
+    private PersonaDto? _persona;
+    private string _nombre = string.Empty;
+    private string _apellido = string.Empty;
+    private string _dni = string.Empty;
+    private string? _telefono;
+    private string? _domicilio;
+    private string _email = string.Empty;
+    private string _username = string.Empty;
+    private Sexo _sexo = Sexo.PrefieroNoDecir;
+    private DateTime _fechaNacimiento = DateTime.Today.AddYears(-18);
+    private string _actual = string.Empty;
+    private string _nueva = string.Empty;
+    private string _confirmar = string.Empty;
+    private bool _busy;
+    private bool _guardando;
+    private bool _cambiando;
+    private string? _error;
+    private string? _ok;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            var persona = await CuentaApi.GetPersonaAsync(_cts.Token);
+            Aplicar(persona);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Aplicar(PersonaDto persona)
+    {
+        _persona = persona;
+        _nombre = persona.Nombre;
+        _apellido = persona.Apellido;
+        _dni = persona.Dni;
+        _telefono = persona.Telefono;
+        _domicilio = persona.Domicilio;
+        _email = persona.Email;
+        _username = persona.Username;
+        _sexo = persona.Sexo;
+        _fechaNacimiento = persona.FechaNacimiento.ToDateTime(TimeOnly.MinValue);
+    }
+
+    private async Task GuardarDatosAsync()
+    {
+        _error = null;
+        _ok = null;
+
+        var validacion = ValidarDatos();
+        if (validacion is not null)
+        {
+            _error = validacion;
+            return;
+        }
+
+        _guardando = true;
+
+        try
+        {
+            var request = new ActualizarPersonaRequest(
+                _nombre.Trim(),
+                _apellido.Trim(),
+                _dni.Trim(),
+                _sexo,
+                DateOnly.FromDateTime(_fechaNacimiento),
+                NullIfEmpty(_telefono),
+                NullIfEmpty(_domicilio),
+                _email.Trim(),
+                _username.Trim(),
+                IdsRoles: null,
+                Activo: null);
+
+            var persona = await CuentaApi.UpdatePersonaAsync(request, _cts.Token);
+            Aplicar(persona);
+            Session.ActualizarIdentidad(
+                persona.Nombre, persona.Apellido, persona.Email, persona.Username);
+
+            _ok = "Tus datos se guardaron correctamente.";
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+
+    private async Task CambiarContrasenaAsync()
+    {
+        _error = null;
+        _ok = null;
+
+        if (string.IsNullOrWhiteSpace(_actual)
+            || string.IsNullOrWhiteSpace(_nueva)
+            || string.IsNullOrWhiteSpace(_confirmar))
+        {
+            _error = "Completá la contraseña actual, la nueva y su confirmación.";
+            return;
+        }
+
+        if (_nueva.Length < 8)
+        {
+            _error = "La contraseña nueva debe tener al menos 8 caracteres.";
+            return;
+        }
+
+        if (!string.Equals(_nueva, _confirmar, StringComparison.Ordinal))
+        {
+            _error = "La confirmación no coincide con la contraseña nueva.";
+            return;
+        }
+
+        _cambiando = true;
+
+        try
+        {
+            await CuentaApi.CambiarContrasenaAsync(
+                new CambiarContrasenaRequest(_actual, _nueva), _cts.Token);
+
+            _actual = string.Empty;
+            _nueva = string.Empty;
+            _confirmar = string.Empty;
+            _ok = "Tu contraseña se actualizó correctamente.";
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _cambiando = false;
+        }
+    }
+
+    private string? ValidarDatos()
+    {
+        if (string.IsNullOrWhiteSpace(_nombre) || string.IsNullOrWhiteSpace(_apellido))
+            return "El nombre y el apellido son obligatorios.";
+        if (string.IsNullOrWhiteSpace(_dni))
+            return "El DNI es obligatorio.";
+        if (string.IsNullOrWhiteSpace(_email) || !_email.Contains("@", StringComparison.Ordinal))
+            return "Ingresá un email válido.";
+        if (string.IsNullOrWhiteSpace(_username))
+            return "El usuario es obligatorio.";
+        if (_fechaNacimiento.Date >= DateTime.Today)
+            return "La fecha de nacimiento debe ser anterior a hoy.";
+
+        return null;
+    }
+
+    private static string? NullIfEmpty(string? value)
+        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}
