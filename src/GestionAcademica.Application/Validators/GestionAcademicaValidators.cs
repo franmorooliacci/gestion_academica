@@ -137,6 +137,20 @@ public sealed class UpdatePersonaCommandValidator : AbstractValidator<UpdatePers
     }
 }
 
+public sealed class UpdateMiPersonaCommandValidator : AbstractValidator<UpdateMiPersonaCommand>
+{
+    public UpdateMiPersonaCommandValidator()
+    {
+        RuleFor(x => x.Solicitante.IdPersona).GreaterThan(0);
+        RuleFor(x => x.Request.Nombre).NotEmpty().MaximumLength(80);
+        RuleFor(x => x.Request.Apellido).NotEmpty().MaximumLength(80);
+        RuleFor(x => x.Request.Dni).NotEmpty().MaximumLength(15);
+        RuleFor(x => x.Request.Email).NotEmpty().EmailAddress().MaximumLength(120);
+        RuleFor(x => x.Request.Username).NotEmpty().MaximumLength(60);
+        RuleFor(x => x.Request.FechaNacimiento).LessThan(DateOnly.FromDateTime(DateTime.Today));
+    }
+}
+
 public sealed class CreateAsignacionDocenteCommandValidator : AbstractValidator<CreateAsignacionDocenteCommand>
 {
     public CreateAsignacionDocenteCommandValidator()

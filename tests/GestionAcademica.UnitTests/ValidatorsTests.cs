@@ -110,6 +110,26 @@ public sealed class ValidatorsTests
     }
 
     [Fact]
+    public void Mi_perfil_valida_los_datos_personales_y_la_identidad()
+    {
+        var request = new ActualizarPersonaRequest(
+            "Ana", "Pérez", "30111222", Sexo.Femenino,
+            new DateOnly(1990, 5, 1), null, null,
+            "ana@test.local", "aperez", IdsRoles: null, Activo: null);
+
+        var validator = new UpdateMiPersonaCommandValidator();
+
+        Assert.True(validator.Validate(
+            new UpdateMiPersonaCommand(new Solicitante(1, AppRoles.Alumno), request)).IsValid);
+        Assert.False(validator.Validate(
+            new UpdateMiPersonaCommand(new Solicitante(0, AppRoles.Alumno), request)).IsValid);
+        Assert.False(validator.Validate(
+            new UpdateMiPersonaCommand(
+                new Solicitante(1, AppRoles.Alumno),
+                request with { Email = "no-es-un-email" })).IsValid);
+    }
+
+    [Fact]
     public void Switch_role_exige_un_rol_no_vacio()
     {
         var validator = new SwitchRoleCommandValidator();

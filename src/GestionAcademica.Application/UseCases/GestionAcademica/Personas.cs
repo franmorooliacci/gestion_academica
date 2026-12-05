@@ -53,6 +53,71 @@ internal static class PersonaReglas
     }
 
     /// <summary>
+    /// Actualiza los datos personales de una persona. <c>IdsRoles = null</c> y
+    /// <c>Activo = null</c> significan "no modificar roles" y "no modificar estado",
+    /// respectivamente. Lo comparten el ABM administrativo y "Mi perfil" de la web.
+    /// </summary>
+    public static async Task<PersonaDto> ActualizarAsync(
+        IApplicationDbContext db,
+        int idPersona,
+        ActualizarPersonaRequest req,
+        CancellationToken ct)
+    {
+        var persona = await db.Personas.IgnoreQueryFilters()
+            .Include(p => p.PersonaRoles).ThenInclude(pr => pr.Rol)
+            .FirstOrDefaultAsync(p => p.IdPersona == idPersona, ct)
+            ?? throw new NotFoundException($"persona {idPersona}");
+
+        // Las protecciones del rol administrativo solo se evalúan cuando el request
+        // intenta cambiar roles o dar de baja. "Mi perfil" manda ambos campos en null
+        // y no necesita resolver el rol administrativo.
+        if (req.IdsRoles is not null || req.Activo == false)
+        {
+            var idRolAdministrativo = await RolAdministrativo.GetIdAsync(db, ct);
+            var esAdministrativoActivo = persona.Activo
+                && persona.PersonaRoles.Any(pr => pr.Activo && pr.Rol?.Nombre == AppRoles.Administrativo);
+            var hayOtroAdministrativoActivo =
+                await RolAdministrativo.HayOtroActivoAsync(db, idRolAdministrativo, idPersona, ct);
+
+            if (req.IdsRoles is not null)
+            {
+                RoleAssignmentPolicy.ValidarActualizacion(
+                    esAdministrativoActivo,
+                    req.IdsRoles,
+                    hayOtroAdministrativoActivo,
+                    idRolAdministrativo);
+            }
+
+            // La baja lógica de una cuenta administrativa sigue la misma regla que el DELETE:
+            // no se puede dar de baja al último administrativo activo.
+            if (req.Activo == false)
+                RoleAssignmentPolicy.ValidarBaja(esAdministrativoActivo, hayOtroAdministrativoActivo);
+        }
+
+        await EnsureUniquenessAsync(db, req.Dni, req.Email, req.Username, idPersona, ct);
+
+        persona.Nombre = req.Nombre;
+        persona.Apellido = req.Apellido;
+        persona.Dni = req.Dni;
+        persona.Sexo = req.Sexo;
+        persona.FechaNacimiento = req.FechaNacimiento;
+        persona.Telefono = req.Telefono;
+        persona.Domicilio = req.Domicilio;
+        persona.Email = req.Email;
+        persona.Username = req.Username;
+
+        if (req.Activo is bool activo)
+            persona.Activo = activo;
+
+        await db.SaveChangesAsync(ct);
+
+        if (req.IdsRoles is not null)
+            await SyncRolesAsync(db, persona.IdPersona, req.IdsRoles, ct);
+
+        return await PersonaMapper.LoadDtoAsync(db, persona.IdPersona, ct);
+    }
+
+    /// <summary>
     /// Sincroniza los roles de la persona: activa los indicados, desactiva el resto y
     /// valida que los roles nuevos existan. <c>null</c> significa "no modificar".
     /// </summary>
@@ -111,7 +176,9 @@ public sealed class GetPersonaPerfilQueryHandler
 
     public async Task<PersonaPerfilDto> Handle(GetPersonaPerfilQuery request, CancellationToken ct)
     {
-        if (!request.Solicitante.EsAdministrativo)
+        // El personal administrativo puede consultar cualquier expediente; cada usuario
+        // puede consultar el propio (lo usa el portal web para el estado académico).
+        if (!request.Solicitante.EsAdministrativo && request.Id != request.Solicitante.IdPersona)
             throw new AccesoDenegadoException("El rol activo no tiene acceso al perfil del expediente.");
 
         var persona = await _db.Personas.IgnoreQueryFilters().AsNoTracking()
@@ -261,50 +328,8 @@ public sealed class UpdatePersonaCommandHandler : IRequestHandler<UpdatePersonaC
     private readonly IApplicationDbContext _db;
     public UpdatePersonaCommandHandler(IApplicationDbContext db) => _db = db;
 
-    public async Task<PersonaDto> Handle(UpdatePersonaCommand command, CancellationToken ct)
-    {
-        var req = command.Request;
-        var persona = await _db.Personas.IgnoreQueryFilters()
-            .Include(p => p.PersonaRoles).ThenInclude(pr => pr.Rol)
-            .FirstOrDefaultAsync(p => p.IdPersona == command.Id, ct)
-            ?? throw new NotFoundException($"persona {command.Id}");
-
-        var idRolAdministrativo = await RolAdministrativo.GetIdAsync(_db, ct);
-        var esAdministrativoActivo = persona.Activo
-            && persona.PersonaRoles.Any(pr => pr.Activo && pr.Rol?.Nombre == AppRoles.Administrativo);
-        var hayOtroAdministrativoActivo =
-            await RolAdministrativo.HayOtroActivoAsync(_db, idRolAdministrativo, command.Id, ct);
-
-        RoleAssignmentPolicy.ValidarActualizacion(
-            esAdministrativoActivo, req.IdsRoles, hayOtroAdministrativoActivo, idRolAdministrativo);
-
-        await PersonaReglas.EnsureUniquenessAsync(_db, req.Dni, req.Email, req.Username, command.Id, ct);
-
-        persona.Nombre = req.Nombre;
-        persona.Apellido = req.Apellido;
-        persona.Dni = req.Dni;
-        persona.Sexo = req.Sexo;
-        persona.FechaNacimiento = req.FechaNacimiento;
-        persona.Telefono = req.Telefono;
-        persona.Domicilio = req.Domicilio;
-        persona.Email = req.Email;
-        persona.Username = req.Username;
-
-        // La baja lógica de una cuenta administrativa sigue la misma regla que el DELETE:
-        // no se puede dar de baja al último administrativo activo.
-        if (req.Activo == false)
-            RoleAssignmentPolicy.ValidarBaja(esAdministrativoActivo, hayOtroAdministrativoActivo);
-
-        if (req.Activo is bool activo)
-            persona.Activo = activo;
-
-        await _db.SaveChangesAsync(ct);
-
-        if (req.IdsRoles is not null)
-            await PersonaReglas.SyncRolesAsync(_db, persona.IdPersona, req.IdsRoles, ct);
-
-        return await PersonaMapper.LoadDtoAsync(_db, persona.IdPersona, ct);
-    }
+    public Task<PersonaDto> Handle(UpdatePersonaCommand command, CancellationToken ct)
+        => PersonaReglas.ActualizarAsync(_db, command.Id, command.Request, ct);
 }
 
 public sealed record DeletePersonaCommand(int Id) : IRequest<Unit>;

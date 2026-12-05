@@ -156,7 +156,148 @@ public sealed class CuentaYPerfilTests
         Assert.Equal(1, perfil.Resumen.AsignacionesActivas);
     }
 
+    [Fact]
+    public async Task Actualizar_mi_persona_no_cambia_roles_ni_estado()
+    {
+        await using var db = _fixture.CreateContext();
+        await EnsureRolAsync(db, AppRoles.Administrativo);
+        var rolAlumno = await EnsureRolAsync(db, AppRoles.Alumno);
+
+        var persona = await NuevaPersonaAsync(db, "clave");
+        db.PersonasRoles.Add(new PersonaRol
+        {
+            IdPersona = persona.IdPersona,
+            IdRol = rolAlumno.IdRol,
+            Activo = true,
+        });
+        await db.SaveChangesAsync();
+
+        var handler = new UpdateMiPersonaCommandHandler(db);
+        var dto = await handler.Handle(
+            new UpdateMiPersonaCommand(
+                new Solicitante(persona.IdPersona, AppRoles.Alumno),
+                new ActualizarPersonaRequest(
+                    "Nombre editado",
+                    "Apellido editado",
+                    persona.Dni,
+                    persona.Sexo,
+                    persona.FechaNacimiento,
+                    persona.Telefono,
+                    persona.Domicilio,
+                    persona.Email,
+                    persona.Username,
+                    IdsRoles: Array.Empty<int>(),
+                    Activo: false)),
+            CancellationToken.None);
+
+        Assert.True(dto.Activo);
+        Assert.Contains(dto.Roles, r => r.Nombre == AppRoles.Alumno);
+
+        var actualizada = await db.Personas.IgnoreQueryFilters()
+            .Include(p => p.PersonaRoles)
+            .FirstAsync(p => p.IdPersona == persona.IdPersona);
+
+        Assert.True(actualizada.Activo);
+        Assert.Contains(actualizada.PersonaRoles, pr => pr.IdRol == rolAlumno.IdRol && pr.Activo);
+        Assert.Equal("Nombre editado", actualizada.Nombre);
+    }
+
+    [Fact]
+    public async Task El_estado_academico_propio_solo_incluye_mi_expediente()
+    {
+        await using var db = _fixture.CreateContext();
+        var propia = await NuevaPersonaAsync(db, "clave");
+        var ajena = await NuevaPersonaAsync(db, "clave");
+
+        await AgregarCursadaAsync(db, propia, "PROPIA");
+        await AgregarCursadaAsync(db, ajena, "AJENA");
+
+        var handler = new GetMiEstadoAcademicoQueryHandler(db);
+        var estado = await handler.Handle(
+            new GetMiEstadoAcademicoQuery(new Solicitante(propia.IdPersona, AppRoles.Alumno)),
+            CancellationToken.None);
+
+        Assert.Single(estado.InscripcionesCarrera);
+        Assert.Equal(propia.IdPersona, estado.InscripcionesCarrera[0].IdPersona);
+        Assert.Single(estado.Cursadas);
+        Assert.Equal(propia.NombreCompleto, estado.Cursadas[0].PersonaNombre);
+        Assert.Equal(1, estado.Resumen.InscripcionesActivas);
+        Assert.Equal(1, estado.Resumen.MateriasRegularizadas);
+    }
+
+    [Fact]
+    public async Task Un_alumno_no_puede_consultar_el_perfil_de_otra_persona()
+    {
+        await using var db = _fixture.CreateContext();
+        var propia = await NuevaPersonaAsync(db, "clave");
+        var ajena = await NuevaPersonaAsync(db, "clave");
+
+        var handler = new GetPersonaPerfilQueryHandler(db);
+
+        await Assert.ThrowsAsync<AccesoDenegadoException>(() => handler.Handle(
+            new GetPersonaPerfilQuery(
+                ajena.IdPersona,
+                new Solicitante(propia.IdPersona, AppRoles.Alumno)),
+            CancellationToken.None));
+
+        var perfilPropio = await handler.Handle(
+            new GetPersonaPerfilQuery(
+                propia.IdPersona,
+                new Solicitante(propia.IdPersona, AppRoles.Alumno)),
+            CancellationToken.None);
+
+        Assert.Equal(propia.IdPersona, perfilPropio.Persona.Id);
+    }
+
     // ---------- Helpers ----------
+
+    private static async Task<Rol> EnsureRolAsync(GestionAcademicaDbContext db, string nombre)
+    {
+        var rol = await db.Roles.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(r => r.Nombre == nombre);
+        if (rol is not null)
+            return rol;
+
+        rol = new Rol { Nombre = nombre, Activo = true };
+        db.Roles.Add(rol);
+        await db.SaveChangesAsync();
+        return rol;
+    }
+
+    private async Task AgregarCursadaAsync(
+        GestionAcademicaDbContext db, Persona persona, string codigo)
+    {
+        var inscripcion = new InscripcionCarrera
+        {
+            IdPersona = persona.IdPersona,
+            IdCarrera = _fixture.IdCarrera,
+            FechaInscripcion = DateTime.UtcNow,
+            Estado = EstadoInscripcionCarrera.Activa,
+        };
+        db.InscripcionesCarrera.Add(inscripcion);
+
+        var comision = new Comision
+        {
+            IdMateria = _fixture.IdMateria,
+            IdPeriodo = _fixture.IdPeriodo,
+            Codigo = codigo,
+            Turno = Turno.Maniana,
+            ModalidadDictado = ModalidadDictado.Presencial,
+            Activo = true,
+        };
+        db.Comisiones.Add(comision);
+        await db.SaveChangesAsync();
+
+        db.InscripcionesComision.Add(new InscripcionComision
+        {
+            IdInscripcionCarrera = inscripcion.IdInscripcionCarrera,
+            IdComision = comision.IdComision,
+            Estado = EstadoInscripcionComision.Inscripto,
+            Condicion = CondicionCursada.Regular,
+            FechaInscripcion = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+    }
 
     private static async Task<Persona> NuevaPersonaAsync(
         GestionAcademicaDbContext db, string password)
