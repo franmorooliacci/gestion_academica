@@ -41,8 +41,8 @@ else
         </div>
       </div>
       <div class="ga-toolbar-actions">
-        <FluentButton Appearance="Appearance.Stealth" OnClick="CargarAsync" Disabled="_busy">
-          Actualizar
+        <FluentButton Appearance="Appearance.Neutral" OnClick="CargarAsync" Disabled="_busy" Title="Actualizar">
+          <FluentIcon Value="@(new Icons.Regular.Size20.ArrowClockwise())" />
         </FluentButton>
       </div>
     </div>
@@ -91,7 +91,7 @@ else
 
 @code {
     private readonly CancellationTokenSource _cts = new();
-    private readonly PagerState _pager = new();
+    private readonly PagerState _pager = new() { PageSize = 25 };
 
     private List<AsignacionDocenteDto> _asignaciones = [];
     private string? _texto;

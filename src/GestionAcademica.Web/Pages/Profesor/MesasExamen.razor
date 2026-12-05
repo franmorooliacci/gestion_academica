@@ -49,8 +49,8 @@ else
         </div>
       </div>
       <div class="ga-toolbar-actions">
-        <FluentButton Appearance="Appearance.Stealth" OnClick="CargarAsync" Disabled="_busy">
-          Actualizar
+        <FluentButton Appearance="Appearance.Neutral" OnClick="CargarAsync" Disabled="_busy" Title="Actualizar">
+          <FluentIcon Value="@(new Icons.Regular.Size20.ArrowClockwise())" />
         </FluentButton>
       </div>
     </div>
@@ -65,7 +65,7 @@ else
     else
     {
       <FluentDataGrid Items="@_pager.Of(Filtradas).AsQueryable()"
-                      GridTemplateColumns="1.8fr 1.2fr 1.2fr 1fr 1.2fr">
+                      GridTemplateColumns="1.8fr 1.2fr 1.2fr 1fr minmax(110px, 1.2fr)">
         <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
         <PropertyColumn Title="Fecha" Property="@(x => UiFormat.FechaHora(x.Fecha))" />
         <TemplateColumn Title="Período">
@@ -73,7 +73,7 @@ else
         </TemplateColumn>
         <PropertyColumn Title="Aula" Property="@(x => x.Aula ?? "—")" />
         <TemplateColumn Title="Acción">
-          <FluentButton Appearance="Appearance.Stealth" OnClick="() => VerActaAsync(context)">
+          <FluentButton Appearance="Appearance.Neutral" OnClick="() => VerActaAsync(context)">
             Ver acta
           </FluentButton>
         </TemplateColumn>
@@ -87,25 +87,28 @@ else
     }
   </div>
 
-  @if (_seleccionado is not null)
-  {
-    <section class="ga-card-surface">
-      <div class="ga-section-title">
-        <div>
-          <h2>Acta · @_seleccionado.MateriaNombre</h2>
-          <span class="ga-caption">@UiFormat.FechaHora(_seleccionado.Fecha) · Aula @(_seleccionado.Aula ?? "a confirmar")</span>
-        </div>
-        <div class="ga-toolbar-actions">
-          @if (ActaCerrada)
-          {
-            <span class="ga-badge ga-badge-success">Acta cerrada</span>
-          }
-          else
-          {
-            <span class="ga-badge ga-badge-warning">Acta abierta</span>
-          }
-          <FluentButton Appearance="Appearance.Stealth" OnClick="CerrarActa">Cerrar</FluentButton>
-        </div>
+  <SidePanel Open="@(_seleccionado is not null)"
+             Title="@(_seleccionado is null ? string.Empty : $"Acta · {_seleccionado.MateriaNombre}")"
+             Subtitle="@SubtitleActa"
+             Width="900px"
+             OnClose="CerrarActa">
+    @if (_seleccionado is not null)
+    {
+      <div class="ga-toolbar-actions ga-section">
+        @if (ActaCerrada)
+        {
+          <span class="ga-badge ga-badge-success">Acta cerrada</span>
+        }
+        else
+        {
+          <span class="ga-badge ga-badge-warning">Acta abierta</span>
+        }
+        @if (!ActaCerrada && _acta.Count > 0)
+        {
+          <FluentButton Appearance="Appearance.Neutral" OnClick="MarcarTodosPresentes">
+            Todos presentes
+          </FluentButton>
+        }
       </div>
 
       @if (_cargandoActa)
@@ -153,13 +156,13 @@ else
           </FluentButton>
         </div>
       }
-    </section>
-  }
+    }
+  </SidePanel>
 }
 
 @code {
     private readonly CancellationTokenSource _cts = new();
-    private readonly PagerState _pager = new();
+    private readonly PagerState _pager = new() { PageSize = 25 };
 
     private List<AsignacionDocenteDto> _asignaciones = [];
     private List<ExamenDto> _examenes = [];
@@ -199,6 +202,10 @@ else
 
     private bool ActaCerrada => _acta.Count > 0
         && _acta.All(i => i.Inscripcion.Estado != EstadoInscripcionExamen.Inscripto);
+
+    private string? SubtitleActa => _seleccionado is null
+        ? null
+        : $"{UiFormat.FechaHora(_seleccionado.Fecha)} · Aula {(_seleccionado.Aula ?? "a confirmar")}";
 
     protected override Task OnInitializedAsync() => CargarAsync();
 
@@ -274,6 +281,12 @@ else
     {
         if (item.Estado == EstadoInscripcionExamen.Ausente)
             item.Nota = null;
+    }
+
+    private void MarcarTodosPresentes()
+    {
+        foreach (var item in _acta)
+            item.Estado = EstadoInscripcionExamen.Presente;
     }
 
     private async Task GuardarActaAsync()

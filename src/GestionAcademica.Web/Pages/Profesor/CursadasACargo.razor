@@ -66,8 +66,8 @@ else
         </div>
       </div>
       <div class="ga-toolbar-actions">
-        <FluentButton Appearance="Appearance.Stealth" OnClick="CargarAsync" Disabled="_busy">
-          Actualizar
+        <FluentButton Appearance="Appearance.Neutral" OnClick="CargarAsync" Disabled="_busy" Title="Actualizar">
+          <FluentIcon Value="@(new Icons.Regular.Size20.ArrowClockwise())" />
         </FluentButton>
       </div>
     </div>
@@ -82,7 +82,7 @@ else
     else
     {
       <FluentDataGrid Items="@_pager.Of(Filtradas).AsQueryable()"
-                      GridTemplateColumns="1.5fr 0.8fr 1.5fr 1fr 1fr 1fr 2fr">
+                      GridTemplateColumns="1.5fr 0.8fr 1.5fr 1fr minmax(150px, 1fr) 1fr">
         <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
         <PropertyColumn Title="Comisión" Property="@(x => x.ComisionCodigo)" />
         <PropertyColumn Title="Alumno" Property="@(x => x.PersonaNombre)" />
@@ -90,9 +90,20 @@ else
           <span class="@UiFormat.BadgeClass(context.Estado)">@EnumTextos.De(context.Estado)</span>
         </TemplateColumn>
         <TemplateColumn Title="Condición">
-          @if (context.Condicion is null)
+          @if (context.Estado == EstadoInscripcionComision.Inscripto)
           {
-            <span class="ga-caption">Sin cargar</span>
+            <select class="ga-control" aria-label="Condición de cursada"
+                    value="@(context.Condicion?.ToString() ?? string.Empty)"
+                    disabled="@_busy"
+                    @onchange="e => GuardarCondicionAsync(context, e)">
+              <option value="" disabled>Sin cargar</option>
+              <option value="@CondicionCursada.Regular">Regular</option>
+              <option value="@CondicionCursada.Libre">Libre</option>
+            </select>
+          }
+          else if (context.Condicion is null)
+          {
+            <span class="ga-caption">—</span>
           }
           else
           {
@@ -100,36 +111,6 @@ else
           }
         </TemplateColumn>
         <PropertyColumn Title="Inscripción" Property="@(x => UiFormat.Fecha(x.FechaInscripcion))" />
-        <TemplateColumn Title="Acción">
-          @if (context.Estado != EstadoInscripcionComision.Inscripto)
-          {
-            <span class="ga-caption">Solo alumnos inscriptos</span>
-          }
-          else if (_editandoId == context.Id)
-          {
-            <div class="ga-actions-cell">
-              <select @bind="_condicionEdicion" aria-label="Condición de cursada">
-                <option value="@CondicionCursada.Regular">Regular</option>
-                <option value="@CondicionCursada.Libre">Libre</option>
-              </select>
-              <FluentButton Appearance="Appearance.Accent"
-                            Disabled="_busy"
-                            OnClick="() => GuardarCondicionAsync(context)">
-                Guardar
-              </FluentButton>
-              <FluentButton Appearance="Appearance.Stealth" OnClick="CancelarEdicion">
-                Cancelar
-              </FluentButton>
-            </div>
-          }
-          else
-          {
-            <FluentButton Appearance="Appearance.Stealth"
-                          OnClick="() => EditarCondicion(context)">
-              Cargar condición
-            </FluentButton>
-          }
-        </TemplateColumn>
       </FluentDataGrid>
       <Pager Total="@Filtradas.Count"
              Page="@_pager.Page"
@@ -143,7 +124,7 @@ else
 
 @code {
     private readonly CancellationTokenSource _cts = new();
-    private readonly PagerState _pager = new();
+    private readonly PagerState _pager = new() { PageSize = 25 };
 
     private List<AsignacionDocenteDto> _asignaciones = [];
     private List<InscripcionComisionDto> _cursadas = [];
@@ -151,8 +132,6 @@ else
     private int _materiaFiltro;
     private int _estadoFiltro;
     private int _condicionFiltro;
-    private int? _editandoId;
-    private CondicionCursada _condicionEdicion = CondicionCursada.Regular;
     private bool _busy;
     private bool _cargado;
     private string? _error;
@@ -227,18 +206,14 @@ else
         }
     }
 
-    private void EditarCondicion(InscripcionComisionDto cursada)
+    private async Task GuardarCondicionAsync(InscripcionComisionDto cursada, ChangeEventArgs args)
     {
-        _error = null;
-        _ok = null;
-        _editandoId = cursada.Id;
-        _condicionEdicion = cursada.Condicion ?? CondicionCursada.Regular;
-    }
+        if (!Enum.TryParse<CondicionCursada>(args.Value?.ToString(), out var condicion))
+            return;
 
-    private void CancelarEdicion() => _editandoId = null;
+        if (cursada.Condicion == condicion)
+            return;
 
-    private async Task GuardarCondicionAsync(InscripcionComisionDto cursada)
-    {
         _busy = true;
         _error = null;
         _ok = null;
@@ -247,11 +222,10 @@ else
         {
             await InscripcionesApi.UpdateCondicionAsync(
                 cursada.Id,
-                new ActualizarCondicionRequest(_condicionEdicion),
+                new ActualizarCondicionRequest(condicion),
                 _cts.Token);
 
-            _editandoId = null;
-            _ok = $"Se cargó la condición {EnumTextos.De(_condicionEdicion).ToLowerInvariant()} para {cursada.PersonaNombre}.";
+            _ok = $"Se cargó la condición {EnumTextos.De(condicion).ToLowerInvariant()} para {cursada.PersonaNombre}.";
             await CargarAsync();
         }
         catch (OperationCanceledException)
