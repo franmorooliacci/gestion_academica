@@ -6,7 +6,7 @@
 <PageTitle>Mis cursadas · Gestión Académica</PageTitle>
 
 <PageHeader Title="Mis cursadas"
-            Subtitle="Inscripciones vigentes, en lista de espera y bajas de tu expediente." />
+            Subtitle="Inscripciones vigentes y en lista de espera de tu expediente." />
 
 @if (!string.IsNullOrWhiteSpace(_error))
 {
@@ -42,7 +42,6 @@ else
             <option value="0">Todos</option>
             <option value="1">Inscripto</option>
             <option value="2">En espera</option>
-            <option value="3">Baja</option>
           </select>
         </div>
         <div class="ga-field">
@@ -55,8 +54,8 @@ else
         </div>
       </div>
       <div class="ga-toolbar-actions">
-        <FluentButton Appearance="Appearance.Stealth" OnClick="CargarAsync" Disabled="_busy">
-          Actualizar
+        <FluentButton Appearance="Appearance.Neutral" OnClick="CargarAsync" Disabled="_busy" Title="Actualizar">
+          <FluentIcon Value="@(new Icons.Regular.Size20.ArrowClockwise())" />
         </FluentButton>
       </div>
     </div>
@@ -66,12 +65,15 @@ else
       <div class="ga-empty">
         <h3>Sin cursadas para mostrar</h3>
         <p>Anotate en una comisión desde "Inscripción a cursadas" o ajustá los filtros.</p>
+        <FluentAnchor Href="/alumno/inscripcion-cursadas" Appearance="Appearance.Accent">
+          Inscribirme a cursadas
+        </FluentAnchor>
       </div>
     }
     else
     {
       <FluentDataGrid Items="@_pager.Of(Filtradas).AsQueryable()"
-                      GridTemplateColumns="1.6fr 0.8fr 1.2fr 1fr 1fr 1fr 1.6fr">
+                      GridTemplateColumns="1.6fr 0.8fr 1.2fr 1fr 1fr 1fr minmax(190px, 1.6fr)">
         <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
         <PropertyColumn Title="Comisión" Property="@(x => x.ComisionCodigo)" />
         <PropertyColumn Title="Carrera" Property="@(x => x.CarreraNombre)" />
@@ -90,26 +92,22 @@ else
         </TemplateColumn>
         <PropertyColumn Title="Inscripción" Property="@(x => UiFormat.Fecha(x.FechaInscripcion))" />
         <TemplateColumn Title="Acción">
-          @if (context.Estado == EstadoInscripcionComision.Baja)
-          {
-            <span class="ga-caption">Baja registrada</span>
-          }
-          else if (_confirmandoId == context.Id)
+          @if (_confirmandoId == context.Id)
           {
             <div class="ga-actions-cell">
+              <FluentButton Appearance="Appearance.Neutral" OnClick="CancelarConfirmacion">
+                Cancelar
+              </FluentButton>
               <FluentButton Appearance="Appearance.Accent"
                             Disabled="_busy"
                             OnClick="() => ConfirmarBajaAsync(context)">
                 Confirmar baja
               </FluentButton>
-              <FluentButton Appearance="Appearance.Stealth" OnClick="CancelarConfirmacion">
-                Cancelar
-              </FluentButton>
             </div>
           }
           else
           {
-            <FluentButton Appearance="Appearance.Outline"
+            <FluentButton Appearance="Appearance.Neutral"
                           Disabled="_busy"
                           OnClick="() => PedirConfirmacion(context.Id)">
               Dar de baja
@@ -148,11 +146,11 @@ else
             var texto = (_texto ?? string.Empty).Trim();
 
             return _cursadas
+                .Where(c => c.Estado != EstadoInscripcionComision.Baja)
                 .Where(c => _estadoFiltro switch
                 {
                     1 => c.Estado == EstadoInscripcionComision.Inscripto,
                     2 => c.Estado == EstadoInscripcionComision.EnEspera,
-                    3 => c.Estado == EstadoInscripcionComision.Baja,
                     _ => true,
                 })
                 .Where(c => _condicionFiltro switch

@@ -8,7 +8,7 @@
 <PageTitle>Mesas de examen · Gestión Académica</PageTitle>
 
 <PageHeader Title="Mesas de examen"
-            Subtitle="Consultá las mesas disponibles y el estado de tu inscripción a finales." />
+            Subtitle="Consultá las mesas disponibles, tu estado de inscripción y anotate a un final." />
 
 @if (!string.IsNullOrWhiteSpace(_error))
 {
@@ -50,8 +50,8 @@ else
         </div>
       </div>
       <div class="ga-toolbar-actions">
-        <FluentButton Appearance="Appearance.Stealth" OnClick="CargarAsync" Disabled="_busy">
-          Actualizar
+        <FluentButton Appearance="Appearance.Neutral" OnClick="CargarAsync" Disabled="_busy" Title="Actualizar">
+          <FluentIcon Value="@(new Icons.Regular.Size20.ArrowClockwise())" />
         </FluentButton>
       </div>
     </div>
@@ -66,17 +66,38 @@ else
     else
     {
       <FluentDataGrid Items="@_pager.Of(Filtradas).AsQueryable()"
-                      GridTemplateColumns="1.7fr 1.2fr 1.2fr 1fr 1.2fr">
+                      GridTemplateColumns="1.7fr 1.2fr 1.2fr 1fr 1fr minmax(130px, 1.2fr)">
         <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
         <PropertyColumn Title="Fecha" Property="@(x => UiFormat.FechaHora(x.Fecha))" />
         <TemplateColumn Title="Período">
           @(context.PeriodoAnio is null ? "—" : $"{context.PeriodoAnio} · {EnumTextos.De(context.PeriodoTipo)}")
         </TemplateColumn>
         <PropertyColumn Title="Aula" Property="@(x => x.Aula ?? "—")" />
+        <TemplateColumn Title="Tu estado">
+          @if (MiInscripcion(context) is { } mia)
+          {
+            <span class="@UiFormat.BadgeClass(mia.Estado)">@EnumTextos.De(mia.Estado)</span>
+          }
+          else
+          {
+            <span class="ga-caption">—</span>
+          }
+        </TemplateColumn>
         <TemplateColumn Title="Acción">
-          <FluentButton Appearance="Appearance.Stealth" OnClick="() => VerMesaAsync(context)">
-            Ver mesa
-          </FluentButton>
+          @if (MiInscripcion(context) is null && PuedeInscribirse(context))
+          {
+            <FluentButton Appearance="Appearance.Accent"
+                          Disabled="_inscribiendo"
+                          OnClick="() => InscribirAsync(context)">
+              Inscribirme
+            </FluentButton>
+          }
+          else
+          {
+            <FluentButton Appearance="Appearance.Neutral" OnClick="() => VerMesa(context)">
+              Detalle
+            </FluentButton>
+          }
         </TemplateColumn>
       </FluentDataGrid>
       <Pager Total="@Filtradas.Count"
@@ -88,69 +109,63 @@ else
     }
   </div>
 
-  @if (_seleccionado is not null)
-  {
-    <section class="ga-card-surface">
-      <div class="ga-section-title">
+  <SidePanel Open="@(_seleccionado is not null)"
+             Title="@(_seleccionado?.MateriaNombre ?? string.Empty)"
+             Subtitle="@SubtitleMesa"
+             OnClose="CerrarMesa">
+    @if (_seleccionado is { } mesa)
+    {
+      <dl class="ga-detail-list ga-section">
         <div>
-          <h2>@_seleccionado.MateriaNombre</h2>
-          <span class="ga-caption">@UiFormat.FechaHora(_seleccionado.Fecha) · Aula @(_seleccionado.Aula ?? "a confirmar")</span>
+          <dt>Fecha</dt>
+          <dd>@UiFormat.FechaHora(mesa.Fecha)</dd>
         </div>
-        <div class="ga-toolbar-actions">
-          <FluentButton Appearance="Appearance.Stealth" OnClick="CerrarMesa">Cerrar</FluentButton>
+        <div>
+          <dt>Aula</dt>
+          <dd>@(mesa.Aula ?? "A confirmar")</dd>
         </div>
-      </div>
-
-      @if (_cargandoMesa)
-      {
-        <div class="ga-loading"><FluentProgressRing /></div>
-      }
-      else
-      {
-        @if (_inscripcionesMesa.Count > 0)
+        <div>
+          <dt>Período</dt>
+          <dd>@(mesa.PeriodoAnio is null ? "—" : $"{mesa.PeriodoAnio} · {EnumTextos.De(mesa.PeriodoTipo)}")</dd>
+        </div>
+        @if (MiInscripcion(mesa) is { } mia)
         {
-          var propia = _inscripcionesMesa[0];
-          <dl class="ga-detail-list ga-section">
-            <div>
-              <dt>Tu estado</dt>
-              <dd><span class="@UiFormat.BadgeClass(propia.Estado)">@EnumTextos.De(propia.Estado)</span></dd>
-            </div>
-            <div>
-              <dt>Nota</dt>
-              <dd>@UiFormat.Nota(propia.Nota)</dd>
-            </div>
-            <div>
-              <dt>Inscripción</dt>
-              <dd>@UiFormat.Fecha(propia.FechaInscripcion)</dd>
-            </div>
-          </dl>
+          <div>
+            <dt>Tu estado</dt>
+            <dd><span class="@UiFormat.BadgeClass(mia.Estado)">@EnumTextos.De(mia.Estado)</span></dd>
+          </div>
+          <div>
+            <dt>Nota</dt>
+            <dd>@UiFormat.Nota(mia.Nota)</dd>
+          </div>
+          <div>
+            <dt>Inscripción</dt>
+            <dd>@UiFormat.Fecha(mia.FechaInscripcion)</dd>
+          </div>
+        }
+      </dl>
+
+      @if (MiInscripcion(mesa) is null)
+      {
+        if (PuedeInscribirse(mesa))
+        {
+          <FluentButton Appearance="Appearance.Accent"
+                        Disabled="_inscribiendo"
+                        OnClick="() => InscribirAsync(mesa)">
+            Inscribirme a esta mesa
+          </FluentButton>
+        }
+        else if (!mesa.InscripcionFinalesAbierta)
+        {
+          <p class="ga-caption">La ventana de inscripción a finales del período está cerrada.</p>
         }
         else
         {
-          <div class="ga-warning-box ga-section">
-            Todavía no estás inscripto en esta mesa.
-          </div>
-
-          @if (!_seleccionado.InscripcionFinalesAbierta)
-          {
-            <p class="ga-caption">La ventana de inscripción a finales del período está cerrada.</p>
-          }
-          else if (InscripcionCarreraPara(_seleccionado) is null)
-          {
-            <p class="ga-caption">No tenés una inscripción a carrera activa para la materia de esta mesa.</p>
-          }
-          else
-          {
-            <FluentButton Appearance="Appearance.Accent"
-                          Disabled="_inscribiendo"
-                          OnClick="InscribirAsync">
-              Inscribirme a esta mesa
-            </FluentButton>
-          }
+          <p class="ga-caption">No tenés una inscripción a carrera activa para la materia de esta mesa.</p>
         }
       }
-    </section>
-  }
+    }
+  </SidePanel>
 }
 
 @code {
@@ -160,13 +175,12 @@ else
     private List<ExamenDto> _examenes = [];
     private List<MateriaDto> _materias = [];
     private List<InscripcionCarreraDto> _inscripcionesCarrera = [];
-    private List<InscripcionExamenDto> _inscripcionesMesa = [];
+    private List<InscripcionExamenDto> _misInscripciones = [];
     private ExamenDto? _seleccionado;
     private string? _texto;
     private int _materiaFiltro;
     private bool _busy;
     private bool _cargado;
-    private bool _cargandoMesa;
     private bool _inscribiendo;
     private string? _error;
     private string? _ok;
@@ -175,6 +189,10 @@ else
         .Where(m => _inscripcionesCarrera.Any(ic => ic.IdCarrera == m.IdCarrera))
         .OrderBy(m => m.Nombre)
         .ToList();
+
+    private string? SubtitleMesa => _seleccionado is null
+        ? null
+        : $"{UiFormat.FechaHora(_seleccionado.Fecha)} · Aula {(_seleccionado.Aula ?? "a confirmar")}";
 
     private IReadOnlyList<ExamenDto> Filtradas
     {
@@ -206,14 +224,16 @@ else
             var examenesTask = ExamenesApi.GetAllAsync(null, null, _cts.Token);
             var materiasTask = MateriasApi.GetAllAsync(null, _cts.Token);
             var inscripcionesTask = InscripcionesCarreraApi.GetAllAsync(null, null, _cts.Token);
+            var misInscripcionesTask = ExamenesApi.GetMisInscripcionesAsync(_cts.Token);
 
-            await Task.WhenAll(examenesTask, materiasTask, inscripcionesTask);
+            await Task.WhenAll(examenesTask, materiasTask, inscripcionesTask, misInscripcionesTask);
 
             _examenes = await examenesTask;
             _materias = await materiasTask;
             _inscripcionesCarrera = (await inscripcionesTask)
                 .Where(ic => ic.Estado == EstadoInscripcionCarrera.Activa)
                 .ToList();
+            _misInscripciones = await misInscripcionesTask;
         }
         catch (OperationCanceledException)
         {
@@ -229,6 +249,9 @@ else
         }
     }
 
+    private InscripcionExamenDto? MiInscripcion(ExamenDto examen)
+        => _misInscripciones.FirstOrDefault(i => i.IdExamen == examen.Id);
+
     private InscripcionCarreraDto? InscripcionCarreraPara(ExamenDto examen)
     {
         var materia = _materias.FirstOrDefault(m => m.Id == examen.IdMateria);
@@ -237,43 +260,21 @@ else
             : _inscripcionesCarrera.FirstOrDefault(ic => ic.IdCarrera == materia.IdCarrera);
     }
 
-    private async Task VerMesaAsync(ExamenDto examen)
+    private bool PuedeInscribirse(ExamenDto examen)
+        => examen.InscripcionFinalesAbierta && InscripcionCarreraPara(examen) is not null;
+
+    private void VerMesa(ExamenDto examen)
     {
-        _seleccionado = examen;
-        _inscripcionesMesa = [];
-        _cargandoMesa = true;
         _error = null;
         _ok = null;
-
-        try
-        {
-            _inscripcionesMesa = await ExamenesApi.GetInscripcionesAsync(examen.Id, _cts.Token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (ApiException ex)
-        {
-            _error = ex.Message;
-        }
-        finally
-        {
-            _cargandoMesa = false;
-        }
+        _seleccionado = examen;
     }
 
-    private void CerrarMesa()
-    {
-        _seleccionado = null;
-        _inscripcionesMesa = [];
-    }
+    private void CerrarMesa() => _seleccionado = null;
 
-    private async Task InscribirAsync()
+    private async Task InscribirAsync(ExamenDto examen)
     {
-        if (_seleccionado is null)
-            return;
-
-        var inscripcionCarrera = InscripcionCarreraPara(_seleccionado);
+        var inscripcionCarrera = InscripcionCarreraPara(examen);
         if (inscripcionCarrera is null)
         {
             _error = "No tenés una inscripción a carrera activa para la materia de esta mesa.";
@@ -287,13 +288,12 @@ else
         try
         {
             await ExamenesApi.InscribirAsync(
-                _seleccionado.Id,
-                new CrearInscripcionExamenRequest(inscripcionCarrera.Id, _seleccionado.Id),
+                examen.Id,
+                new CrearInscripcionExamenRequest(inscripcionCarrera.Id, examen.Id),
                 _cts.Token);
 
-            await VerMesaAsync(_seleccionado);
-            if (string.IsNullOrWhiteSpace(_error))
-                _ok = $"Quedaste inscripto en la mesa de {_seleccionado.MateriaNombre}.";
+            _ok = $"Quedaste inscripto en la mesa de {examen.MateriaNombre}.";
+            await CargarAsync();
         }
         catch (OperationCanceledException)
         {

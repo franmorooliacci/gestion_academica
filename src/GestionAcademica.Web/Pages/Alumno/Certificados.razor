@@ -82,7 +82,7 @@ else
     else
     {
       <FluentDataGrid Items="@_pager.Of(_certificados).AsQueryable()"
-                      GridTemplateColumns="1.2fr 1.5fr 1fr 1.2fr 0.8fr 1fr">
+                      GridTemplateColumns="1.2fr 1.5fr 1fr 1.2fr 0.8fr minmax(160px, 1fr)">
         <PropertyColumn Title="Tipo" Property="@(x => EnumTextos.De(x.Tipo))" />
         <PropertyColumn Title="Carrera" Property="@(x => x.CarreraNombre)" />
         <PropertyColumn Title="Generado" Property="@(x => UiFormat.FechaHora(x.FechaGeneracion))" />
@@ -98,7 +98,7 @@ else
           }
         </TemplateColumn>
         <TemplateColumn Title="Acción">
-          <FluentButton Appearance="Appearance.Stealth"
+          <FluentButton Appearance="Appearance.Neutral"
                         Disabled="@(_descargandoId is not null || !context.TieneArchivo)"
                         OnClick="() => DescargarAsync(context)">
             Descargar PDF
@@ -178,8 +178,17 @@ else
                 new GenerarCertificadoRequest(_idInscripcionCarrera, _tipo),
                 _cts.Token);
 
-            _ok = $"El certificado de {EnumTextos.De(dto.Tipo).ToLowerInvariant()} se generó correctamente.";
             await CargarAsync();
+
+            if (dto.TieneArchivo)
+            {
+                // Descarga automática: generar y descargar sin un click extra.
+                await DescargarAsync(dto);
+            }
+            else
+            {
+                _ok = $"El certificado de {EnumTextos.De(dto.Tipo).ToLowerInvariant()} se generó correctamente.";
+            }
         }
         catch (OperationCanceledException)
         {

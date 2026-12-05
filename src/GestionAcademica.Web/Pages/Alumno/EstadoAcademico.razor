@@ -2,6 +2,8 @@
 @attribute [Authorize(Roles = AppRoles.Alumno)]
 @implements IDisposable
 @inject ICuentaApi CuentaApi
+@inject IPeriodosApi PeriodosApi
+@inject IInscripcionesCarreraApi InscripcionesApi
 
 <PageTitle>Estado académico · Gestión Académica</PageTitle>
 
@@ -12,6 +14,31 @@
 {
   <FluentMessageBar Intent="MessageIntent.Error" Title="No se pudo cargar el estado académico" AllowDismiss="false">
     @_error
+  </FluentMessageBar>
+}
+
+@if (!string.IsNullOrWhiteSpace(_ok))
+{
+  <FluentMessageBar Intent="MessageIntent.Success" Title="Listo" AllowDismiss="false">
+    @_ok
+  </FluentMessageBar>
+}
+
+@if (InscripcionesPendientesReinscripcion.Count > 0)
+{
+  <FluentMessageBar Intent="MessageIntent.Warning" Title="Falta tu reinscripción" AllowDismiss="false">
+    <div class="ga-toolbar-actions">
+      <span>
+        Reinscribite para el año <strong>@_anioAbierto</strong> antes de inscribirte a cursadas y finales.
+      </span>
+      @if (InscripcionesPendientesReinscripcion.Count == 1)
+      {
+        <FluentButton Appearance="Appearance.Accent"
+                      OnClick="() => PedirConfirmacion(InscripcionesPendientesReinscripcion[0].Id)">
+          Reinscribirme
+        </FluentButton>
+      }
+    </div>
   </FluentMessageBar>
 }
 
@@ -46,11 +73,30 @@ else if (_estado is not null)
 
   <section class="ga-section">
     <div class="ga-section-title">
-      <h2>Inscripciones a carrera</h2>
-      <FluentButton Appearance="Appearance.Stealth" OnClick="CargarAsync" Disabled="_busy">
-        Actualizar
-      </FluentButton>
+      <div>
+        <h2>Inscripciones a carrera</h2>
+        @if (_anioAbierto is not null)
+        {
+          <span class="ga-caption">Reinscripción · año @_anioAbierto</span>
+        }
+      </div>
     </div>
+
+    @if (_estado.InscripcionesCarrera.Count > 0)
+    {
+      @if (_aniosAbiertos.Count == 0)
+      {
+        <div class="ga-warning-box ga-section">
+          No hay un período con inscripción abierta. La reinscripción se habilita cuando la institución abre la ventana correspondiente.
+        </div>
+      }
+      else if (_aniosAbiertos.Count > 1)
+      {
+        <div class="ga-warning-box ga-section">
+          Hay más de un año académico con inscripción abierta. Revisá la configuración de períodos para poder reinscribirte.
+        </div>
+      }
+    }
 
     <div class="ga-grid-wrap">
       @if (_estado.InscripcionesCarrera.Count == 0)
@@ -63,7 +109,7 @@ else if (_estado is not null)
       else
       {
         <FluentDataGrid Items="@_inscripcionesPage.Of(_estado.InscripcionesCarrera).AsQueryable()"
-                        GridTemplateColumns="1.5fr 1fr 1fr 1fr">
+                        GridTemplateColumns="1.5fr 1fr 1fr 1fr minmax(160px, 1.4fr)">
           <PropertyColumn Title="Carrera" Property="@(x => x.CarreraNombre)" />
           <PropertyColumn Title="Inscripción" Property="@(x => UiFormat.Fecha(x.FechaInscripcion))" />
           <TemplateColumn Title="Última reinscripción">
@@ -71,6 +117,33 @@ else if (_estado is not null)
           </TemplateColumn>
           <TemplateColumn Title="Estado">
             <span class="@UiFormat.BadgeClass(context.Estado)">@EnumTextos.De(context.Estado)</span>
+          </TemplateColumn>
+          <TemplateColumn Title="Acción">
+            @if (_confirmandoId == context.Id)
+            {
+              <div class="ga-actions-cell">
+                <FluentButton Appearance="Appearance.Neutral" OnClick="CancelarConfirmacion">
+                  Cancelar
+                </FluentButton>
+                <FluentButton Appearance="Appearance.Accent"
+                              Disabled="_busy"
+                              OnClick="() => ConfirmarReinscripcionAsync(context)">
+                  Confirmar
+                </FluentButton>
+              </div>
+            }
+            else if (PuedeReinscribir(context.Estado))
+            {
+              <FluentButton Appearance="Appearance.Neutral"
+                            Disabled="@(_anioAbierto is null || _busy)"
+                            OnClick="() => PedirConfirmacion(context.Id)">
+                Reinscribir
+              </FluentButton>
+            }
+            else
+            {
+              <span class="ga-caption">—</span>
+            }
           </TemplateColumn>
         </FluentDataGrid>
         <Pager Total="@_estado.InscripcionesCarrera.Count"
@@ -89,16 +162,19 @@ else if (_estado is not null)
     </div>
 
     <div class="ga-grid-wrap">
-      @if (_estado.Cursadas.Count == 0)
+      @if (CursadasVisibles.Count == 0)
       {
         <div class="ga-empty">
           <h3>Sin cursadas registradas</h3>
           <p>Inscribite a una comisión para empezar a construir tu historial.</p>
+          <FluentAnchor Href="/alumno/inscripcion-cursadas" Appearance="Appearance.Accent">
+            Inscribirme a cursadas
+          </FluentAnchor>
         </div>
       }
       else
       {
-        <FluentDataGrid Items="@_cursadasPage.Of(_estado.Cursadas).AsQueryable()"
+        <FluentDataGrid Items="@_cursadasPage.Of(CursadasVisibles).AsQueryable()"
                         GridTemplateColumns="1.6fr 1fr 1fr 1fr 1fr">
           <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
           <PropertyColumn Title="Comisión" Property="@(x => x.ComisionCodigo)" />
@@ -117,7 +193,7 @@ else if (_estado is not null)
               }
           </TemplateColumn>
         </FluentDataGrid>
-        <Pager Total="@_estado.Cursadas.Count"
+        <Pager Total="@CursadasVisibles.Count"
                Page="@_cursadasPage.Page"
                PageSize="@_cursadasPage.PageSize"
                PageSizes="@_cursadasPage.PageSizes"
@@ -133,7 +209,7 @@ else if (_estado is not null)
     </div>
 
     <div class="ga-grid-wrap">
-      @if (_estado.Notas.Count == 0)
+      @if (NotasVisibles.Count == 0)
       {
         <div class="ga-empty">
           <h3>Sin finales rendidos</h3>
@@ -142,7 +218,7 @@ else if (_estado is not null)
       }
       else
       {
-        <FluentDataGrid Items="@_notasPage.Of(_estado.Notas).AsQueryable()"
+        <FluentDataGrid Items="@_notasPage.Of(NotasVisibles).AsQueryable()"
                         GridTemplateColumns="1.6fr 1fr 1fr 1fr 0.7fr">
           <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
           <PropertyColumn Title="Carrera" Property="@(x => x.CarreraNombre)" />
@@ -152,7 +228,7 @@ else if (_estado is not null)
           </TemplateColumn>
           <PropertyColumn Title="Nota" Property="@(x => UiFormat.Nota(x.Nota))" />
         </FluentDataGrid>
-        <Pager Total="@_estado.Notas.Count"
+        <Pager Total="@NotasVisibles.Count"
                Page="@_notasPage.Page"
                PageSize="@_notasPage.PageSize"
                PageSizes="@_notasPage.PageSizes"
@@ -170,8 +246,54 @@ else if (_estado is not null)
     private readonly PagerState _notasPage = new();
 
     private EstadoAcademicoDto? _estado;
+    private List<short> _aniosAbiertos = [];
+    private short? _anioAbierto;
+    private int? _confirmandoId;
     private string? _error;
+    private string? _ok;
     private bool _busy;
+
+    private IReadOnlyList<InscripcionCarreraDto> InscripcionesPendientesReinscripcion
+    {
+        get
+        {
+            if (_estado is null || _anioAbierto is not { } anio)
+                return [];
+
+            return _estado.InscripcionesCarrera
+                .Where(ic => ic.Estado == EstadoInscripcionCarrera.Activa
+                             && (ic.AnioUltimaReinscripcion ?? 0) < anio)
+                .ToList();
+        }
+    }
+
+    // El historial incluye cursadas dadas de baja; no se muestran en el estado
+    // académico. Los finales de materias que solo tienen cursadas dadas de baja
+    // tampoco se listan.
+    private IReadOnlyList<InscripcionComisionDto> CursadasVisibles => _estado is null
+        ? []
+        : _estado.Cursadas
+            .Where(c => c.Estado != EstadoInscripcionComision.Baja)
+            .ToList();
+
+    private IReadOnlyList<NotaFinalDto> NotasVisibles
+    {
+        get
+        {
+            if (_estado is null)
+                return [];
+
+            var materiasDadasDeBaja = _estado.Cursadas
+                .GroupBy(c => c.IdMateria)
+                .Where(g => g.All(c => c.Estado == EstadoInscripcionComision.Baja))
+                .Select(g => g.Key)
+                .ToHashSet();
+
+            return _estado.Notas
+                .Where(n => !materiasDadasDeBaja.Contains(n.IdMateria))
+                .ToList();
+        }
+    }
 
     protected override Task OnInitializedAsync() => CargarAsync();
 
@@ -182,11 +304,72 @@ else if (_estado is not null)
 
         try
         {
-            _estado = await CuentaApi.GetEstadoAcademicoAsync(_cts.Token);
+            var estadoTask = CuentaApi.GetEstadoAcademicoAsync(_cts.Token);
+            var periodosTask = PeriodosApi.GetAllAsync(_cts.Token);
+            await Task.WhenAll(estadoTask, periodosTask);
+
+            _estado = await estadoTask;
+
+            _aniosAbiertos = (await periodosTask)
+                .Where(p => p.InscripcionComisionesAbierta || p.InscripcionFinalesAbierta)
+                .Select(p => p.Anio)
+                .Distinct()
+                .OrderByDescending(a => a)
+                .ToList();
+            _anioAbierto = _aniosAbiertos.Count == 1 ? _aniosAbiertos[0] : null;
         }
         catch (OperationCanceledException)
         {
             // La página se cerró.
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static bool PuedeReinscribir(EstadoInscripcionCarrera estado)
+        => estado != EstadoInscripcionCarrera.Graduado;
+
+    private void PedirConfirmacion(int id)
+    {
+        _error = null;
+        _ok = null;
+        _confirmandoId = id;
+    }
+
+    private void CancelarConfirmacion() => _confirmandoId = null;
+
+    private async Task ConfirmarReinscripcionAsync(InscripcionCarreraDto inscripcion)
+    {
+        _error = null;
+        _ok = null;
+
+        if (_anioAbierto is null)
+        {
+            _error = "No hay un año académico habilitado para la reinscripción.";
+            return;
+        }
+
+        _busy = true;
+
+        try
+        {
+            await InscripcionesApi.ReinscribirAsync(
+                inscripcion.Id,
+                new ReinscribirRequest(_anioAbierto.Value),
+                _cts.Token);
+
+            _confirmandoId = null;
+            _ok = $"Tu expediente de {inscripcion.CarreraNombre} quedó reinscripto para {_anioAbierto}.";
+            await CargarAsync();
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (ApiException ex)
         {

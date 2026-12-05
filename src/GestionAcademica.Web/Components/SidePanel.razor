@@ -1,0 +1,30 @@
+@if (Open)
+{
+  <div class="ga-panel-backdrop" @onclick="@(_ => OnClose.InvokeAsync())"></div>
+  <aside class="ga-panel" style="width: min(@Width, 100%);" role="dialog" aria-modal="true" aria-label="@Title">
+    <header class="ga-panel-header">
+      <div class="ga-panel-title">
+        <h2>@Title</h2>
+        @if (!string.IsNullOrWhiteSpace(Subtitle))
+        {
+          <span class="ga-caption">@Subtitle</span>
+        }
+      </div>
+      <FluentButton Appearance="Appearance.Neutral" OnClick="@(_ => OnClose.InvokeAsync())" Title="Cerrar">
+        <FluentIcon Value="@(new Icons.Regular.Size20.Dismiss())" />
+      </FluentButton>
+    </header>
+    <div class="ga-panel-body">
+      @ChildContent
+    </div>
+  </aside>
+}
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public string Width { get; set; } = "560px";
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

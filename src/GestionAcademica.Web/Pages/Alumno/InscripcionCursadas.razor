@@ -26,6 +26,16 @@
   </FluentMessageBar>
 }
 
+@if (NecesitaReinscripcion)
+{
+  <FluentMessageBar Intent="MessageIntent.Warning" Title="Falta tu reinscripción" AllowDismiss="false">
+    <div class="ga-toolbar-actions">
+      <span>Tenés que reinscribirte para el año académico en curso antes de anotarte en comisiones.</span>
+      <FluentAnchor Href="/alumno" Appearance="Appearance.Accent">Ir a reinscripción</FluentAnchor>
+    </div>
+  </FluentMessageBar>
+}
+
 @if (_busy && !_cargado)
 {
   <div class="ga-loading"><FluentProgressRing /></div>
@@ -35,7 +45,8 @@ else
   @if (_inscripcionesCarrera.Count == 0)
   {
     <div class="ga-warning-box ga-section">
-      No tenés una inscripción a carrera activa. Regularizá tu expediente antes de anotarte en comisiones.
+      <span>No tenés una inscripción a carrera activa. Regularizá tu expediente antes de anotarte en comisiones.</span>
+      <FluentAnchor Href="/alumno" Appearance="Appearance.Accent">Ver mi estado académico</FluentAnchor>
     </div>
   }
 
@@ -69,8 +80,8 @@ else
         </div>
       </div>
       <div class="ga-toolbar-actions">
-        <FluentButton Appearance="Appearance.Stealth" OnClick="CargarAsync" Disabled="_busy">
-          Actualizar
+        <FluentButton Appearance="Appearance.Neutral" OnClick="CargarAsync" Disabled="_busy" Title="Actualizar">
+          <FluentIcon Value="@(new Icons.Regular.Size20.ArrowClockwise())" />
         </FluentButton>
       </div>
     </div>
@@ -85,7 +96,7 @@ else
     else
     {
       <FluentDataGrid Items="@_pager.Of(Filtradas).AsQueryable()"
-                      GridTemplateColumns="1.6fr 0.8fr 1.2fr 0.8fr 1fr 1.3fr 1.4fr">
+                      GridTemplateColumns="1.6fr 0.8fr 1.2fr 0.8fr 1fr 1.3fr minmax(140px, 1.4fr)">
         <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
         <PropertyColumn Title="Comisión" Property="@(x => x.ComisionCodigo)" />
         <PropertyColumn Title="Carrera" Property="@(x => x.CarreraNombre)" />
@@ -136,6 +147,22 @@ else
     private bool _cargado;
     private string? _error;
     private string? _ok;
+
+    private bool NecesitaReinscripcion
+    {
+        get
+        {
+            var anios = _periodos
+                .Where(p => p.InscripcionComisionesAbierta)
+                .Select(p => p.Anio)
+                .ToList();
+            if (anios.Count == 0)
+                return false;
+
+            var anio = anios.Max();
+            return _inscripcionesCarrera.Any(ic => (ic.AnioUltimaReinscripcion ?? 0) < anio);
+        }
+    }
 
     private IReadOnlyList<CarreraOpcion> CarrerasDisponibles => _inscripcionesCarrera
         .Select(ic => new CarreraOpcion(ic.IdCarrera, ic.CarreraNombre))
