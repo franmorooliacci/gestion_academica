@@ -12,16 +12,18 @@
           }
         </select>
       </label>
-      <FluentButton Appearance="Appearance.Stealth"
+      <FluentButton Appearance="Appearance.Neutral"
                     Disabled="@(Page <= 1)"
-                    OnClick="Anterior">
-        Anterior
+                    OnClick="Anterior"
+                    Title="Página anterior">
+        <FluentIcon Value="@(new Icons.Regular.Size20.ChevronLeft())" />
       </FluentButton>
       <span class="ga-caption">@Page / @TotalPaginas</span>
-      <FluentButton Appearance="Appearance.Stealth"
+      <FluentButton Appearance="Appearance.Neutral"
                     Disabled="@(Page >= TotalPaginas)"
-                    OnClick="Siguiente">
-        Siguiente
+                    OnClick="Siguiente"
+                    Title="Página siguiente">
+        <FluentIcon Value="@(new Icons.Regular.Size20.ChevronRight())" />
       </FluentButton>
     </div>
   </div>

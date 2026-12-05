@@ -7,88 +7,96 @@
 <FluentDesignTheme @bind-Mode="_mode"
                    CustomColor="#0067C0"
                    StorageName="ga-theme">
-  <div class="ga-shell">
-    <aside class="ga-sidebar">
-      <div class="ga-brand">
-        <span class="ga-brand-mark">GA</span>
-        <div class="ga-brand-text">
-          <strong>Gestión Académica</strong>
-          <span>Portal web</span>
-        </div>
-      </div>
+  <div class="ga-shell @ClaseTema">
+    <header class="ga-titlebar">
+      <FluentIcon Value="@(new Icons.Regular.Size24.Building())" Width="24" Height="24" Color="Color.Accent" />
+      <strong>Gestión Académica</strong>
+    </header>
 
-      <FluentNavMenu Width="220" Collapsible="false" Class="ga-nav">
-        @if (EsAlumno)
-        {
-          <FluentNavLink Href="/alumno" Match="NavLinkMatch.All">Estado académico</FluentNavLink>
-          <FluentNavLink Href="/alumno/reinscripcion">Reinscripción anual</FluentNavLink>
-          <FluentNavLink Href="/alumno/inscripcion-cursadas">Inscripción a cursadas</FluentNavLink>
-          <FluentNavLink Href="/alumno/mis-cursadas">Mis cursadas</FluentNavLink>
-          <FluentNavLink Href="/alumno/examenes">Mesas de examen</FluentNavLink>
-          <FluentNavLink Href="/alumno/certificados">Certificados</FluentNavLink>
-        }
-        else if (EsProfesor)
-        {
-          <FluentNavLink Href="/profesor" Match="NavLinkMatch.All">Mis asignaciones</FluentNavLink>
-          <FluentNavLink Href="/profesor/cursadas">Cursadas a cargo</FluentNavLink>
-          <FluentNavLink Href="/profesor/mesas">Mesas de examen</FluentNavLink>
-        }
-      </FluentNavMenu>
-
-      <div class="ga-sidebar-foot">
-        <span class="ga-caption">Sesión: @Session.User?.Username</span>
-        <span class="ga-caption">Rol activo: @EtiquetaRol(Session.User?.ActiveRole)</span>
-      </div>
-    </aside>
-
-    <div class="ga-workspace">
-      <header class="ga-topbar">
-        <div>
-          <strong>@EtiquetaRol(Session.User?.ActiveRole)</strong>
-          <span class="ga-caption">@Session.User?.Nombre @Session.User?.Apellido</span>
-        </div>
-        <div class="ga-topbar-actions">
-          @if (RolesDisponibles.Count > 1)
+    <div class="ga-body">
+      <aside class="ga-sidebar">
+        <FluentNavMenu Collapsible="false" Class="ga-nav">
+          @if (EsAlumno)
           {
-            <FluentButton Appearance="Appearance.Stealth" OnClick="CambiarRolAsync">
-              Cambiar a @EtiquetaRol(OtroRol)
-            </FluentButton>
+            <FluentNavLink Href="/alumno" Match="NavLinkMatch.All" Icon="@(new Icons.Regular.Size20.Home())">
+              Estado académico
+            </FluentNavLink>
+            <FluentNavLink Href="/alumno/inscripcion-cursadas" Icon="@(new Icons.Regular.Size20.BookAdd())">
+              Inscripción a cursadas
+            </FluentNavLink>
+            <FluentNavLink Href="/alumno/mis-cursadas" Icon="@(new Icons.Regular.Size20.BookOpen())">
+              Mis cursadas
+            </FluentNavLink>
+            <FluentNavLink Href="/alumno/examenes" Icon="@(new Icons.Regular.Size20.Document())">
+              Mesas de examen
+            </FluentNavLink>
+            <FluentNavLink Href="/alumno/certificados" Icon="@(new Icons.Regular.Size20.Certificate())">
+              Certificados
+            </FluentNavLink>
           }
-          <FluentButton Appearance="Appearance.Stealth" OnClick="AlternarTema" Title="Cambiar tema">
-            @(_mode == DesignThemeModes.Dark ? "Tema claro" : "Tema oscuro")
-          </FluentButton>
-        </div>
-      </header>
+          else if (EsProfesor)
+          {
+            <FluentNavLink Href="/profesor" Match="NavLinkMatch.All" Icon="@(new Icons.Regular.Size20.PersonBoard())">
+              Mis asignaciones
+            </FluentNavLink>
+            <FluentNavLink Href="/profesor/cursadas" Icon="@(new Icons.Regular.Size20.BookOpen())">
+              Cursadas a cargo
+            </FluentNavLink>
+            <FluentNavLink Href="/profesor/mesas" Icon="@(new Icons.Regular.Size20.Document())">
+              Mesas de examen
+            </FluentNavLink>
+          }
+        </FluentNavMenu>
+      </aside>
 
-      @if (!string.IsNullOrWhiteSpace(_error))
-      {
-        <FluentMessageBar Intent="MessageIntent.Error"
-                          Title="No se pudo completar la operación"
-                          AllowDismiss="true"
-                          DismissClicked="LimpiarError"
-                          Class="ga-message">
-          @_error
-        </FluentMessageBar>
-      }
+      <div class="ga-workspace">
+        @if (!string.IsNullOrWhiteSpace(_error))
+        {
+          <FluentMessageBar Intent="MessageIntent.Error"
+                            Title="No se pudo completar la operación"
+                            AllowDismiss="true"
+                            DismissClicked="LimpiarError"
+                            Class="ga-message">
+            @_error
+          </FluentMessageBar>
+        }
 
-      <main class="ga-main">
-        @Body
-      </main>
-
-      <footer class="ga-statusbar">
-        <span class="ga-caption">@Session.User?.Nombre @Session.User?.Apellido</span>
-        <div class="ga-statusbar-actions">
-          <FluentButton Appearance="Appearance.Stealth" OnClick="IrMiPerfil">Mi perfil</FluentButton>
-          <FluentButton Appearance="Appearance.Stealth" OnClick="CerrarSesion">Cerrar sesión</FluentButton>
-        </div>
-      </footer>
+        <main class="ga-main">
+          @Body
+        </main>
+      </div>
     </div>
+
+    <footer class="ga-statusbar">
+      <span class="ga-caption ga-session">@TextoUsuario</span>
+      <div class="ga-statusbar-actions">
+        @if (RolesDisponibles.Count > 1)
+        {
+          <FluentButton Appearance="Appearance.Neutral" OnClick="CambiarRolAsync">
+            Cambiar a @EtiquetaRol(OtroRol)
+          </FluentButton>
+        }
+        <FluentButton Appearance="Appearance.Neutral" OnClick="IrMiPerfil">
+          Mi perfil
+        </FluentButton>
+        <FluentButton Appearance="Appearance.Neutral" OnClick="CerrarSesion">
+          Cerrar sesión
+        </FluentButton>
+        <FluentButton Appearance="Appearance.Neutral"
+                      OnClick="AlternarTema"
+                      Title="Cambiar tema">
+          <FluentIcon Value="@IconoTema" Width="16" Height="16" />
+        </FluentButton>
+      </div>
+    </footer>
   </div>
 </FluentDesignTheme>
 
 @code {
     private DesignThemeModes _mode = DesignThemeModes.Light;
     private string? _error;
+
+    private string ClaseTema => _mode == DesignThemeModes.Dark ? "ga-dark" : "ga-light";
 
     private bool EsAlumno => Session.User?.ActiveRole == AppRoles.Alumno;
     private bool EsProfesor => Session.User?.ActiveRole == AppRoles.Profesor;
@@ -99,13 +107,24 @@
     private string? OtroRol => RolesDisponibles
         .FirstOrDefault(r => !string.Equals(r, Session.User?.ActiveRole, StringComparison.OrdinalIgnoreCase));
 
+    private string TextoUsuario => Session.User is null
+        ? string.Empty
+        : $"{Session.User.Apellido}, {Session.User.Nombre} · {Session.User.Username}";
+
+    private Icon IconoTema => _mode == DesignThemeModes.Dark
+        ? new Icons.Regular.Size16.WeatherSunny()
+        : new Icons.Regular.Size16.WeatherMoon();
+
     protected override void OnInitialized()
     {
+        Session.Changed += OnSessionChanged;
         Session.SessionExpired += OnSessionExpired;
 
         if (!Session.IsAuthenticated)
             Navigation.NavigateTo("/login", replace: true);
     }
+
+    private void OnSessionChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
 
     private void OnSessionExpired(object? sender, EventArgs e)
     {
@@ -157,5 +176,9 @@
         _ => "Sin rol",
     };
 
-    public void Dispose() => Session.SessionExpired -= OnSessionExpired;
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        Session.SessionExpired -= OnSessionExpired;
+    }
 }

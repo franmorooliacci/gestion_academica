@@ -3,11 +3,13 @@
 <FluentDesignTheme @bind-Mode="_mode"
                    CustomColor="#0067C0"
                    StorageName="ga-theme">
-  <div class="ga-login-shell">
+  <div class="ga-login-shell @ClaseTema">
     @Body
   </div>
 </FluentDesignTheme>
 
 @code {
     private DesignThemeModes _mode = DesignThemeModes.System;
+
+    private string ClaseTema => _mode == DesignThemeModes.Dark ? "ga-dark" : "ga-light";
 }

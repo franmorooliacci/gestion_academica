@@ -36,15 +36,15 @@ else if (_persona is not null)
       <div class="ga-form-grid">
         <div class="ga-field">
           <label for="perfil-nombre">Nombre</label>
-          <FluentTextField id="perfil-nombre" @bind-Value="_nombre" Class="ga-control" />
+          <FluentTextField id="perfil-nombre" @bind-Value="_nombre" />
         </div>
         <div class="ga-field">
           <label for="perfil-apellido">Apellido</label>
-          <FluentTextField id="perfil-apellido" @bind-Value="_apellido" Class="ga-control" />
+          <FluentTextField id="perfil-apellido" @bind-Value="_apellido" />
         </div>
         <div class="ga-field">
           <label for="perfil-dni">DNI</label>
-          <FluentTextField id="perfil-dni" @bind-Value="_dni" Class="ga-control" />
+          <FluentTextField id="perfil-dni" @bind-Value="_dni" />
         </div>
         <div class="ga-field">
           <label for="perfil-nacimiento">Fecha de nacimiento</label>
@@ -62,19 +62,19 @@ else if (_persona is not null)
         </div>
         <div class="ga-field">
           <label for="perfil-telefono">Teléfono</label>
-          <FluentTextField id="perfil-telefono" @bind-Value="_telefono" Class="ga-control" />
+          <FluentTextField id="perfil-telefono" @bind-Value="_telefono" />
         </div>
         <div class="ga-field ga-span-2">
           <label for="perfil-domicilio">Domicilio</label>
-          <FluentTextField id="perfil-domicilio" @bind-Value="_domicilio" Class="ga-control" />
+          <FluentTextField id="perfil-domicilio" @bind-Value="_domicilio" />
         </div>
         <div class="ga-field">
           <label for="perfil-email">Email</label>
-          <FluentTextField id="perfil-email" @bind-Value="_email" Class="ga-control" />
+          <FluentTextField id="perfil-email" @bind-Value="_email" />
         </div>
         <div class="ga-field">
           <label for="perfil-usuario">Usuario</label>
-          <FluentTextField id="perfil-usuario" @bind-Value="_username" Class="ga-control" />
+          <FluentTextField id="perfil-usuario" @bind-Value="_username" />
         </div>
       </div>
 
@@ -95,23 +95,20 @@ else if (_persona is not null)
           <label for="perfil-clave-actual">Contraseña actual</label>
           <FluentTextField id="perfil-clave-actual"
                            TextFieldType="TextFieldType.Password"
-                           @bind-Value="_actual"
-                           Class="ga-control" />
+                           @bind-Value="_actual" />
         </div>
         <div class="ga-field">
           <label for="perfil-clave-nueva">Contraseña nueva</label>
           <FluentTextField id="perfil-clave-nueva"
                            TextFieldType="TextFieldType.Password"
-                           @bind-Value="_nueva"
-                           Class="ga-control" />
+                           @bind-Value="_nueva" />
           <span class="ga-caption">Mínimo 8 caracteres.</span>
         </div>
         <div class="ga-field">
           <label for="perfil-clave-confirmar">Confirmar contraseña nueva</label>
           <FluentTextField id="perfil-clave-confirmar"
                            TextFieldType="TextFieldType.Password"
-                           @bind-Value="_confirmar"
-                           Class="ga-control" />
+                           @bind-Value="_confirmar" />
         </div>
 
         <div class="ga-form-actions">

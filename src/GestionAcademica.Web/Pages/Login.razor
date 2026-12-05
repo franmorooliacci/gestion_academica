@@ -8,10 +8,9 @@
 
 <div class="ga-login">
   <section class="ga-login-hero">
-    <span class="ga-brand-mark ga-brand-mark-large">GA</span>
+    <FluentIcon Value="@(new Icons.Regular.Size48.Building())" Width="72" Height="72" Color="Color.Accent" />
     <h1>Gestión Académica</h1>
-    <p>Portal de alumnos y profesores. Consultá tu estado académico, inscribite a cursadas y finales, y gestioná tus actas.</p>
-    <p class="ga-caption">El portal web es el canal de alumnos y profesores. El personal administrativo opera desde el escritorio.</p>
+    <p>Portal de alumnos y profesores</p>
   </section>
 
   <FluentCard Class="ga-login-card">
@@ -35,16 +34,14 @@
     <div class="ga-field">
       <FluentTextField Label="Usuario"
                        @bind-Value="_username"
-                       Autocomplete="username"
-                       Class="ga-control" />
+                       Autocomplete="username" />
     </div>
 
     <div class="ga-field">
       <FluentTextField Label="Contraseña"
                        TextFieldType="TextFieldType.Password"
                        @bind-Value="_password"
-                       Autocomplete="current-password"
-                       Class="ga-control" />
+                       Autocomplete="current-password" />
     </div>
 
     <FluentButton Appearance="Appearance.Accent"
