@@ -1,0 +1,13 @@
+@inherits LayoutComponentBase
+
+<FluentDesignTheme @bind-Mode="_mode"
+                   CustomColor="#0067C0"
+                   StorageName="ga-theme">
+  <div class="ga-login-shell">
+    @Body
+  </div>
+</FluentDesignTheme>
+
+@code {
+    private DesignThemeModes _mode = DesignThemeModes.System;
+}

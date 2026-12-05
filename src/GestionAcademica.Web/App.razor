@@ -1,0 +1,27 @@
+<CascadingAuthenticationState>
+  <Router AppAssembly="@typeof(Program).Assembly">
+    <Found Context="routeData">
+      <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(GestionAcademica.Web.Layout.MainLayout)">
+        <NotAuthorized>
+          <RedirectToLogin />
+        </NotAuthorized>
+        <Authorizing>
+          <div class="ga-center-screen">
+            <FluentProgressRing />
+          </div>
+        </Authorizing>
+      </AuthorizeRouteView>
+    </Found>
+    <NotFound>
+      <LayoutView Layout="@typeof(GestionAcademica.Web.Layout.LoginLayout)">
+        <div class="ga-center-screen">
+          <div class="ga-empty">
+            <h1>Página no encontrada</h1>
+            <p>La dirección solicitada no existe en el portal.</p>
+            <FluentAnchor Href="/" Appearance="Appearance.Accent">Volver al inicio</FluentAnchor>
+          </div>
+        </div>
+      </LayoutView>
+    </NotFound>
+  </Router>
+</CascadingAuthenticationState>

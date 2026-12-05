@@ -6,6 +6,7 @@
     <Project Path="src/GestionAcademica.Domain/GestionAcademica.Domain.csproj" />
     <Project Path="src/GestionAcademica.Infrastructure/GestionAcademica.Infrastructure.csproj" />
     <Project Path="src/GestionAcademica.Shared.Contracts/GestionAcademica.Shared.Contracts.csproj" />
+    <Project Path="src/GestionAcademica.Web/GestionAcademica.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/GestionAcademica.IntegrationTests/GestionAcademica.IntegrationTests.csproj" />

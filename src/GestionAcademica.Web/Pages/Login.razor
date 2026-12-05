@@ -1,0 +1,133 @@
+@page "/login"
+@layout LoginLayout
+@inject IAuthApi AuthApi
+@inject SessionService Session
+@inject NavigationManager Navigation
+
+<PageTitle>Ingresar · Gestión Académica</PageTitle>
+
+<div class="ga-login">
+  <section class="ga-login-hero">
+    <span class="ga-brand-mark ga-brand-mark-large">GA</span>
+    <h1>Gestión Académica</h1>
+    <p>Portal de alumnos y profesores. Consultá tu estado académico, inscribite a cursadas y finales, y gestioná tus actas.</p>
+    <p class="ga-caption">El portal web es el canal de alumnos y profesores. El personal administrativo opera desde el escritorio.</p>
+  </section>
+
+  <FluentCard Class="ga-login-card">
+    <h2>Iniciar sesión</h2>
+    <p class="ga-caption">Usá tu usuario y contraseña institucional.</p>
+
+    @if (!string.IsNullOrWhiteSpace(Expired))
+    {
+      <FluentMessageBar Intent="MessageIntent.Warning" Title="Sesión finalizada" AllowDismiss="false">
+        La sesión venció. Volvé a ingresar para continuar.
+      </FluentMessageBar>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+      <FluentMessageBar Intent="MessageIntent.Error" Title="No se pudo ingresar" AllowDismiss="false">
+        @_error
+      </FluentMessageBar>
+    }
+
+    <div class="ga-field">
+      <FluentTextField Label="Usuario"
+                       @bind-Value="_username"
+                       Autocomplete="username"
+                       Class="ga-control" />
+    </div>
+
+    <div class="ga-field">
+      <FluentTextField Label="Contraseña"
+                       TextFieldType="TextFieldType.Password"
+                       @bind-Value="_password"
+                       Autocomplete="current-password"
+                       Class="ga-control" />
+    </div>
+
+    <FluentButton Appearance="Appearance.Accent"
+                  Disabled="_busy"
+                  OnClick="IngresarAsync"
+                  Class="ga-button-block">
+      @(_busy ? "Ingresando..." : "Ingresar")
+    </FluentButton>
+
+    @if (_busy)
+    {
+      <div class="ga-inline-progress"><FluentProgressRing /></div>
+    }
+
+    <div class="ga-login-demo">
+      <span class="ga-caption">Usuarios de demostración (contraseña Demo1234!):</span>
+      <span class="ga-caption"><strong>Alumno:</strong> atorres · <strong>Docente:</strong> malvarez</span>
+    </div>
+  </FluentCard>
+</div>
+
+@code {
+    private string _username = string.Empty;
+    private string _password = string.Empty;
+    private string? _error;
+    private bool _busy;
+
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "expired")]
+    public string? Expired { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (Session.IsAuthenticated)
+            IrAlInicio();
+    }
+
+    private async Task IngresarAsync()
+    {
+        _error = null;
+
+        if (string.IsNullOrWhiteSpace(_username) || string.IsNullOrWhiteSpace(_password))
+        {
+            _error = "Ingresá tu usuario y contraseña.";
+            return;
+        }
+
+        _busy = true;
+
+        try
+        {
+            var response = await AuthApi.LoginAsync(
+                new LoginRequest(_username.Trim(), _password, ClientApp.Web),
+                CancellationToken.None);
+
+            Session.Set(response);
+
+            if (!string.IsNullOrWhiteSpace(ReturnUrl)
+                && ReturnUrl.StartsWith('/')
+                && !ReturnUrl.StartsWith("//", StringComparison.Ordinal))
+            {
+                Navigation.NavigateTo(ReturnUrl, replace: true);
+            }
+            else
+            {
+                IrAlInicio();
+            }
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void IrAlInicio()
+    {
+        var destino = Session.User?.ActiveRole == AppRoles.Profesor ? "/profesor" : "/alumno";
+        Navigation.NavigateTo(destino, replace: true);
+    }
+}
