@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using GestionAcademica.Domain.Entities;
+using GestionAcademica.Shared.Contracts.Constants;
 using GestionAcademica.Shared.Contracts.Enums;
 
 namespace GestionAcademica.Domain.Services;
@@ -15,8 +16,8 @@ namespace GestionAcademica.Domain.Services;
 /// </summary>
 public static class EstadoAcademicoService
 {
-    /// <summary>Nota mínima de final que se considera aprobatoria.</summary>
-    public const decimal NotaAprobatoria = 4m;
+    /// <summary>Nota mínima de final que se considera aprobatoria (única para todo el sistema).</summary>
+    public const decimal NotaAprobatoria = Calificaciones.NotaAprobatoria;
 
     /// <summary>
     /// Inscripción a examen que acredita la materia: tiene nota de final aprobatoria.

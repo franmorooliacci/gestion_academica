@@ -108,3 +108,17 @@ public enum TipoRequisito
     [EnumMember(Value = "regularizada")] Regularizada,
     [EnumMember(Value = "aprobada")] Aprobada,
 }
+
+/// <summary>
+/// Estado de una materia en el avance del alumno sobre su plan de carrera.
+/// Se calcula en el backend con las reglas de <c>EstadoAcademicoService</c> y
+/// <c>CorrelatividadService</c>; el cliente solo lo presenta.
+/// </summary>
+public enum EstadoMateria
+{
+    [EnumMember(Value = "aprobada")] Aprobada,
+    [EnumMember(Value = "regular")] Regular,
+    [EnumMember(Value = "cursando")] Cursando,
+    [EnumMember(Value = "habilitada")] Habilitada,
+    [EnumMember(Value = "no_habilitada")] NoHabilitada,
+}

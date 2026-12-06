@@ -14,7 +14,11 @@ public sealed record InscripcionComisionDto(
     DateTime FechaInscripcion,
     int IdMateria,
     int IdCarrera,
-    string CarreraNombre);
+    string CarreraNombre,
+    string PersonaDni,
+    int IdPeriodo,
+    short? PeriodoAnio,
+    TipoPeriodo? PeriodoTipo);
 
 public sealed record CrearInscripcionComisionRequest(int IdInscripcionCarrera, int IdComision);
 
