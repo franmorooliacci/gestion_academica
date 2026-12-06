@@ -1,0 +1,524 @@
+@page "/profesor/comisiones"
+@attribute [Authorize(Roles = AppRoles.Profesor)]
+@implements IDisposable
+@inject IAsignacionesDocentesApi AsignacionesApi
+@inject IInscripcionesComisionApi InscripcionesApi
+@inject IComisionesApi ComisionesApi
+@inject IPeriodosApi PeriodosApi
+@inject IMateriasApi MateriasApi
+@inject IJSRuntime Js
+
+<PageTitle>Comisiones · Gestión Académica</PageTitle>
+
+<PageHeader Title="Comisiones"
+            Subtitle="Comisiones a tu cargo: consultá los inscriptos e imprimí la lista de la que necesites." />
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+  <FluentMessageBar Intent="MessageIntent.Error" Title="No se pudo completar la operación" AllowDismiss="false">
+    @_error
+  </FluentMessageBar>
+}
+
+@if (!string.IsNullOrWhiteSpace(_ok))
+{
+  <FluentMessageBar Intent="MessageIntent.Success" Title="Listo" AllowDismiss="false">
+    @_ok
+  </FluentMessageBar>
+}
+
+@if (_busy && !_cargado)
+{
+  <div class="ga-loading"><FluentProgressRing /></div>
+}
+else
+{
+  <div class="ga-grid-wrap ga-no-print">
+    <div class="ga-grid-toolbar">
+      <div class="ga-filters">
+        <div class="ga-field ga-field-search">
+          <label for="filtro-comisiones">Buscar</label>
+          <input id="filtro-comisiones" class="ga-control" placeholder="Materia o comisión"
+                 @bind="_texto" @bind:event="oninput" />
+        </div>
+        <div class="ga-field">
+          <label for="filtro-materia-comisiones">Materia</label>
+          <select id="filtro-materia-comisiones" @bind="_materiaFiltro" @bind:after="AjustarAnioMateria">
+            <option value="0">Todas</option>
+            @foreach (var materia in MateriasDisponibles)
+            {
+              <option value="@materia.Id">@materia.Nombre</option>
+            }
+          </select>
+        </div>
+        <div class="ga-field">
+          <label for="filtro-anio-comisiones">Año</label>
+          <select id="filtro-anio-comisiones" @bind="_anioFiltro">
+            <option value="0">Todos</option>
+            @foreach (var anio in AniosDisponibles)
+            {
+              <option value="@anio">@($"{anio}º año")</option>
+            }
+          </select>
+        </div>
+      </div>
+    </div>
+
+    @if (Filtradas.Count == 0)
+    {
+      <div class="ga-empty">
+        <h3>Sin comisiones a cargo</h3>
+        <p>Cuando la institución te asigne comisiones, van a aparecer acá con su información y sus inscriptos.</p>
+      </div>
+    }
+    else
+    {
+      <FluentDataGrid Items="@_pager.Of(Filtradas).AsQueryable()"
+                      GridTemplateColumns="1.6fr 0.7fr 1.2fr 0.8fr 0.9fr 1.1fr 0.6fr 0.9fr minmax(200px, 1.4fr)">
+        <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
+        <PropertyColumn Title="Comisión" Property="@(x => x.Codigo)" />
+        <TemplateColumn Title="Cargo">
+          @EnumTextos.De(context.Cargo)
+        </TemplateColumn>
+        <TemplateColumn Title="Turno">
+          @EnumTextos.De(context.Turno)
+        </TemplateColumn>
+        <TemplateColumn Title="Modalidad">
+          @EnumTextos.De(context.Modalidad)
+        </TemplateColumn>
+        <TemplateColumn Title="Período">
+          @PeriodoTexto(context.PeriodoAnio, context.PeriodoTipo)
+        </TemplateColumn>
+        <TemplateColumn Title="Cupo">
+          @CupoTexto(context.CupoMaximo)
+        </TemplateColumn>
+        <TemplateColumn Title="Inscriptos">
+          @InscriptosTexto(context)
+        </TemplateColumn>
+        <TemplateColumn Title="Acción">
+          <div class="ga-actions-cell">
+            <FluentButton Appearance="Appearance.Neutral"
+                          OnClick="() => ImprimirAsync(context)">
+              Imprimir
+            </FluentButton>
+            <FluentButton Appearance="Appearance.Accent"
+                          OnClick="() => AbrirDetalle(context)">
+              Ver inscriptos
+            </FluentButton>
+          </div>
+        </TemplateColumn>
+      </FluentDataGrid>
+      <Pager Total="@Filtradas.Count"
+             Page="@_pager.Page"
+             PageSize="@_pager.PageSize"
+             PageSizes="@_pager.PageSizes"
+             PageChanged="p => _pager.Page = p"
+             PageSizeChanged="s => _pager.ChangeSize(s)" />
+    }
+  </div>
+
+  <SidePanel Open="@(_seleccionada is not null)"
+             Title="@(_seleccionada is null ? string.Empty : $"{_seleccionada.MateriaNombre} · Comisión {_seleccionada.Codigo}")"
+             Subtitle="@SubtitleDetalle"
+             Width="820px"
+             OnClose="CerrarDetalle">
+    @if (_seleccionada is not null)
+    {
+      <div class="ga-toolbar-actions ga-section">
+        <span class="ga-caption">@ResumenDetalle</span>
+        <FluentButton Appearance="Appearance.Neutral"
+                      OnClick="ImprimirSeleccionadaAsync">
+          Imprimir
+        </FluentButton>
+      </div>
+
+      @if (InscriptosDetalle.Count == 0)
+      {
+        <div class="ga-empty">
+          <h3>Sin inscriptos</h3>
+          <p>Esta comisión todavía no tiene alumnos inscriptos.</p>
+        </div>
+      }
+      else
+      {
+        <div class="ga-grid-wrap ga-section">
+          <FluentDataGrid Items="@InscriptosDetalle.AsQueryable()"
+                          GridTemplateColumns="2fr 0.9fr 1fr 1.2fr">
+            <PropertyColumn Title="Alumno" Property="@(x => x.PersonaNombre)" />
+            <PropertyColumn Title="DNI" Property="@(x => x.PersonaDni)" />
+            <TemplateColumn Title="Estado">
+              <span class="@UiFormat.BadgeClass(context.Estado)">@EnumTextos.De(context.Estado)</span>
+            </TemplateColumn>
+            <TemplateColumn Title="Condición">
+              @if (context.Estado == EstadoInscripcionComision.Inscripto)
+              {
+                <select class="ga-control" aria-label="Condición de cursada"
+                        value="@(context.Condicion?.ToString() ?? string.Empty)"
+                        disabled="@_busy"
+                        @onchange="e => GuardarCondicionAsync(context, e)">
+                  <option value="">Sin asignar</option>
+                  <option value="@CondicionCursada.Regular">Regular</option>
+                  <option value="@CondicionCursada.Libre">Libre</option>
+                </select>
+              }
+              else if (context.Condicion is null)
+              {
+                <span class="ga-caption">—</span>
+              }
+              else
+              {
+                <span class="@UiFormat.BadgeClass(context.Condicion)">@EnumTextos.De(context.Condicion)</span>
+              }
+            </TemplateColumn>
+          </FluentDataGrid>
+        </div>
+      }
+    }
+  </SidePanel>
+}
+
+@if (_imprimiendo is not null)
+{
+  <div class="ga-print-only">
+    <h2>Lista de comisión</h2>
+    <p class="ga-print-subtitle">@_imprimiendo.MateriaNombre — Comisión @_imprimiendo.Codigo</p>
+    <p class="ga-print-meta">
+      @PeriodoTexto(_imprimiendo.PeriodoAnio, _imprimiendo.PeriodoTipo) ·
+      Turno @EnumTextos.De(_imprimiendo.Turno) ·
+      @EnumTextos.De(_imprimiendo.Modalidad)
+    </p>
+    <p class="ga-print-count">
+      @Cantidad(InscriptosImprimir.Count, "inscripto", "inscriptos")
+      @if (EnEsperaImprimir.Count > 0)
+      {
+        <span> · @Cantidad(EnEsperaImprimir.Count, "en espera", "en espera")</span>
+      }
+    </p>
+    <table class="ga-print-table">
+      <thead>
+        <tr>
+          <th>Alumno</th>
+          <th>DNI</th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach (var alumno in InscriptosImprimir)
+        {
+          <tr>
+            <td>@alumno.PersonaNombre</td>
+            <td>@alumno.PersonaDni</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+    private readonly PagerState _pager = new() { PageSize = 25 };
+
+    private List<AsignacionDocenteDto> _asignaciones = [];
+    private List<InscripcionComisionDto> _cursadas = [];
+    private List<ComisionDto> _comisiones = [];
+    private List<PeriodoDto> _periodos = [];
+    private List<MateriaDto> _materias = [];
+    private Dictionary<int, short> _aniosPorMateria = new();
+    private List<ComisionVista> _filas = [];
+    private ComisionVista? _seleccionada;
+    private ComisionVista? _imprimiendo;
+    private string? _texto;
+    private int _materiaFiltro;
+    private int _anioFiltro;
+    private bool _busy;
+    private bool _cargado;
+    private string? _error;
+    private string? _ok;
+
+    private IReadOnlyList<MateriaOpcion> MateriasDisponibles => _filas
+        .Select(f => new MateriaOpcion(f.IdMateria, f.MateriaNombre))
+        .DistinctBy(m => m.Id)
+        .OrderBy(m => m.Nombre)
+        .ToList();
+
+    private IReadOnlyList<short> AniosDisponibles
+    {
+        get
+        {
+            if (_materiaFiltro != 0)
+            {
+                var anio = _aniosPorMateria.GetValueOrDefault(_materiaFiltro);
+                return anio > 0 ? [anio] : [];
+            }
+
+            return _filas
+                .Select(f => f.AnioEnCarrera)
+                .Where(a => a > 0)
+                .Distinct()
+                .OrderBy(a => a)
+                .ToList();
+        }
+    }
+
+    private void AjustarAnioMateria()
+    {
+        if (_materiaFiltro == 0)
+        {
+            _anioFiltro = 0;
+            return;
+        }
+
+        var anio = _aniosPorMateria.GetValueOrDefault(_materiaFiltro);
+        if (anio > 0)
+            _anioFiltro = anio;
+    }
+
+    private IReadOnlyList<ComisionVista> Filtradas
+    {
+        get
+        {
+            var texto = (_texto ?? string.Empty).Trim();
+
+            return _filas
+                .Where(f => _materiaFiltro == 0 || f.IdMateria == _materiaFiltro)
+                .Where(f => _anioFiltro == 0 || f.AnioEnCarrera == _anioFiltro)
+                .Where(f => texto.Length == 0
+                            || f.MateriaNombre.Contains(texto, StringComparison.OrdinalIgnoreCase)
+                            || f.Codigo.Contains(texto, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+    }
+
+    private IReadOnlyList<InscripcionComisionDto> InscriptosDetalle => _seleccionada is null
+        ? []
+        : _cursadas
+            .Where(c => c.IdComision == _seleccionada.IdComision
+                        && c.Estado != EstadoInscripcionComision.Baja)
+            .OrderBy(c => c.PersonaNombre)
+            .ToList();
+
+    private IReadOnlyList<InscripcionComisionDto> InscriptosImprimir => _imprimiendo is null
+        ? []
+        : _cursadas
+            .Where(c => c.IdComision == _imprimiendo.IdComision
+                        && c.Estado == EstadoInscripcionComision.Inscripto)
+            .OrderBy(c => c.PersonaNombre)
+            .ToList();
+
+    private IReadOnlyList<InscripcionComisionDto> EnEsperaImprimir => _imprimiendo is null
+        ? []
+        : _cursadas
+            .Where(c => c.IdComision == _imprimiendo.IdComision
+                        && c.Estado == EstadoInscripcionComision.EnEspera)
+            .OrderBy(c => c.PersonaNombre)
+            .ToList();
+
+    private string? SubtitleDetalle => _seleccionada is null
+        ? null
+        : string.Join(" · ", new[]
+        {
+            PeriodoTexto(_seleccionada.PeriodoAnio, _seleccionada.PeriodoTipo),
+            $"Turno {EnumTextos.De(_seleccionada.Turno)}",
+            EnumTextos.De(_seleccionada.Modalidad),
+            _seleccionada.CupoMaximo is null ? null : $"Cupo {_seleccionada.CupoMaximo}",
+        }.Where(p => !string.IsNullOrWhiteSpace(p)));
+
+    private string ResumenDetalle
+    {
+        get
+        {
+            if (_seleccionada is null)
+                return string.Empty;
+
+            var inscriptos = _cursadas.Count(c =>
+                c.IdComision == _seleccionada.IdComision
+                && c.Estado == EstadoInscripcionComision.Inscripto);
+            var enEspera = _cursadas.Count(c =>
+                c.IdComision == _seleccionada.IdComision
+                && c.Estado == EstadoInscripcionComision.EnEspera);
+
+            return $"{Cantidad(inscriptos, "inscripto", "inscriptos")} · " +
+                   $"{Cantidad(enEspera, "en espera", "en espera")}";
+        }
+    }
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            var asignacionesTask = AsignacionesApi.GetAllAsync(null, null, _cts.Token);
+            var cursadasTask = InscripcionesApi.GetAllAsync(null, null, _cts.Token);
+            var comisionesTask = ComisionesApi.GetAllAsync(null, null, _cts.Token);
+            var periodosTask = PeriodosApi.GetAllAsync(_cts.Token);
+            var materiasTask = MateriasApi.GetAllAsync(null, _cts.Token);
+
+            await Task.WhenAll(asignacionesTask, cursadasTask, comisionesTask, periodosTask, materiasTask);
+
+            _asignaciones = await asignacionesTask;
+            _cursadas = await cursadasTask;
+            _comisiones = await comisionesTask;
+            _periodos = await periodosTask;
+            _materias = await materiasTask;
+            _aniosPorMateria = _materias.ToDictionary(m => m.Id, m => m.AnioEnCarrera);
+
+            ConstruirFilas();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            _cargado = true;
+        }
+    }
+
+    private void ConstruirFilas()
+    {
+        var periodosPorId = _periodos.ToDictionary(p => p.Id);
+        var materias = _asignaciones.Where(a => a.IdComision is null).Select(a => a.IdMateria).ToHashSet();
+        var comisiones = _asignaciones.Where(a => a.IdComision.HasValue).Select(a => a.IdComision!.Value).ToHashSet();
+        var cargoPorComision = _asignaciones
+            .Where(a => a.IdComision.HasValue)
+            .ToDictionary(a => a.IdComision!.Value, a => a.Cargo);
+        var cargoPorMateria = _asignaciones
+            .Where(a => a.IdComision is null)
+            .ToDictionary(a => a.IdMateria, a => a.Cargo);
+        var porComision = _cursadas
+            .Where(c => c.Estado != EstadoInscripcionComision.Baja)
+            .GroupBy(c => c.IdComision)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        _filas = _comisiones
+            .Where(c => c.Activo)
+            .Where(c => materias.Contains(c.IdMateria) || comisiones.Contains(c.Id))
+            .Select(c =>
+            {
+                periodosPorId.TryGetValue(c.IdPeriodo, out var periodo);
+                porComision.TryGetValue(c.Id, out var cursadas);
+                var cargo = cargoPorComision.TryGetValue(c.Id, out var cargoComision)
+                    ? cargoComision
+                    : cargoPorMateria.TryGetValue(c.IdMateria, out var cargoMateria)
+                        ? cargoMateria
+                        : (CargoDocente?)null;
+                var anioEnCarrera = _aniosPorMateria.GetValueOrDefault(c.IdMateria);
+                var inscriptos = cursadas?.Count(i => i.Estado == EstadoInscripcionComision.Inscripto) ?? 0;
+                var enEspera = cursadas?.Count(i => i.Estado == EstadoInscripcionComision.EnEspera) ?? 0;
+
+                return new ComisionVista(
+                    c.Id, c.IdMateria, c.MateriaNombre, cargo, anioEnCarrera, c.Codigo, c.Turno, c.ModalidadDictado,
+                    c.CupoMaximo, c.ListaEsperaMaxima, c.IdPeriodo,
+                    periodo?.Anio, periodo?.Tipo, inscriptos, enEspera);
+            })
+            .OrderByDescending(c => c.PeriodoAnio ?? 0)
+            .ThenByDescending(c => c.PeriodoTipo)
+            .ThenBy(c => c.MateriaNombre)
+            .ThenBy(c => c.Codigo)
+            .ToList();
+    }
+
+    private static string PeriodoTexto(short? anio, TipoPeriodo? tipo)
+        => anio is null ? "—" : $"{anio} · {EnumTextos.De(tipo)}";
+
+    private static string CupoTexto(int? cupo) => cupo?.ToString() ?? "—";
+
+    private static string InscriptosTexto(ComisionVista comision)
+        => comision.EnEspera > 0
+            ? $"{comision.Inscriptos} (+{comision.EnEspera} en espera)"
+            : comision.Inscriptos.ToString();
+
+    private static string Cantidad(int cantidad, string singular, string plural)
+        => $"{cantidad} {(cantidad == 1 ? singular : plural)}";
+
+    private void AbrirDetalle(ComisionVista comision)
+    {
+        _seleccionada = comision;
+        _error = null;
+        _ok = null;
+    }
+
+    private void CerrarDetalle() => _seleccionada = null;
+
+    private async Task ImprimirSeleccionadaAsync()
+    {
+        if (_seleccionada is null)
+            return;
+
+        await ImprimirAsync(_seleccionada);
+    }
+
+    private async Task ImprimirAsync(ComisionVista comision)
+    {
+        _imprimiendo = comision;
+        await Task.Delay(50);
+        await Js.InvokeVoidAsync("gaPrint.page");
+    }
+
+    private async Task GuardarCondicionAsync(InscripcionComisionDto cursada, ChangeEventArgs args)
+    {
+        if (!Enum.TryParse<CondicionCursada>(args.Value?.ToString(), out var condicion))
+            return;
+        if (cursada.Condicion == condicion)
+            return;
+
+        _busy = true;
+        _error = null;
+        _ok = null;
+
+        try
+        {
+            await InscripcionesApi.UpdateCondicionAsync(
+                cursada.Id,
+                new ActualizarCondicionRequest(condicion),
+                _cts.Token);
+
+            _ok = $"Se cargó la condición {EnumTextos.De(condicion).ToLowerInvariant()} para {cursada.PersonaNombre}.";
+            await CargarAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+
+    private sealed record ComisionVista(
+        int IdComision,
+        int IdMateria,
+        string MateriaNombre,
+        CargoDocente? Cargo,
+        short AnioEnCarrera,
+        string Codigo,
+        Turno Turno,
+        ModalidadDictado Modalidad,
+        int? CupoMaximo,
+        int? ListaEsperaMaxima,
+        int IdPeriodo,
+        short? PeriodoAnio,
+        TipoPeriodo? PeriodoTipo,
+        int Inscriptos,
+        int EnEspera);
+
+    private sealed record MateriaOpcion(int Id, string Nombre);
+}

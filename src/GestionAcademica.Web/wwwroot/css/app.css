@@ -483,6 +483,202 @@ a {
   margin-bottom: var(--ga-space-8);
 }
 
+.ga-almanaque {
+  padding: var(--ga-space-16);
+  background: var(--ga-card);
+  border: 1px solid var(--ga-stroke);
+  border-radius: var(--ga-radius-card);
+  margin-bottom: var(--ga-space-16);
+}
+
+.ga-almanaque-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ga-space-8);
+  margin-bottom: var(--ga-space-12);
+}
+
+.ga-almanaque-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--ga-space-8);
+}
+
+.ga-almanaque-nav h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0;
+  min-width: 72px;
+  text-align: center;
+}
+
+.ga-almanaque-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: var(--ga-space-12);
+}
+
+.ga-almanaque-mes h3 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 var(--ga-space-8);
+  text-align: center;
+}
+
+.ga-almanaque-semana {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  margin-bottom: 2px;
+}
+
+.ga-almanaque-semana span {
+  text-align: center;
+  font-size: 11px;
+  color: var(--ga-text-soft);
+}
+
+.ga-almanaque-dias {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.ga-almanaque-dias span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  font-size: 12px;
+  border-radius: var(--ga-radius-control);
+  color: var(--ga-text);
+  position: relative;
+}
+
+.ga-almanaque-dias .ga-almanaque-dia-mesa {
+  background: var(--ga-accent);
+  color: var(--ga-layer-alt);
+  font-weight: 700;
+}
+
+.ga-almanaque-dias .ga-almanaque-dia-hoy {
+  box-shadow: inset 0 0 0 3px var(--ga-accent);
+  font-weight: 700;
+}
+
+.ga-almanaque-dias .ga-almanaque-dia-periodo-1 {
+  background: var(--ga-success);
+  color: var(--ga-layer-alt);
+  font-weight: 700;
+}
+
+.ga-almanaque-dias .ga-almanaque-dia-periodo-2 {
+  background: var(--ga-warning);
+  color: var(--ga-layer-alt);
+  font-weight: 700;
+}
+
+.ga-almanaque-dias .ga-almanaque-dia-periodo-anual {
+  background: var(--ga-danger);
+  color: var(--ga-layer-alt);
+  font-weight: 700;
+}
+
+.ga-almanaque-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ga-space-12);
+  margin-top: var(--ga-space-12);
+  font-size: 12px;
+  color: var(--ga-text-soft);
+}
+
+.ga-almanaque-leyenda span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ga-space-4);
+}
+
+.ga-almanaque-marca {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ga-almanaque-marca-hoy {
+  box-shadow: inset 0 0 0 3px var(--ga-accent);
+}
+
+.ga-almanaque-marca-mesa {
+  background: var(--ga-accent);
+}
+
+.ga-almanaque-marca-periodo-1 {
+  background: var(--ga-success);
+}
+
+.ga-almanaque-marca-periodo-2 {
+  background: var(--ga-warning);
+}
+
+.ga-almanaque-marca-periodo-anual {
+  background: var(--ga-danger);
+}
+
+.ga-almanaque-eventos {
+  padding: var(--ga-space-16);
+  background: var(--ga-card);
+  border: 1px solid var(--ga-stroke);
+  border-radius: var(--ga-radius-card);
+  margin-bottom: var(--ga-space-16);
+}
+
+.ga-almanaque-eventos h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 var(--ga-space-8);
+}
+
+.ga-almanaque-eventos ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ga-almanaque-eventos li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--ga-space-8);
+  padding: var(--ga-space-8) 0;
+  border-bottom: 1px solid var(--ga-stroke);
+}
+
+.ga-almanaque-eventos li:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.ga-evento-fecha {
+  font-weight: 600;
+  color: var(--ga-accent);
+  min-width: 130px;
+  font-size: 13px;
+}
+
+.ga-evento-titulo {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.ga-evento-detalle {
+  color: var(--ga-text-soft);
+  font-size: 12px;
+}
+
 .ga-pager {
   display: flex;
   align-items: center;
@@ -689,6 +885,15 @@ a {
   .ga-profile-grid {
     grid-template-columns: 1fr;
   }
+
+  .ga-almanaque-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* Bloque de impresión de listas de comisión: oculto en pantalla. */
+.ga-print-only {
+  display: none;
 }
 
 /* Impresión: se oculta el shell interactivo y se muestra solo el contenido. */
@@ -734,5 +939,49 @@ a {
 
   .ga-grid-wrap .fluent-data-grid {
     min-height: 0 !important;
+  }
+
+  .ga-no-print,
+  .ga-page-header,
+  .ga-panel,
+  .ga-panel-backdrop {
+    display: none !important;
+  }
+
+  .ga-print-only {
+    display: block !important;
+  }
+
+  .ga-print-only h2 {
+    margin: 0 0 0.25rem;
+  }
+
+  .ga-print-subtitle {
+    font-weight: 600;
+    margin: 0 0 0.25rem;
+  }
+
+  .ga-print-meta {
+    margin: 0 0 0.25rem;
+  }
+
+  .ga-print-count {
+    margin: 0 0 1rem;
+  }
+
+  .ga-print-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .ga-print-table th,
+  .ga-print-table td {
+    border: 1px solid #cccccc;
+    padding: 4px 8px;
+    text-align: left;
+  }
+
+  .ga-print-table th {
+    background: #f0f0f0;
   }
 }
