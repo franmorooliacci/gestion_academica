@@ -145,6 +145,8 @@ public sealed class CuentaYPerfilTests
         Assert.Equal(8m, perfil.Notas[0].Nota);
         Assert.Equal(_fixture.IdMateria, perfil.Cursadas[0].IdMateria);
         Assert.Equal(_fixture.IdCarrera, perfil.Cursadas[0].IdCarrera);
+        Assert.Equal((short)2030, perfil.Cursadas[0].PeriodoAnio);
+        Assert.Equal(persona.Dni, perfil.Cursadas[0].PersonaDni);
         Assert.Equal(_fixture.IdMateria, perfil.Notas[0].IdMateria);
         Assert.Single(perfil.AsignacionesDocentes);
 

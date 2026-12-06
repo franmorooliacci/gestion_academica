@@ -15,6 +15,12 @@ public sealed class EstadoAcademicoServiceTests
         => new() { Estado = estado, Condicion = condicion };
 
     [Fact]
+    public void La_nota_minima_aprobatoria_es_6()
+    {
+        Assert.Equal(6m, EstadoAcademicoService.NotaAprobatoria);
+    }
+
+    [Fact]
     public void Final_con_la_nota_minima_esta_aprobado()
     {
         Assert.True(Aprobada(EstadoAcademicoService.NotaAprobatoria));
