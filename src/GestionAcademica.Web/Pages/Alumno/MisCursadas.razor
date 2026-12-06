@@ -2,6 +2,7 @@
 @attribute [Authorize(Roles = AppRoles.Alumno)]
 @implements IDisposable
 @inject IInscripcionesComisionApi InscripcionesApi
+@inject IMateriasApi MateriasApi
 
 <PageTitle>Mis cursadas · Gestión Académica</PageTitle>
 
@@ -31,10 +32,30 @@ else
   <div class="ga-grid-wrap">
     <div class="ga-grid-toolbar">
       <div class="ga-filters">
-        <div class="ga-field">
+        <div class="ga-field ga-field-search">
           <label for="filtro-mis-cursadas">Buscar</label>
           <input id="filtro-mis-cursadas" class="ga-control" placeholder="Materia o comisión"
                  @bind="_texto" @bind:event="oninput" />
+        </div>
+        <div class="ga-field">
+          <label for="filtro-materia-mis-cursadas">Materia</label>
+          <select id="filtro-materia-mis-cursadas" @bind="_materiaFiltro" @bind:after="AjustarAnioMateria">
+            <option value="0">Todas</option>
+            @foreach (var materia in MateriasDisponibles)
+            {
+              <option value="@materia.Id">@materia.Nombre</option>
+            }
+          </select>
+        </div>
+        <div class="ga-field">
+          <label for="filtro-anio-mis-cursadas">Año</label>
+          <select id="filtro-anio-mis-cursadas" @bind="_anioFiltro">
+            <option value="0">Todos</option>
+            @foreach (var anio in AniosDisponibles)
+            {
+              <option value="@anio">@($"{anio}º año")</option>
+            }
+          </select>
         </div>
         <div class="ga-field">
           <label for="filtro-estado-cursadas">Estado</label>
@@ -52,11 +73,6 @@ else
             <option value="2">Libre</option>
           </select>
         </div>
-      </div>
-      <div class="ga-toolbar-actions">
-        <FluentButton Appearance="Appearance.Neutral" OnClick="CargarAsync" Disabled="_busy" Title="Actualizar">
-          <FluentIcon Value="@(new Icons.Regular.Size20.ArrowClockwise())" />
-        </FluentButton>
       </div>
     </div>
 
@@ -130,7 +146,11 @@ else
     private readonly PagerState _pager = new();
 
     private List<InscripcionComisionDto> _cursadas = [];
+    private List<MateriaDto> _materias = [];
+    private Dictionary<int, short> _aniosPorMateria = new();
     private string? _texto;
+    private int _materiaFiltro;
+    private int _anioFiltro;
     private int _estadoFiltro;
     private int _condicionFiltro;
     private int? _confirmandoId;
@@ -138,6 +158,47 @@ else
     private bool _cargado;
     private string? _error;
     private string? _ok;
+
+    private IReadOnlyList<MateriaOpcion> MateriasDisponibles => _cursadas
+        .Where(c => c.Estado != EstadoInscripcionComision.Baja)
+        .Select(c => new MateriaOpcion(c.IdMateria, c.MateriaNombre))
+        .DistinctBy(m => m.Id)
+        .OrderBy(m => m.Nombre)
+        .ToList();
+
+    private IReadOnlyList<short> AniosDisponibles
+    {
+        get
+        {
+            // Con una materia elegida, el año queda determinado por esa materia.
+            if (_materiaFiltro != 0)
+            {
+                var anio = _aniosPorMateria.GetValueOrDefault(_materiaFiltro);
+                return anio > 0 ? [anio] : [];
+            }
+
+            return _cursadas
+                .Where(c => c.Estado != EstadoInscripcionComision.Baja)
+                .Select(c => _aniosPorMateria.GetValueOrDefault(c.IdMateria))
+                .Where(a => a > 0)
+                .Distinct()
+                .OrderBy(a => a)
+                .ToList();
+        }
+    }
+
+    private void AjustarAnioMateria()
+    {
+        if (_materiaFiltro == 0)
+        {
+            _anioFiltro = 0;
+            return;
+        }
+
+        var anio = _aniosPorMateria.GetValueOrDefault(_materiaFiltro);
+        if (anio > 0)
+            _anioFiltro = anio;
+    }
 
     private IReadOnlyList<InscripcionComisionDto> Filtradas
     {
@@ -147,6 +208,9 @@ else
 
             return _cursadas
                 .Where(c => c.Estado != EstadoInscripcionComision.Baja)
+                .Where(c => _materiaFiltro == 0 || c.IdMateria == _materiaFiltro)
+                .Where(c => _anioFiltro == 0
+                            || _aniosPorMateria.GetValueOrDefault(c.IdMateria) == _anioFiltro)
                 .Where(c => _estadoFiltro switch
                 {
                     1 => c.Estado == EstadoInscripcionComision.Inscripto,
@@ -176,7 +240,14 @@ else
 
         try
         {
-            _cursadas = await InscripcionesApi.GetAllAsync(null, null, _cts.Token);
+            var cursadasTask = InscripcionesApi.GetAllAsync(null, null, _cts.Token);
+            var materiasTask = MateriasApi.GetAllAsync(null, _cts.Token);
+
+            await Task.WhenAll(cursadasTask, materiasTask);
+
+            _cursadas = await cursadasTask;
+            _materias = await materiasTask;
+            _aniosPorMateria = _materias.ToDictionary(m => m.Id, m => m.AnioEnCarrera);
         }
         catch (OperationCanceledException)
         {
@@ -232,4 +303,6 @@ else
         _cts.Cancel();
         _cts.Dispose();
     }
+
+    private sealed record MateriaOpcion(int Id, string Nombre);
 }

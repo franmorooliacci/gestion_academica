@@ -1,16 +1,16 @@
 @page "/alumno/inscripcion-cursadas"
 @attribute [Authorize(Roles = AppRoles.Alumno)]
 @implements IDisposable
-@inject IInscripcionesCarreraApi InscripcionesCarreraApi
 @inject IInscripcionesComisionApi InscripcionesComisionApi
 @inject IPeriodosApi PeriodosApi
 @inject IMateriasApi MateriasApi
 @inject IComisionesApi ComisionesApi
+@inject ICuentaApi CuentaApi
 
 <PageTitle>Inscripción a cursadas · Gestión Académica</PageTitle>
 
 <PageHeader Title="Inscripción a cursadas"
-            Subtitle="Comisiones abiertas de tu carrera. La API valida cupos, correlatividades y reinscripción." />
+            Subtitle="Elegí la comisión de tu carrera para anotarte." />
 
 @if (!string.IsNullOrWhiteSpace(_error))
 {
@@ -53,7 +53,7 @@ else
   <div class="ga-grid-wrap">
     <div class="ga-grid-toolbar">
       <div class="ga-filters">
-        <div class="ga-field">
+        <div class="ga-field ga-field-search">
           <label for="filtro-cursadas">Buscar</label>
           <input id="filtro-cursadas" class="ga-control" placeholder="Materia o comisión"
                  @bind="_texto" @bind:event="oninput" />
@@ -69,6 +69,26 @@ else
           </select>
         </div>
         <div class="ga-field">
+          <label for="filtro-materia-cursadas">Materia</label>
+          <select id="filtro-materia-cursadas" @bind="_materiaFiltro" @bind:after="AjustarAnioMateria">
+            <option value="0">Todas</option>
+            @foreach (var materia in MateriasDisponibles)
+            {
+              <option value="@materia.Id">@materia.Nombre</option>
+            }
+          </select>
+        </div>
+        <div class="ga-field">
+          <label for="filtro-anio-cursadas">Año</label>
+          <select id="filtro-anio-cursadas" @bind="_anioFiltro">
+            <option value="0">Todos</option>
+            @foreach (var anio in AniosDisponibles)
+            {
+              <option value="@anio">@($"{anio}º año")</option>
+            }
+          </select>
+        </div>
+        <div class="ga-field">
           <label for="filtro-periodo-cursadas">Período</label>
           <select id="filtro-periodo-cursadas" @bind="_periodoFiltro">
             <option value="0">Todos</option>
@@ -78,11 +98,6 @@ else
             }
           </select>
         </div>
-      </div>
-      <div class="ga-toolbar-actions">
-        <FluentButton Appearance="Appearance.Neutral" OnClick="CargarAsync" Disabled="_busy" Title="Actualizar">
-          <FluentIcon Value="@(new Icons.Regular.Size20.ArrowClockwise())" />
-        </FluentButton>
       </div>
     </div>
 
@@ -104,11 +119,11 @@ else
         <PropertyColumn Title="Modalidad" Property="@(x => EnumTextos.De(x.Modalidad))" />
         <PropertyColumn Title="Período" Property="@(x => x.PeriodoNombre)" />
         <TemplateColumn Title="Acción">
-          @if (context.YaInscripto)
+          @if (context.MiEstado is not null)
           {
             <span class="@UiFormat.BadgeClass(context.MiEstado)">@EnumTextos.De(context.MiEstado)</span>
           }
-          else
+          else if (context.OtraComisionCodigo is null)
           {
             <FluentButton Appearance="Appearance.Accent"
                           Disabled="@(_inscribiendoId is not null)"
@@ -129,6 +144,9 @@ else
 }
 
 @code {
+    // Misma nota mínima aprobatoria que EstadoAcademicoService (solo para ocultar ofertas).
+    private const decimal NotaAprobatoria = 4m;
+
     private readonly CancellationTokenSource _cts = new();
     private readonly PagerState _pager = new();
 
@@ -138,9 +156,12 @@ else
     private List<MateriaDto> _materias = [];
     private List<ComisionDto> _comisiones = [];
     private List<OfertaCursada> _ofertas = [];
+    private HashSet<int> _materiasAprobadas = [];
 
     private string? _texto;
     private int _carreraFiltro;
+    private int _materiaFiltro;
+    private int _anioFiltro;
     private int _periodoFiltro;
     private int? _inscribiendoId;
     private bool _busy;
@@ -177,6 +198,45 @@ else
         .Select(p => new PeriodoOpcion(p.Id, $"{p.Anio} · {EnumTextos.De(p.Tipo)}"))
         .ToList();
 
+    private IReadOnlyList<MateriaOpcion> MateriasDisponibles => _ofertas
+        .Select(o => new MateriaOpcion(o.IdMateria, o.MateriaNombre))
+        .DistinctBy(m => m.Id)
+        .OrderBy(m => m.Nombre)
+        .ToList();
+
+    private IReadOnlyList<short> AniosDisponibles
+    {
+        get
+        {
+            // Con una materia elegida, el año queda determinado por esa materia.
+            if (_materiaFiltro != 0)
+            {
+                var materia = _ofertas.FirstOrDefault(o => o.IdMateria == _materiaFiltro);
+                return materia is null ? [] : [materia.AnioEnCarrera];
+            }
+
+            return _ofertas
+                .Where(o => _carreraFiltro == 0 || o.IdCarrera == _carreraFiltro)
+                .Select(o => o.AnioEnCarrera)
+                .Distinct()
+                .OrderBy(a => a)
+                .ToList();
+        }
+    }
+
+    private void AjustarAnioMateria()
+    {
+        if (_materiaFiltro == 0)
+        {
+            _anioFiltro = 0;
+            return;
+        }
+
+        var materia = _ofertas.FirstOrDefault(o => o.IdMateria == _materiaFiltro);
+        if (materia is not null)
+            _anioFiltro = materia.AnioEnCarrera;
+    }
+
     private IReadOnlyList<OfertaCursada> Filtradas
     {
         get
@@ -184,6 +244,8 @@ else
             var texto = (_texto ?? string.Empty).Trim();
             return _ofertas
                 .Where(o => _carreraFiltro == 0 || o.IdCarrera == _carreraFiltro)
+                .Where(o => _materiaFiltro == 0 || o.IdMateria == _materiaFiltro)
+                .Where(o => _anioFiltro == 0 || o.AnioEnCarrera == _anioFiltro)
                 .Where(o => _periodoFiltro == 0 || o.IdPeriodo == _periodoFiltro)
                 .Where(o => texto.Length == 0
                             || o.MateriaNombre.Contains(texto, StringComparison.OrdinalIgnoreCase)
@@ -204,18 +266,24 @@ else
 
         try
         {
-            var inscripcionesTask = InscripcionesCarreraApi.GetAllAsync(null, null, _cts.Token);
-            var cursadasTask = InscripcionesComisionApi.GetAllAsync(null, null, _cts.Token);
+            // El estado académico ya trae el expediente y las notas calculados en el
+            // backend: lo usamos para saber qué materias están aprobadas sin repetir reglas.
+            var estadoTask = CuentaApi.GetEstadoAcademicoAsync(_cts.Token);
             var periodosTask = PeriodosApi.GetAllAsync(_cts.Token);
             var materiasTask = MateriasApi.GetAllAsync(null, _cts.Token);
             var comisionesTask = ComisionesApi.GetAllAsync(null, null, _cts.Token);
 
-            await Task.WhenAll(inscripcionesTask, cursadasTask, periodosTask, materiasTask, comisionesTask);
+            await Task.WhenAll(estadoTask, periodosTask, materiasTask, comisionesTask);
 
-            _inscripcionesCarrera = (await inscripcionesTask)
+            var estado = await estadoTask;
+            _inscripcionesCarrera = estado.InscripcionesCarrera
                 .Where(ic => ic.Estado == EstadoInscripcionCarrera.Activa)
                 .ToList();
-            _cursadas = await cursadasTask;
+            _cursadas = estado.Cursadas.ToList();
+            _materiasAprobadas = estado.Notas
+                .Where(n => n.Nota is >= NotaAprobatoria)
+                .Select(n => n.IdMateria)
+                .ToHashSet();
             _periodos = await periodosTask;
             _materias = await materiasTask;
             _comisiones = await comisionesTask;
@@ -242,6 +310,7 @@ else
             .Where(p => p.InscripcionComisionesAbierta)
             .ToDictionary(p => p.Id);
         var materias = _materias.ToDictionary(m => m.Id);
+        var comisionesPorId = _comisiones.ToDictionary(c => c.Id);
         var inscripcionesPorCarrera = _inscripcionesCarrera
             .GroupBy(ic => ic.IdCarrera)
             .ToDictionary(g => g.Key, g => g.First());
@@ -259,9 +328,21 @@ else
             if (!inscripcionesPorCarrera.TryGetValue(materia.IdCarrera, out var inscripcion))
                 continue;
 
+            // Las materias ya aprobadas no se ofrecen para volver a cursarlas.
+            if (_materiasAprobadas.Contains(materia.Id))
+                continue;
+
             var mia = _cursadas.FirstOrDefault(c =>
                 c.IdComision == comision.Id
                 && c.Estado != EstadoInscripcionComision.Baja);
+
+            // Inscripción vigente en otra comisión de la misma materia y del mismo período.
+            var otra = _cursadas.FirstOrDefault(c =>
+                c.IdMateria == materia.Id
+                && c.IdComision != comision.Id
+                && c.Estado != EstadoInscripcionComision.Baja
+                && comisionesPorId.TryGetValue(c.IdComision, out var otraComision)
+                && otraComision.IdPeriodo == comision.IdPeriodo);
 
             ofertas.Add(new OfertaCursada(
                 comision.Id,
@@ -274,8 +355,10 @@ else
                 $"{periodo.Anio} · {EnumTextos.De(periodo.Tipo)}",
                 materia.IdCarrera,
                 comision.IdPeriodo,
-                mia is not null,
-                mia?.Estado));
+                materia.Id,
+                materia.AnioEnCarrera,
+                mia?.Estado,
+                otra?.ComisionCodigo));
         }
 
         _ofertas = ofertas;
@@ -331,10 +414,14 @@ else
         string PeriodoNombre,
         int IdCarrera,
         int IdPeriodo,
-        bool YaInscripto,
-        EstadoInscripcionComision? MiEstado);
+        int IdMateria,
+        short AnioEnCarrera,
+        EstadoInscripcionComision? MiEstado,
+        string? OtraComisionCodigo);
 
     private sealed record PeriodoOpcion(int Id, string Nombre);
 
     private sealed record CarreraOpcion(int Id, string Nombre);
+
+    private sealed record MateriaOpcion(int Id, string Nombre);
 }
