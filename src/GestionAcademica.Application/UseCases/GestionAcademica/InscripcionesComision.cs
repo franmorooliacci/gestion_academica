@@ -146,6 +146,31 @@ public sealed class CreateInscripcionComisionCommandHandler : IRequestHandler<Cr
         if (!comision.Periodo.InscripcionComisionesAbierta)
             throw new VentanaInscripcionCerradaException("la inscripción a comisiones del período está cerrada.");
 
+        // No se puede cursar una materia que ya está aprobada.
+        var materiaAprobada = await _db.InscripcionesExamen.AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(ie => ie.IdInscripcionCarrera == req.IdInscripcionCarrera
+                         && ie.Examen.IdMateria == comision.IdMateria)
+            .Where(EstadoAcademicoService.FinalAprobado)
+            .AnyAsync(ct);
+
+        if (materiaAprobada)
+            throw new ReglaDeNegocioException($"Ya tenés aprobada {comision.Materia.Nombre}.");
+
+        // No se puede tener dos comisiones vigentes de la misma materia en el mismo período.
+        // Se acota al período para permitir volver a cursar la materia en un período posterior.
+        var enOtraComision = await _db.InscripcionesComision.AsNoTracking()
+            .Where(i => i.IdInscripcionCarrera == req.IdInscripcionCarrera
+                        && i.Comision.IdMateria == comision.IdMateria
+                        && i.Comision.IdPeriodo == comision.IdPeriodo
+                        && i.IdComision != req.IdComision
+                        && i.Estado != EstadoInscripcionComision.Baja)
+            .AnyAsync(ct);
+
+        if (enOtraComision)
+            throw new ReglaDeNegocioException(
+                $"Ya estás inscripto en otra comisión de {comision.Materia.Nombre}.");
+
         // Correlatividades de la materia (según tipo_requisito).
         await ValidarCorrelatividadesAsync(comision.IdMateria, inscripcionCarrera, ct);
 

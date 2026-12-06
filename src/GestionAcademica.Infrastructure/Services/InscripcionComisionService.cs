@@ -30,7 +30,7 @@ public sealed class InscripcionComisionService : IInscripcionComisionService
             i => i.IdInscripcionCarrera == idInscripcionCarrera && i.IdComision == idComision, ct);
 
         if (existente is not null)
-            throw new ReglaDeNegocioException("El alumno ya posee una inscripción en esta comisión.");
+            throw new ReglaDeNegocioException("Ya estás inscripto en esta comisión.");
 
         var inscriptos = await ContarPorEstadoAsync(idComision, EstadoInscripcionComision.Inscripto, ct);
         var enEspera = await ContarPorEstadoAsync(idComision, EstadoInscripcionComision.EnEspera, ct);
