@@ -1,3 +1,4 @@
+using GestionAcademica.Api.Authorization;
 using GestionAcademica.Application.UseCases.GestionAcademica;
 using GestionAcademica.Shared.Contracts.DTOs;
 using MediatR;
@@ -31,4 +32,10 @@ public sealed class CuentaController : ApiControllerBase
     [HttpGet("estado-academico")]
     public async Task<ActionResult<EstadoAcademicoDto>> GetEstadoAcademico(CancellationToken ct)
         => Ok(await _sender.Send(new GetMiEstadoAcademicoQuery(SolicitanteActual), ct));
+
+    /// <summary>Avance del alumno sobre el plan de cada carrera: estado y correlativas pendientes.</summary>
+    [HttpGet("avance")]
+    [Authorize(Policy = Policies.Alumno)]
+    public async Task<ActionResult<IReadOnlyList<AvanceCarreraDto>>> GetAvance(CancellationToken ct)
+        => Ok(await _sender.Send(new GetMiAvanceQuery(SolicitanteActual), ct));
 }

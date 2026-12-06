@@ -43,6 +43,7 @@ public static class DependencyInjection
         services.AddSingleton<ICertificadoSettings>(certificadoSettings);
         services.AddSingleton<ICertificadoFileStorage, CertificadoFileStorage>();
         services.AddSingleton<ICertificadoPdfGenerator, CertificadoPdfGenerator>();
+        services.AddSingleton<IActaExamenPdfGenerator, ActaExamenPdfGenerator>();
 
         return services;
     }

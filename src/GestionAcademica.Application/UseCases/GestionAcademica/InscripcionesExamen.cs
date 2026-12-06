@@ -76,7 +76,8 @@ public sealed class GetInscripcionesExamenQueryHandler : IRequestHandler<GetInsc
         i.IdExamen,
         i.Estado,
         i.Nota,
-        i.FechaInscripcion);
+        i.FechaInscripcion,
+        i.InscripcionCarrera?.Persona?.Dni ?? string.Empty);
 }
 
 public sealed record CreateInscripcionExamenCommand(CrearInscripcionExamenRequest Request, Solicitante Solicitante)

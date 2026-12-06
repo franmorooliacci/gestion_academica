@@ -25,6 +25,7 @@ public sealed class GetInscripcionesComisionQueryHandler : IRequestHandler<GetIn
     {
         var query = _db.InscripcionesComision.AsNoTracking()
             .Include(i => i.Comision).ThenInclude(c => c.Materia).ThenInclude(m => m.Carrera)
+            .Include(i => i.Comision).ThenInclude(c => c.Periodo)
             .Include(i => i.InscripcionCarrera).ThenInclude(ic => ic.Persona)
             .AsQueryable();
 
@@ -93,7 +94,11 @@ public sealed class GetInscripcionesComisionQueryHandler : IRequestHandler<GetIn
         i.FechaInscripcion,
         i.Comision?.Materia?.IdMateria ?? 0,
         i.Comision?.Materia?.IdCarrera ?? 0,
-        i.Comision?.Materia?.Carrera?.Nombre ?? string.Empty);
+        i.Comision?.Materia?.Carrera?.Nombre ?? string.Empty,
+        i.InscripcionCarrera?.Persona?.Dni ?? string.Empty,
+        i.Comision?.IdPeriodo ?? 0,
+        i.Comision?.Periodo?.Anio,
+        i.Comision?.Periodo?.Tipo);
 }
 
 public sealed record CreateInscripcionComisionCommand(CrearInscripcionComisionRequest Request, Solicitante Solicitante)
@@ -189,7 +194,11 @@ public sealed class CreateInscripcionComisionCommandHandler : IRequestHandler<Cr
             inscripcion.FechaInscripcion,
             comision.Materia.IdMateria,
             comision.Materia.IdCarrera,
-            inscripcionCarrera.Carrera.Nombre);
+            inscripcionCarrera.Carrera.Nombre,
+            inscripcionCarrera.Persona.Dni,
+            comision.IdPeriodo,
+            comision.Periodo.Anio,
+            comision.Periodo.Tipo);
     }
 
     private async Task ValidarCorrelatividadesAsync(int idMateria, InscripcionCarrera inscripcionCarrera, CancellationToken ct)
@@ -264,7 +273,8 @@ public sealed class BajaInscripcionComisionCommandHandler : IRequestHandler<Baja
         await _service.DarDeBajaAsync(command.Id, ct);
 
         var inscripcion = await _db.InscripcionesComision.AsNoTracking()
-            .Include(i => i.Comision).ThenInclude(c => c.Materia)
+            .Include(i => i.Comision).ThenInclude(c => c.Materia).ThenInclude(m => m.Carrera)
+            .Include(i => i.Comision).ThenInclude(c => c.Periodo)
             .Include(i => i.InscripcionCarrera).ThenInclude(ic => ic.Persona)
             .FirstOrDefaultAsync(i => i.IdInscripcionComision == command.Id, ct)
             ?? throw new NotFoundException($"inscripción a comisión {command.Id}");
@@ -287,7 +297,8 @@ public sealed class UpdateCondicionInscripcionComisionCommandHandler
     public async Task<InscripcionComisionDto> Handle(UpdateCondicionInscripcionComisionCommand command, CancellationToken ct)
     {
         var inscripcion = await _db.InscripcionesComision
-            .Include(i => i.Comision).ThenInclude(c => c.Materia)
+            .Include(i => i.Comision).ThenInclude(c => c.Materia).ThenInclude(m => m.Carrera)
+            .Include(i => i.Comision).ThenInclude(c => c.Periodo)
             .Include(i => i.InscripcionCarrera).ThenInclude(ic => ic.Persona)
             .FirstOrDefaultAsync(i => i.IdInscripcionComision == command.Id, ct)
             ?? throw new NotFoundException($"inscripción a comisión {command.Id}");

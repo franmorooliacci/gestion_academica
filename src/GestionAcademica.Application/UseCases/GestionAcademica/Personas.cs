@@ -200,6 +200,7 @@ public sealed class GetPersonaPerfilQueryHandler
         // aunque la comisión/materia ya esté desactivada.
         var cursadas = await _db.InscripcionesComision.IgnoreQueryFilters().AsNoTracking()
             .Include(i => i.Comision).ThenInclude(c => c.Materia).ThenInclude(m => m.Carrera)
+            .Include(i => i.Comision).ThenInclude(c => c.Periodo)
             .Include(i => i.InscripcionCarrera).ThenInclude(ic => ic.Persona)
             .Where(i => idsInscripcionCarrera.Contains(i.IdInscripcionCarrera))
             .OrderByDescending(i => i.FechaInscripcion)

@@ -252,7 +252,7 @@ public sealed class GenerarCertificadoCommandHandler
     }
 
     /// <summary>
-    /// Historial académico completo: aprobadas (final ≥ 4), regularizadas, en curso o pendientes.
+    /// Historial académico completo: aprobadas (final ≥ 6), regularizadas, en curso o pendientes.
     /// </summary>
     private async Task<IReadOnlyList<CertificadoMateriaPdf>> MateriasAnaliticoAsync(
         InscripcionCarrera inscripcion, CancellationToken ct)

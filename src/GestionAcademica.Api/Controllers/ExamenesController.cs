@@ -78,4 +78,15 @@ public sealed class ExamenesController : ApiControllerBase
         int id, [FromBody] CerrarActaExamenRequest request, CancellationToken ct)
         => Ok(await _sender.Send(
             new CerrarActaExamenCommand(id, request, SolicitanteActual), ct));
+
+    /// <summary>Acta oficial en PDF (server-side). Solo el profesor asignado a la materia.</summary>
+    [HttpGet("{id:int}/acta/pdf")]
+    [Authorize(Policy = Policies.Profesor)]
+    public async Task<IActionResult> DescargarActa(int id, CancellationToken ct)
+    {
+        var archivo = await _sender.Send(
+            new DescargarActaExamenPdfQuery(id, SolicitanteActual), ct);
+
+        return File(archivo.Contenido, archivo.ContentType, archivo.NombreArchivo);
+    }
 }

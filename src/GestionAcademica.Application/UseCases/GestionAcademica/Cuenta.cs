@@ -1,7 +1,10 @@
 using GestionAcademica.Application.Common;
 using GestionAcademica.Application.Interfaces;
+using GestionAcademica.Domain.Services;
 using GestionAcademica.Shared.Contracts.DTOs;
+using GestionAcademica.Shared.Contracts.Enums;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 
 namespace GestionAcademica.Application.UseCases.GestionAcademica;
 
@@ -70,5 +73,115 @@ public sealed class GetMiEstadoAcademicoQueryHandler
             perfil.InscripcionesCarrera,
             perfil.Cursadas,
             perfil.Notas);
+    }
+}
+
+/// <summary>
+/// Avance del propio alumno sobre el plan de cada carrera activa: estado por materia y
+/// correlativas pendientes. Se arma con las mismas reglas de dominio que el resto del
+/// sistema, sin duplicar lógica en el cliente.
+/// </summary>
+public sealed record GetMiAvanceQuery(Solicitante Solicitante)
+    : IRequest<IReadOnlyList<AvanceCarreraDto>>;
+
+public sealed class GetMiAvanceQueryHandler
+    : IRequestHandler<GetMiAvanceQuery, IReadOnlyList<AvanceCarreraDto>>
+{
+    private readonly IApplicationDbContext _db;
+    public GetMiAvanceQueryHandler(IApplicationDbContext db) => _db = db;
+
+    public async Task<IReadOnlyList<AvanceCarreraDto>> Handle(
+        GetMiAvanceQuery request, CancellationToken ct)
+    {
+        var inscripciones = await _db.InscripcionesCarrera.AsNoTracking()
+            .Include(ic => ic.Carrera)
+            .Where(ic => ic.IdPersona == request.Solicitante.IdPersona
+                         && ic.Estado == EstadoInscripcionCarrera.Activa)
+            .OrderBy(ic => ic.Carrera.Nombre)
+            .ToListAsync(ct);
+
+        var resultado = new List<AvanceCarreraDto>(inscripciones.Count);
+
+        foreach (var inscripcion in inscripciones)
+        {
+            // El plan incluye materias activas y, además, materias inactivas en las que el
+            // alumno ya tiene historial (aprobada, regularizada o en curso).
+            var materias = await _db.Materias.IgnoreQueryFilters().AsNoTracking()
+                .Where(m => m.IdCarrera == inscripcion.IdCarrera)
+                .OrderBy(m => m.AnioEnCarrera).ThenBy(m => m.Nombre)
+                .ToListAsync(ct);
+
+            var idsMaterias = materias.Select(m => m.IdMateria).ToList();
+
+            // El historial no depende del borrado lógico: una materia o comisión
+            // desactivada sigue contando para quien ya la cursó.
+            var cursadas = await _db.InscripcionesComision.IgnoreQueryFilters().AsNoTracking()
+                .Include(i => i.Comision)
+                .Where(i => i.IdInscripcionCarrera == inscripcion.IdInscripcionCarrera
+                            && i.Estado != EstadoInscripcionComision.Baja)
+                .ToListAsync(ct);
+
+            var finales = await _db.InscripcionesExamen.IgnoreQueryFilters().AsNoTracking()
+                .Include(i => i.Examen)
+                .Where(i => i.IdInscripcionCarrera == inscripcion.IdInscripcionCarrera)
+                .Where(EstadoAcademicoService.FinalAprobado)
+                .ToListAsync(ct);
+
+            var requisitos = await _db.Correlatividades.IgnoreQueryFilters().AsNoTracking()
+                .Include(c => c.MateriaRequisito)
+                .Where(c => idsMaterias.Contains(c.IdMateria))
+                .ToListAsync(ct);
+
+            var aprobadas = finales.Select(f => f.Examen.IdMateria).ToHashSet();
+            var regularizadas = cursadas
+                .Where(EstadoAcademicoService.EstaRegularizada)
+                .Select(c => c.Comision.IdMateria)
+                .ToHashSet();
+            var enCurso = cursadas
+                .Where(c => c.Estado is EstadoInscripcionComision.Inscripto
+                            or EstadoInscripcionComision.EnEspera)
+                .Select(c => c.Comision.IdMateria)
+                .ToHashSet();
+
+            var filas = new List<MateriaAvanceDto>(materias.Count);
+            foreach (var materia in materias)
+            {
+                var tieneHistorial = aprobadas.Contains(materia.IdMateria)
+                    || regularizadas.Contains(materia.IdMateria)
+                    || enCurso.Contains(materia.IdMateria);
+
+                if (!materia.Activa && !tieneHistorial)
+                    continue;
+
+                var requisitosMateria = requisitos
+                    .Where(r => r.IdMateria == materia.IdMateria)
+                    .ToList();
+
+                var (estado, pendientes) = AvanceMateriaService.Clasificar(
+                    materia.IdMateria, aprobadas, regularizadas, enCurso, requisitosMateria);
+
+                filas.Add(new MateriaAvanceDto(
+                    materia.IdMateria,
+                    materia.Codigo,
+                    materia.Nombre,
+                    materia.AnioEnCarrera,
+                    materia.RegimenCursada,
+                    materia.Activa,
+                    estado,
+                    pendientes
+                        .Select(r => new RequisitoPendienteDto(
+                            r.IdMateriaRequisito,
+                            r.MateriaRequisito?.Nombre ?? r.IdMateriaRequisito.ToString(),
+                            r.TipoRequisito))
+                        .ToList()));
+            }
+
+            resultado.Add(new AvanceCarreraDto(
+                inscripcion.IdCarrera,
+                inscripcion.Carrera?.Nombre ?? string.Empty,
+                filas));
+        }
+
+        return resultado;
     }
 }
