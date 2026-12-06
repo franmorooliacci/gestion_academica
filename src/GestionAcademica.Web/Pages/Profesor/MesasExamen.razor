@@ -4,6 +4,7 @@
 @inject IExamenesApi ExamenesApi
 @inject IAsignacionesDocentesApi AsignacionesApi
 @inject IMateriasApi MateriasApi
+@inject IJSRuntime Js
 
 <PageTitle>Mesas de examen · Gestión Académica</PageTitle>
 
@@ -132,8 +133,9 @@ else
       {
         <div class="ga-grid-wrap ga-section">
           <FluentDataGrid Items="@_acta.AsQueryable()"
-                          GridTemplateColumns="2fr 1.2fr 1fr 1fr">
+                          GridTemplateColumns="2fr 0.9fr 1.2fr 1fr 1fr">
             <PropertyColumn Title="Alumno" Property="@(x => x.Inscripcion.PersonaNombre)" />
+            <PropertyColumn Title="DNI" Property="@(x => x.Inscripcion.PersonaDni)" />
             <TemplateColumn Title="Estado">
               <select @bind="context.Estado" @bind:after="() => AjustarEstado(context)"
                       aria-label="Estado del alumno">
@@ -155,6 +157,11 @@ else
         </div>
 
         <div class="ga-form-actions">
+          <FluentButton Appearance="Appearance.Neutral"
+                        Disabled="@(_descargando || _guardando)"
+                        OnClick="DescargarActaAsync">
+            @(_descargando ? "Generando..." : "Descargar")
+          </FluentButton>
           <FluentButton Appearance="Appearance.Accent"
                         Disabled="_guardando"
                         OnClick="GuardarActaAsync">
@@ -183,6 +190,7 @@ else
     private bool _cargado;
     private bool _cargandoActa;
     private bool _guardando;
+    private bool _descargando;
     private string? _error;
     private string? _ok;
 
@@ -334,6 +342,44 @@ else
     {
         foreach (var item in _acta)
             item.Estado = EstadoInscripcionExamen.Presente;
+    }
+
+    private async Task DescargarActaAsync()
+    {
+        if (_seleccionado is null)
+            return;
+
+        _descargando = true;
+        _error = null;
+        _ok = null;
+
+        try
+        {
+            var archivo = await ExamenesApi.DescargarActaPdfAsync(_seleccionado.Id, _cts.Token);
+            var base64 = Convert.ToBase64String(archivo.Contenido);
+            await Js.InvokeVoidAsync(
+                "gaDownload.saveFile",
+                archivo.NombreArchivo,
+                archivo.ContentType,
+                base64);
+
+            _ok = "La descarga del acta comenzó.";
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (JSException)
+        {
+            _error = "El navegador no pudo iniciar la descarga del archivo.";
+        }
+        finally
+        {
+            _descargando = false;
+        }
     }
 
     private async Task GuardarActaAsync()

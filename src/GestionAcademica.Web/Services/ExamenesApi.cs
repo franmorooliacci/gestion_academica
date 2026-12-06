@@ -12,6 +12,7 @@ public interface IExamenesApi
         int idExamen, CrearInscripcionExamenRequest request, CancellationToken ct);
     Task<List<InscripcionExamenDto>> CerrarActaAsync(
         int idExamen, CerrarActaExamenRequest request, CancellationToken ct);
+    Task<ArchivoDescarga> DescargarActaPdfAsync(int idExamen, CancellationToken ct);
 }
 
 public sealed class ExamenesApi(HttpClient http) : IExamenesApi
@@ -56,5 +57,19 @@ public sealed class ExamenesApi(HttpClient http) : IExamenesApi
             $"api/examenes/{idExamen}/acta", request, ApiJson.Options, ct);
         await ApiHttp.EnsureSuccessAsync(response, ct);
         return await ApiHttp.ReadAsync<List<InscripcionExamenDto>>(response, ct);
+    }
+
+    public async Task<ArchivoDescarga> DescargarActaPdfAsync(int idExamen, CancellationToken ct)
+    {
+        using var response = await http.GetAsync($"api/examenes/{idExamen}/acta/pdf", ct);
+        await ApiHttp.EnsureSuccessAsync(response, ct);
+
+        var contenido = await response.Content.ReadAsByteArrayAsync(ct);
+        var nombre = response.Content.Headers.ContentDisposition?.FileNameStar
+                     ?? response.Content.Headers.ContentDisposition?.FileName?.Trim('"')
+                     ?? $"acta-{idExamen}.pdf";
+        var tipo = response.Content.Headers.ContentType?.MediaType ?? "application/pdf";
+
+        return new ArchivoDescarga(contenido, nombre, tipo);
     }
 }

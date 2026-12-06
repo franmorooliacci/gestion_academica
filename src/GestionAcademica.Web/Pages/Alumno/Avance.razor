@@ -1,0 +1,239 @@
+@page "/alumno/avance"
+@attribute [Authorize(Roles = AppRoles.Alumno)]
+@implements IDisposable
+@inject ICuentaApi CuentaApi
+@inject IJSRuntime Js
+
+<PageTitle>Avance por materia · Gestión Académica</PageTitle>
+
+<PageHeader Title="Avance por materia"
+            Subtitle="Estado de cada materia de tu plan de carrera y las correlatividades que te faltan." />
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+  <FluentMessageBar Intent="MessageIntent.Error" Title="No se pudo cargar el avance" AllowDismiss="false">
+    @_error
+  </FluentMessageBar>
+}
+
+@if (_busy && !_cargado)
+{
+  <div class="ga-loading"><FluentProgressRing /></div>
+}
+else if (_filas.Count == 0)
+{
+  <div class="ga-empty">
+    <h3>Sin plan de carrera</h3>
+    <p>Cuando tengas una inscripción a carrera activa vas a ver acá el avance materia por materia.</p>
+  </div>
+}
+else
+{
+  <div class="ga-toolbar-actions ga-section">
+    <FluentButton Appearance="Appearance.Neutral" OnClick="Imprimir">
+      Imprimir
+    </FluentButton>
+  </div>
+
+  <div class="ga-summary-grid">
+    <div class="ga-summary-card">
+      <span>Aprobadas</span>
+      <strong>@Contar(EstadoMateria.Aprobada)</strong>
+    </div>
+    <div class="ga-summary-card">
+      <span>Regulares</span>
+      <strong>@Contar(EstadoMateria.Regular)</strong>
+    </div>
+    <div class="ga-summary-card">
+      <span>Cursando</span>
+      <strong>@Contar(EstadoMateria.Cursando)</strong>
+    </div>
+    <div class="ga-summary-card">
+      <span>Habilitadas</span>
+      <strong>@Contar(EstadoMateria.Habilitada)</strong>
+    </div>
+    <div class="ga-summary-card">
+      <span>No habilitadas</span>
+      <strong>@Contar(EstadoMateria.NoHabilitada)</strong>
+    </div>
+  </div>
+
+  <div class="ga-grid-wrap">
+    <div class="ga-grid-toolbar">
+      <div class="ga-filters">
+        <div class="ga-field ga-field-search">
+          <label for="filtro-avance">Buscar</label>
+          <input id="filtro-avance" class="ga-control" placeholder="Materia o código"
+                 @bind="_texto" @bind:event="oninput" />
+        </div>
+        <div class="ga-field">
+          <label for="filtro-carrera-avance">Carrera</label>
+          <select id="filtro-carrera-avance" @bind="_carreraFiltro">
+            <option value="0">Todas</option>
+            @foreach (var carrera in CarrerasDisponibles)
+            {
+              <option value="@carrera.Id">@carrera.Nombre</option>
+            }
+          </select>
+        </div>
+        <div class="ga-field">
+          <label for="filtro-anio-avance">Año</label>
+          <select id="filtro-anio-avance" @bind="_anioFiltro">
+            <option value="0">Todos</option>
+            @foreach (var anio in AniosDisponibles)
+            {
+              <option value="@anio">@($"{anio}º año")</option>
+            }
+          </select>
+        </div>
+        <div class="ga-field">
+          <label for="filtro-estado-avance">Estado</label>
+          <select id="filtro-estado-avance" @bind="_estadoFiltro">
+            <option value="">Todos</option>
+            @foreach (var estado in Enum.GetValues<EstadoMateria>())
+            {
+              <option value="@estado">@EnumTextos.De(estado)</option>
+            }
+          </select>
+        </div>
+      </div>
+    </div>
+
+    @if (Filtradas.Count == 0)
+    {
+      <div class="ga-empty">
+        <h3>Sin materias para mostrar</h3>
+        <p>Ajustá los filtros para ver el avance de tu carrera.</p>
+      </div>
+    }
+    else
+    {
+      <FluentDataGrid Items="@_pager.Of(Filtradas).AsQueryable()"
+                      GridTemplateColumns="1.1fr 2fr 0.6fr 1fr 1fr 2fr">
+        <PropertyColumn Title="Carrera" Property="@(x => x.CarreraNombre)" />
+        <TemplateColumn Title="Materia">
+          <span>@context.Materia.Codigo · @context.Materia.Nombre</span>
+          @if (!context.Materia.Activa)
+          {
+            <span class="ga-caption"> · dada de baja</span>
+          }
+        </TemplateColumn>
+        <PropertyColumn Title="Año" Property="@(x => x.Materia.AnioEnCarrera)" />
+        <TemplateColumn Title="Régimen">
+          @EnumTextos.De(context.Materia.RegimenCursada)
+        </TemplateColumn>
+        <TemplateColumn Title="Estado">
+          <span class="@UiFormat.BadgeClass(context.Materia.Estado)">@EnumTextos.De(context.Materia.Estado)</span>
+        </TemplateColumn>
+        <TemplateColumn Title="Correlatividades pendientes">
+          @Requisitos(context.Materia)
+        </TemplateColumn>
+      </FluentDataGrid>
+      <Pager Total="@Filtradas.Count"
+             Page="@_pager.Page"
+             PageSize="@_pager.PageSize"
+             PageSizes="@_pager.PageSizes"
+             PageChanged="p => _pager.Page = p"
+             PageSizeChanged="s => _pager.ChangeSize(s)" />
+    }
+  </div>
+}
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+    private readonly PagerState _pager = new() { PageSize = 25 };
+
+    private IReadOnlyList<AvanceCarreraDto> _avance = [];
+    private List<Fila> _filas = [];
+    private string? _texto;
+    private int _carreraFiltro;
+    private int _anioFiltro;
+    private string _estadoFiltro = string.Empty;
+    private bool _busy;
+    private bool _cargado;
+    private string? _error;
+
+    private IReadOnlyList<CarreraOpcion> CarrerasDisponibles => _avance
+        .Select(a => new CarreraOpcion(a.IdCarrera, a.CarreraNombre))
+        .DistinctBy(c => c.Id)
+        .OrderBy(c => c.Nombre)
+        .ToList();
+
+    private IReadOnlyList<short> AniosDisponibles => _filas
+        .Where(f => _carreraFiltro == 0 || f.IdCarrera == _carreraFiltro)
+        .Select(f => f.Materia.AnioEnCarrera)
+        .Distinct()
+        .OrderBy(a => a)
+        .ToList();
+
+    private IReadOnlyList<Fila> Filtradas
+    {
+        get
+        {
+            var texto = (_texto ?? string.Empty).Trim();
+
+            return _filas
+                .Where(f => _carreraFiltro == 0 || f.IdCarrera == _carreraFiltro)
+                .Where(f => _anioFiltro == 0 || f.Materia.AnioEnCarrera == _anioFiltro)
+                .Where(f => string.IsNullOrEmpty(_estadoFiltro)
+                            || f.Materia.Estado.ToString() == _estadoFiltro)
+                .Where(f => texto.Length == 0
+                            || f.Materia.Nombre.Contains(texto, StringComparison.OrdinalIgnoreCase)
+                            || f.Materia.Codigo.Contains(texto, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(f => f.CarreraNombre)
+                .ThenBy(f => f.Materia.AnioEnCarrera)
+                .ThenBy(f => f.Materia.Nombre)
+                .ToList();
+        }
+    }
+
+    private int Contar(EstadoMateria estado) => _filas.Count(f => f.Materia.Estado == estado);
+
+    private static string Requisitos(MateriaAvanceDto materia)
+        => materia.RequisitosPendientes.Count == 0
+            ? "—"
+            : string.Join("; ", materia.RequisitosPendientes.Select(r =>
+                r.TipoRequisito == TipoRequisito.Aprobada
+                    ? $"Falta aprobar: {r.MateriaRequisitoNombre}"
+                    : $"Falta regularizar: {r.MateriaRequisitoNombre}"));
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            _avance = await CuentaApi.GetAvanceAsync(_cts.Token);
+            _filas = _avance
+                .SelectMany(a => a.Materias.Select(m => new Fila(a.IdCarrera, a.CarreraNombre, m)))
+                .ToList();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            _cargado = true;
+        }
+    }
+
+    private async Task Imprimir() => await Js.InvokeVoidAsync("gaPrint.page");
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+
+    private sealed record Fila(int IdCarrera, string CarreraNombre, MateriaAvanceDto Materia);
+
+    private sealed record CarreraOpcion(int Id, string Nombre);
+}

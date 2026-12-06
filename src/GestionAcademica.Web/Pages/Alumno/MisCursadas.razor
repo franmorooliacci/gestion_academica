@@ -3,6 +3,7 @@
 @implements IDisposable
 @inject IInscripcionesComisionApi InscripcionesApi
 @inject IMateriasApi MateriasApi
+@inject ICuentaApi CuentaApi
 
 <PageTitle>Mis cursadas · Gestión Académica</PageTitle>
 
@@ -58,19 +59,24 @@ else
           </select>
         </div>
         <div class="ga-field">
-          <label for="filtro-estado-cursadas">Estado</label>
-          <select id="filtro-estado-cursadas" @bind="_estadoFiltro">
+          <label for="filtro-periodo-mis-cursadas">Período</label>
+          <select id="filtro-periodo-mis-cursadas" @bind="_periodoFiltro">
             <option value="0">Todos</option>
-            <option value="1">Inscripto</option>
-            <option value="2">En espera</option>
+            @foreach (var periodo in PeriodosDisponibles)
+            {
+              <option value="@periodo.Id">@periodo.Nombre</option>
+            }
           </select>
         </div>
         <div class="ga-field">
-          <label for="filtro-condicion-cursadas">Condición</label>
-          <select id="filtro-condicion-cursadas" @bind="_condicionFiltro">
-            <option value="0">Todas</option>
-            <option value="1">Regular</option>
-            <option value="2">Libre</option>
+          <label for="filtro-estado-cursadas">Estado de cursada</label>
+          <select id="filtro-estado-cursadas" @bind="_estadoFiltro">
+            <option value="">Todos</option>
+            <option value="Aprobada">Aprobada</option>
+            <option value="Regular">Regular</option>
+            <option value="Libre">Libre</option>
+            <option value="Cursando">Cursando</option>
+            <option value="En espera">En espera</option>
           </select>
         </div>
       </div>
@@ -89,22 +95,15 @@ else
     else
     {
       <FluentDataGrid Items="@_pager.Of(Filtradas).AsQueryable()"
-                      GridTemplateColumns="1.6fr 0.8fr 1.2fr 1fr 1fr 1fr minmax(190px, 1.6fr)">
+                      GridTemplateColumns="1.5fr 0.7fr 1.1fr 1.1fr 1fr 1fr minmax(190px, 1.6fr)">
         <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
         <PropertyColumn Title="Comisión" Property="@(x => x.ComisionCodigo)" />
         <PropertyColumn Title="Carrera" Property="@(x => x.CarreraNombre)" />
-        <TemplateColumn Title="Estado">
-          <span class="@UiFormat.BadgeClass(context.Estado)">@EnumTextos.De(context.Estado)</span>
+        <TemplateColumn Title="Período">
+          @PeriodoTexto(context)
         </TemplateColumn>
-        <TemplateColumn Title="Condición">
-          @if (context.Condicion is null)
-          {
-            <span class="ga-caption">Sin cargar</span>
-          }
-          else
-          {
-            <span class="@UiFormat.BadgeClass(context.Condicion)">@EnumTextos.De(context.Condicion)</span>
-          }
+        <TemplateColumn Title="Estado de cursada">
+          <span class="@UiFormat.BadgeCursada(context, _materiasAprobadas)">@UiFormat.EstadoCursada(context, _materiasAprobadas)</span>
         </TemplateColumn>
         <PropertyColumn Title="Inscripción" Property="@(x => UiFormat.Fecha(x.FechaInscripcion))" />
         <TemplateColumn Title="Acción">
@@ -148,11 +147,12 @@ else
     private List<InscripcionComisionDto> _cursadas = [];
     private List<MateriaDto> _materias = [];
     private Dictionary<int, short> _aniosPorMateria = new();
+    private HashSet<int> _materiasAprobadas = [];
     private string? _texto;
     private int _materiaFiltro;
     private int _anioFiltro;
-    private int _estadoFiltro;
-    private int _condicionFiltro;
+    private int _periodoFiltro;
+    private string _estadoFiltro = string.Empty;
     private int? _confirmandoId;
     private bool _busy;
     private bool _cargado;
@@ -187,6 +187,16 @@ else
         }
     }
 
+    private IReadOnlyList<PeriodoOpcion> PeriodosDisponibles => _cursadas
+        .Where(c => c.PeriodoAnio is not null)
+        .Select(c => new PeriodoOpcion(c.IdPeriodo, PeriodoTexto(c)))
+        .DistinctBy(p => p.Id)
+        .OrderByDescending(p => p.Nombre)
+        .ToList();
+
+    private static string PeriodoTexto(InscripcionComisionDto c)
+        => c.PeriodoAnio is null ? "—" : $"{c.PeriodoAnio} · {EnumTextos.De(c.PeriodoTipo)}";
+
     private void AjustarAnioMateria()
     {
         if (_materiaFiltro == 0)
@@ -211,18 +221,9 @@ else
                 .Where(c => _materiaFiltro == 0 || c.IdMateria == _materiaFiltro)
                 .Where(c => _anioFiltro == 0
                             || _aniosPorMateria.GetValueOrDefault(c.IdMateria) == _anioFiltro)
-                .Where(c => _estadoFiltro switch
-                {
-                    1 => c.Estado == EstadoInscripcionComision.Inscripto,
-                    2 => c.Estado == EstadoInscripcionComision.EnEspera,
-                    _ => true,
-                })
-                .Where(c => _condicionFiltro switch
-                {
-                    1 => c.Condicion == CondicionCursada.Regular,
-                    2 => c.Condicion == CondicionCursada.Libre,
-                    _ => true,
-                })
+                .Where(c => _periodoFiltro == 0 || c.IdPeriodo == _periodoFiltro)
+                .Where(c => string.IsNullOrEmpty(_estadoFiltro)
+                            || UiFormat.EstadoCursada(c, _materiasAprobadas) == _estadoFiltro)
                 .Where(c => texto.Length == 0
                             || c.MateriaNombre.Contains(texto, StringComparison.OrdinalIgnoreCase)
                             || c.ComisionCodigo.Contains(texto, StringComparison.OrdinalIgnoreCase))
@@ -242,12 +243,19 @@ else
         {
             var cursadasTask = InscripcionesApi.GetAllAsync(null, null, _cts.Token);
             var materiasTask = MateriasApi.GetAllAsync(null, _cts.Token);
+            var estadoTask = CuentaApi.GetEstadoAcademicoAsync(_cts.Token);
 
-            await Task.WhenAll(cursadasTask, materiasTask);
+            await Task.WhenAll(cursadasTask, materiasTask, estadoTask);
 
             _cursadas = await cursadasTask;
             _materias = await materiasTask;
             _aniosPorMateria = _materias.ToDictionary(m => m.Id, m => m.AnioEnCarrera);
+
+            var estado = await estadoTask;
+            _materiasAprobadas = estado.Notas
+                .Where(n => n.Nota is >= Calificaciones.NotaAprobatoria)
+                .Select(n => n.IdMateria)
+                .ToHashSet();
         }
         catch (OperationCanceledException)
         {
@@ -305,4 +313,6 @@ else
     }
 
     private sealed record MateriaOpcion(int Id, string Nombre);
+
+    private sealed record PeriodoOpcion(int Id, string Nombre);
 }

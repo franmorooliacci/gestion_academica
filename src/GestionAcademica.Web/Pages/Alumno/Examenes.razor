@@ -4,6 +4,7 @@
 @inject IExamenesApi ExamenesApi
 @inject IInscripcionesCarreraApi InscripcionesCarreraApi
 @inject IMateriasApi MateriasApi
+@inject ICuentaApi CuentaApi
 
 <PageTitle>Mesas de examen · Gestión Académica</PageTitle>
 
@@ -92,7 +93,17 @@ else
           @(MiInscripcion(context) is { } miaNota ? UiFormat.Nota(miaNota.Nota) : "—")
         </TemplateColumn>
         <TemplateColumn Title="Acción">
-          @if (MiInscripcion(context) is null && PuedeInscribirse(context))
+          @if (MiInscripcion(context) is not null)
+          {
+            <span class="ga-caption">—</span>
+          }
+          else if (!HabilitadoParaFinal(context))
+          {
+            <span class="ga-caption" title="Necesitás la materia regularizada o aprobada">
+              No habilitado · materia no regularizada/aprobada
+            </span>
+          }
+          else if (PuedeInscribirse(context))
           {
             <FluentButton Appearance="Appearance.Accent"
                           Disabled="_inscribiendo"
@@ -100,15 +111,11 @@ else
               Inscribirme
             </FluentButton>
           }
-          else if (MiInscripcion(context) is null)
+          else
           {
             <span class="ga-caption">
               @(context.InscripcionFinalesAbierta ? "Sin carrera activa" : "Inscripción cerrada")
             </span>
-          }
-          else
-          {
-            <span class="ga-caption">—</span>
           }
         </TemplateColumn>
       </FluentDataGrid>
@@ -130,6 +137,7 @@ else
     private List<MateriaDto> _materias = [];
     private List<InscripcionCarreraDto> _inscripcionesCarrera = [];
     private List<InscripcionExamenDto> _misInscripciones = [];
+    private Dictionary<int, EstadoMateria> _estadoPorMateria = new();
     private string? _texto;
     private int _materiaFiltro;
     private int _anioFiltro;
@@ -209,8 +217,9 @@ else
             var materiasTask = MateriasApi.GetAllAsync(null, _cts.Token);
             var inscripcionesTask = InscripcionesCarreraApi.GetAllAsync(null, null, _cts.Token);
             var misInscripcionesTask = ExamenesApi.GetMisInscripcionesAsync(_cts.Token);
+            var avanceTask = CuentaApi.GetAvanceAsync(_cts.Token);
 
-            await Task.WhenAll(examenesTask, materiasTask, inscripcionesTask, misInscripcionesTask);
+            await Task.WhenAll(examenesTask, materiasTask, inscripcionesTask, misInscripcionesTask, avanceTask);
 
             _examenes = await examenesTask;
             _materias = await materiasTask;
@@ -218,6 +227,10 @@ else
                 .Where(ic => ic.Estado == EstadoInscripcionCarrera.Activa)
                 .ToList();
             _misInscripciones = await misInscripcionesTask;
+            _estadoPorMateria = (await avanceTask)
+                .SelectMany(a => a.Materias)
+                .GroupBy(m => m.IdMateria)
+                .ToDictionary(g => g.Key, g => g.First().Estado);
         }
         catch (OperationCanceledException)
         {
@@ -246,6 +259,12 @@ else
 
     private bool PuedeInscribirse(ExamenDto examen)
         => examen.InscripcionFinalesAbierta && InscripcionCarreraPara(examen) is not null;
+
+    // Habilitación anticipada: el backend exige la materia regularizada o aprobada para
+    // rendir el final. Se anticipa con el estado del avance en vez de esperar el error.
+    private bool HabilitadoParaFinal(ExamenDto examen)
+        => _estadoPorMateria.TryGetValue(examen.IdMateria, out var estado)
+           && estado is EstadoMateria.Regular or EstadoMateria.Aprobada;
 
     private async Task InscribirAsync(ExamenDto examen)
     {

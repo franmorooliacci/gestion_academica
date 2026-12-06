@@ -65,6 +65,12 @@ public static class EnumTextos
         TipoRequisito.Regularizada => "Regularizada",
         TipoRequisito.Aprobada => "Aprobada",
 
+        EstadoMateria.Aprobada => "Aprobada",
+        EstadoMateria.Regular => "Regular",
+        EstadoMateria.Cursando => "Cursando",
+        EstadoMateria.Habilitada => "Habilitada",
+        EstadoMateria.NoHabilitada => "No habilitada",
+
         ClientApp.Desktop => "Escritorio",
         ClientApp.Web => "Web",
 

@@ -4,6 +4,7 @@
 @inject IAsignacionesDocentesApi AsignacionesApi
 @inject IInscripcionesComisionApi InscripcionesApi
 @inject IMateriasApi MateriasApi
+@inject IJSRuntime Js
 
 <PageTitle>Cursadas a cargo · Gestión Académica</PageTitle>
 
@@ -59,6 +60,16 @@ else
           </select>
         </div>
         <div class="ga-field">
+          <label for="filtro-periodo-cargo">Período</label>
+          <select id="filtro-periodo-cargo" @bind="_periodoFiltro">
+            <option value="0">Todos</option>
+            @foreach (var periodo in PeriodosDisponibles)
+            {
+              <option value="@periodo.Id">@periodo.Nombre</option>
+            }
+          </select>
+        </div>
+        <div class="ga-field">
           <label for="filtro-estado-cargo">Estado</label>
           <select id="filtro-estado-cargo" @bind="_estadoFiltro">
             <option value="0">Todos</option>
@@ -76,6 +87,9 @@ else
           </select>
         </div>
       </div>
+      <FluentButton Appearance="Appearance.Neutral" OnClick="Imprimir">
+        Imprimir
+      </FluentButton>
     </div>
 
     @if (Filtradas.Count == 0)
@@ -88,10 +102,14 @@ else
     else
     {
       <FluentDataGrid Items="@_pager.Of(Filtradas).AsQueryable()"
-                      GridTemplateColumns="1.5fr 0.8fr 1.5fr 1fr minmax(150px, 1fr) 1fr">
+                      GridTemplateColumns="1.4fr 0.7fr 1.1fr 1.4fr 0.9fr 0.9fr minmax(140px, 1fr) 1fr">
         <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
         <PropertyColumn Title="Comisión" Property="@(x => x.ComisionCodigo)" />
+        <TemplateColumn Title="Período">
+          @(context.PeriodoAnio is null ? "—" : $"{context.PeriodoAnio} · {EnumTextos.De(context.PeriodoTipo)}")
+        </TemplateColumn>
         <PropertyColumn Title="Alumno" Property="@(x => x.PersonaNombre)" />
+        <PropertyColumn Title="DNI" Property="@(x => x.PersonaDni)" />
         <TemplateColumn Title="Estado">
           <span class="@UiFormat.BadgeClass(context.Estado)">@EnumTextos.De(context.Estado)</span>
         </TemplateColumn>
@@ -139,6 +157,7 @@ else
     private string? _texto;
     private int _materiaFiltro;
     private int _anioFiltro;
+    private int _periodoFiltro;
     private int _estadoFiltro;
     private int _condicionFiltro;
     private bool _busy;
@@ -185,6 +204,15 @@ else
             _anioFiltro = anio;
     }
 
+    private IReadOnlyList<PeriodoOpcion> PeriodosDisponibles => _cursadas
+        .Where(c => c.PeriodoAnio is not null)
+        .Select(c => new PeriodoOpcion(
+            c.IdPeriodo,
+            $"{c.PeriodoAnio} · {EnumTextos.De(c.PeriodoTipo)}"))
+        .DistinctBy(p => p.Id)
+        .OrderByDescending(p => p.Nombre)
+        .ToList();
+
     private IReadOnlyList<InscripcionComisionDto> Filtradas
     {
         get
@@ -195,6 +223,7 @@ else
                 .Where(c => _materiaFiltro == 0 || c.IdMateria == _materiaFiltro)
                 .Where(c => _anioFiltro == 0
                             || _aniosPorMateria.GetValueOrDefault(c.IdMateria) == _anioFiltro)
+                .Where(c => _periodoFiltro == 0 || c.IdPeriodo == _periodoFiltro)
                 .Where(c => _estadoFiltro switch
                 {
                     1 => c.Estado == EstadoInscripcionComision.Inscripto,
@@ -253,11 +282,12 @@ else
         }
     }
 
+    private async Task Imprimir() => await Js.InvokeVoidAsync("gaPrint.page");
+
     private async Task GuardarCondicionAsync(InscripcionComisionDto cursada, ChangeEventArgs args)
     {
         if (!Enum.TryParse<CondicionCursada>(args.Value?.ToString(), out var condicion))
             return;
-
         if (cursada.Condicion == condicion)
             return;
 
@@ -295,4 +325,6 @@ else
     }
 
     private sealed record MateriaOpcion(int Id, string Nombre);
+
+    private sealed record PeriodoOpcion(int Id, string Nombre);
 }

@@ -3,7 +3,7 @@ using GestionAcademica.Shared.Contracts.DTOs;
 
 namespace GestionAcademica.Web.Services;
 
-public sealed record CertificadoArchivoDescarga(
+public sealed record ArchivoDescarga(
     byte[] Contenido,
     string NombreArchivo,
     string ContentType);
@@ -12,7 +12,7 @@ public interface ICertificadosApi
 {
     Task<List<CertificadoDto>> GetAllAsync(int? idInscripcionCarrera, CancellationToken ct);
     Task<CertificadoDto> GenerarAsync(GenerarCertificadoRequest request, CancellationToken ct);
-    Task<CertificadoArchivoDescarga> DescargarAsync(int id, CancellationToken ct);
+    Task<ArchivoDescarga> DescargarAsync(int id, CancellationToken ct);
 }
 
 public sealed class CertificadosApi(HttpClient http) : ICertificadosApi
@@ -35,7 +35,7 @@ public sealed class CertificadosApi(HttpClient http) : ICertificadosApi
         return await ApiHttp.ReadAsync<CertificadoDto>(response, ct);
     }
 
-    public async Task<CertificadoArchivoDescarga> DescargarAsync(int id, CancellationToken ct)
+    public async Task<ArchivoDescarga> DescargarAsync(int id, CancellationToken ct)
     {
         using var response = await http.GetAsync($"api/certificados/{id}/archivo", ct);
         await ApiHttp.EnsureSuccessAsync(response, ct);
@@ -46,6 +46,6 @@ public sealed class CertificadosApi(HttpClient http) : ICertificadosApi
                      ?? $"certificado-{id}.pdf";
         var tipo = response.Content.Headers.ContentType?.MediaType ?? "application/pdf";
 
-        return new CertificadoArchivoDescarga(contenido, nombre, tipo);
+        return new ArchivoDescarga(contenido, nombre, tipo);
     }
 }

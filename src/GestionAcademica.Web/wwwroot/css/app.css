@@ -690,3 +690,49 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+/* Impresión: se oculta el shell interactivo y se muestra solo el contenido. */
+@media print {
+  .ga-titlebar,
+  .ga-sidebar,
+  .ga-statusbar,
+  .ga-message,
+  .ga-grid-toolbar,
+  .ga-pager,
+  .ga-toolbar-actions,
+  .ga-form-actions {
+    display: none !important;
+  }
+
+  .ga-shell,
+  .ga-body,
+  .ga-workspace,
+  .ga-main {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .ga-grid-wrap,
+  .ga-card-surface,
+  .ga-summary-card {
+    border: 1px solid #cccccc !important;
+    overflow: visible !important;
+  }
+
+  .ga-grid-wrap {
+    break-inside: auto;
+  }
+
+  .ga-grid-wrap .fluent-data-grid {
+    min-height: 0 !important;
+  }
+}

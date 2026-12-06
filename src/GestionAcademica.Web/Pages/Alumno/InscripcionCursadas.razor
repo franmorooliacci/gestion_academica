@@ -123,7 +123,15 @@ else
           {
             <span class="@UiFormat.BadgeClass(context.MiEstado)">@EnumTextos.De(context.MiEstado)</span>
           }
-          else if (context.OtraComisionCodigo is null)
+          else if (context.OtraComisionCodigo is not null)
+          {
+            <span class="ga-caption">Ya cursás en la comisión @context.OtraComisionCodigo</span>
+          }
+          else if (Bloqueo(context) is { } bloqueo)
+          {
+            <span class="ga-badge ga-badge-danger" title="@TextoRequisitos(bloqueo)">@EnumTextos.De(EstadoMateria.NoHabilitada)</span>
+          }
+          else
           {
             <FluentButton Appearance="Appearance.Accent"
                           Disabled="@(_inscribiendoId is not null)"
@@ -144,9 +152,6 @@ else
 }
 
 @code {
-    // Misma nota mínima aprobatoria que EstadoAcademicoService (solo para ocultar ofertas).
-    private const decimal NotaAprobatoria = 4m;
-
     private readonly CancellationTokenSource _cts = new();
     private readonly PagerState _pager = new();
 
@@ -157,6 +162,7 @@ else
     private List<ComisionDto> _comisiones = [];
     private List<OfertaCursada> _ofertas = [];
     private HashSet<int> _materiasAprobadas = [];
+    private Dictionary<int, MateriaAvanceDto> _avancePorMateria = new();
 
     private string? _texto;
     private int _carreraFiltro;
@@ -269,11 +275,12 @@ else
             // El estado académico ya trae el expediente y las notas calculados en el
             // backend: lo usamos para saber qué materias están aprobadas sin repetir reglas.
             var estadoTask = CuentaApi.GetEstadoAcademicoAsync(_cts.Token);
+            var avanceTask = CuentaApi.GetAvanceAsync(_cts.Token);
             var periodosTask = PeriodosApi.GetAllAsync(_cts.Token);
             var materiasTask = MateriasApi.GetAllAsync(null, _cts.Token);
             var comisionesTask = ComisionesApi.GetAllAsync(null, null, _cts.Token);
 
-            await Task.WhenAll(estadoTask, periodosTask, materiasTask, comisionesTask);
+            await Task.WhenAll(estadoTask, avanceTask, periodosTask, materiasTask, comisionesTask);
 
             var estado = await estadoTask;
             _inscripcionesCarrera = estado.InscripcionesCarrera
@@ -281,9 +288,13 @@ else
                 .ToList();
             _cursadas = estado.Cursadas.ToList();
             _materiasAprobadas = estado.Notas
-                .Where(n => n.Nota is >= NotaAprobatoria)
+                .Where(n => n.Nota is >= Calificaciones.NotaAprobatoria)
                 .Select(n => n.IdMateria)
                 .ToHashSet();
+            _avancePorMateria = (await avanceTask)
+                .SelectMany(a => a.Materias)
+                .GroupBy(m => m.IdMateria)
+                .ToDictionary(g => g.Key, g => g.First());
             _periodos = await periodosTask;
             _materias = await materiasTask;
             _comisiones = await comisionesTask;
@@ -363,6 +374,19 @@ else
 
         _ofertas = ofertas;
     }
+
+    // Materia no habilitada por correlatividades según el avance calculado en el backend.
+    private MateriaAvanceDto? Bloqueo(OfertaCursada oferta)
+        => _avancePorMateria.TryGetValue(oferta.IdMateria, out var materia)
+           && materia.Estado == EstadoMateria.NoHabilitada
+            ? materia
+            : null;
+
+    private static string TextoRequisitos(MateriaAvanceDto materia)
+        => string.Join("; ", materia.RequisitosPendientes.Select(r =>
+            r.TipoRequisito == TipoRequisito.Aprobada
+                ? $"Falta aprobar: {r.MateriaRequisitoNombre}"
+                : $"Falta regularizar: {r.MateriaRequisitoNombre}"));
 
     private async Task InscribirAsync(OfertaCursada oferta)
     {
