@@ -70,6 +70,14 @@ public sealed class ExamenesController : ApiControllerBase
         => Ok(await _sender.Send(
             new CreateInscripcionExamenCommand(request with { IdExamen = id }, SolicitanteActual), ct));
 
+    [HttpDelete("{id:int}/inscripciones/{idInscripcion:int}")]
+    [Authorize(Policy = Policies.Alumno)]
+    public async Task<IActionResult> DarDeBaja(int id, int idInscripcion, CancellationToken ct)
+    {
+        await _sender.Send(new BajaInscripcionExamenCommand(idInscripcion, SolicitanteActual), ct);
+        return NoContent();
+    }
+
     // ---------- Cierre de acta ----------
 
     [HttpPatch("{id:int}/acta")]

@@ -185,6 +185,40 @@ public sealed class CreateInscripcionExamenCommandHandler
     }
 }
 
+public sealed record BajaInscripcionExamenCommand(int Id, Solicitante Solicitante) : IRequest<Unit>;
+
+public sealed class BajaInscripcionExamenCommandHandler : IRequestHandler<BajaInscripcionExamenCommand, Unit>
+{
+    private readonly IApplicationDbContext _db;
+    public BajaInscripcionExamenCommandHandler(IApplicationDbContext db) => _db = db;
+
+    public async Task<Unit> Handle(BajaInscripcionExamenCommand command, CancellationToken ct)
+    {
+        var inscripcion = await _db.InscripcionesExamen
+            .IgnoreQueryFilters()
+            .Include(i => i.InscripcionCarrera)
+            .Include(i => i.Examen).ThenInclude(e => e.Periodo)
+            .FirstOrDefaultAsync(i => i.IdInscripcionExamen == command.Id, ct)
+            ?? throw new NotFoundException($"inscripción a examen {command.Id}");
+
+        if (inscripcion.InscripcionCarrera.IdPersona != command.Solicitante.IdPersona)
+            throw new AccesoDenegadoException("No puede darse de baja de una inscripción ajena.");
+
+        // Solo mientras la inscripción a finales del período está abierta.
+        if (inscripcion.Examen.IdPeriodo.HasValue && !inscripcion.Examen.Periodo!.InscripcionFinalesAbierta)
+            throw new VentanaInscripcionCerradaException("la inscripción a finales del período está cerrada.");
+
+        // Una mesa ya rendida (acta cerrada) no admite bajas.
+        if (inscripcion.Estado != EstadoInscripcionExamen.Inscripto)
+            throw new ReglaDeNegocioException("No puede darse de baja de una mesa ya rendida.");
+
+        _db.InscripcionesExamen.Remove(inscripcion);
+        await _db.SaveChangesAsync(ct);
+
+        return Unit.Value;
+    }
+}
+
 public sealed record CerrarActaExamenCommand(
     int Id,
     CerrarActaExamenRequest Request,

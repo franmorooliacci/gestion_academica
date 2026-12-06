@@ -263,12 +263,18 @@ public sealed class BajaInscripcionComisionCommandHandler : IRequestHandler<Baja
     public async Task<InscripcionComisionDto> Handle(BajaInscripcionComisionCommand command, CancellationToken ct)
     {
         var actual = await _db.InscripcionesComision.AsNoTracking()
+            .IgnoreQueryFilters()
             .Include(i => i.InscripcionCarrera)
+            .Include(i => i.Comision).ThenInclude(c => c.Periodo)
             .FirstOrDefaultAsync(i => i.IdInscripcionComision == command.Id, ct)
             ?? throw new NotFoundException($"inscripción a comisión {command.Id}");
 
         if (actual.InscripcionCarrera.IdPersona != command.Solicitante.IdPersona)
             throw new AccesoDenegadoException("No puede darse de baja de una inscripción ajena.");
+
+        // Solo se puede dar de baja mientras la inscripción a comisiones del período está abierta.
+        if (!actual.Comision.Periodo.InscripcionComisionesAbierta)
+            throw new VentanaInscripcionCerradaException("la inscripción a comisiones del período está cerrada.");
 
         await _service.DarDeBajaAsync(command.Id, ct);
 
