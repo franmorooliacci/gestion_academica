@@ -104,7 +104,7 @@ else
       <div class="ga-toolbar-actions ga-section">
         @if (ActaCerrada)
         {
-          <span class="ga-badge ga-badge-success">Acta cerrada</span>
+          <span class="ga-badge ga-badge-neutral">Acta cerrada</span>
         }
         else
         {
@@ -160,13 +160,16 @@ else
           <FluentButton Appearance="Appearance.Neutral"
                         Disabled="@(_descargando || _guardando)"
                         OnClick="DescargarActaAsync">
-            @(_descargando ? "Generando..." : "Descargar")
+            @(_descargando ? "Generando..." : "Imprimir")
           </FluentButton>
-          <FluentButton Appearance="Appearance.Accent"
-                        Disabled="_guardando"
-                        OnClick="GuardarActaAsync">
-            @(_guardando ? "Guardando..." : "Cerrar acta")
-          </FluentButton>
+          @if (!ActaCerrada)
+          {
+            <FluentButton Appearance="Appearance.Accent"
+                          Disabled="_guardando"
+                          OnClick="GuardarActaAsync">
+              @(_guardando ? "Guardando..." : "Cerrar acta")
+            </FluentButton>
+          }
         </div>
       }
     }
@@ -363,7 +366,7 @@ else
                 archivo.ContentType,
                 base64);
 
-            _ok = "La descarga del acta comenzó.";
+            _ok = "La impresión del acta comenzó.";
         }
         catch (OperationCanceledException)
         {
