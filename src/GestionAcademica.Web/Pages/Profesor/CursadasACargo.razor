@@ -3,6 +3,7 @@
 @implements IDisposable
 @inject IAsignacionesDocentesApi AsignacionesApi
 @inject IInscripcionesComisionApi InscripcionesApi
+@inject IMateriasApi MateriasApi
 
 <PageTitle>Cursadas a cargo · Gestión Académica</PageTitle>
 
@@ -32,18 +33,28 @@ else
   <div class="ga-grid-wrap">
     <div class="ga-grid-toolbar">
       <div class="ga-filters">
-        <div class="ga-field">
+        <div class="ga-field ga-field-search">
           <label for="filtro-cursadas-cargo">Buscar</label>
           <input id="filtro-cursadas-cargo" class="ga-control" placeholder="Alumno, materia o comisión"
                  @bind="_texto" @bind:event="oninput" />
         </div>
         <div class="ga-field">
           <label for="filtro-materia-cargo">Materia</label>
-          <select id="filtro-materia-cargo" @bind="_materiaFiltro">
+          <select id="filtro-materia-cargo" @bind="_materiaFiltro" @bind:after="AjustarAnioMateria">
             <option value="0">Todas</option>
             @foreach (var materia in MateriasDisponibles)
             {
               <option value="@materia.Id">@materia.Nombre</option>
+            }
+          </select>
+        </div>
+        <div class="ga-field">
+          <label for="filtro-anio-cargo">Año</label>
+          <select id="filtro-anio-cargo" @bind="_anioFiltro">
+            <option value="0">Todos</option>
+            @foreach (var anio in AniosDisponibles)
+            {
+              <option value="@anio">@($"{anio}º año")</option>
             }
           </select>
         </div>
@@ -64,11 +75,6 @@ else
             <option value="2">Libre</option>
           </select>
         </div>
-      </div>
-      <div class="ga-toolbar-actions">
-        <FluentButton Appearance="Appearance.Neutral" OnClick="CargarAsync" Disabled="_busy" Title="Actualizar">
-          <FluentIcon Value="@(new Icons.Regular.Size20.ArrowClockwise())" />
-        </FluentButton>
       </div>
     </div>
 
@@ -128,8 +134,11 @@ else
 
     private List<AsignacionDocenteDto> _asignaciones = [];
     private List<InscripcionComisionDto> _cursadas = [];
+    private List<MateriaDto> _materias = [];
+    private Dictionary<int, short> _aniosPorMateria = new();
     private string? _texto;
     private int _materiaFiltro;
+    private int _anioFiltro;
     private int _estadoFiltro;
     private int _condicionFiltro;
     private bool _busy;
@@ -143,6 +152,39 @@ else
         .OrderBy(m => m.Nombre)
         .ToList();
 
+    private IReadOnlyList<short> AniosDisponibles
+    {
+        get
+        {
+            // Con una materia elegida, el año queda determinado por esa materia.
+            if (_materiaFiltro != 0)
+            {
+                var anio = _aniosPorMateria.GetValueOrDefault(_materiaFiltro);
+                return anio > 0 ? [anio] : [];
+            }
+
+            return _asignaciones
+                .Select(a => _aniosPorMateria.GetValueOrDefault(a.IdMateria))
+                .Where(a => a > 0)
+                .Distinct()
+                .OrderBy(a => a)
+                .ToList();
+        }
+    }
+
+    private void AjustarAnioMateria()
+    {
+        if (_materiaFiltro == 0)
+        {
+            _anioFiltro = 0;
+            return;
+        }
+
+        var anio = _aniosPorMateria.GetValueOrDefault(_materiaFiltro);
+        if (anio > 0)
+            _anioFiltro = anio;
+    }
+
     private IReadOnlyList<InscripcionComisionDto> Filtradas
     {
         get
@@ -151,6 +193,8 @@ else
 
             return _cursadas
                 .Where(c => _materiaFiltro == 0 || c.IdMateria == _materiaFiltro)
+                .Where(c => _anioFiltro == 0
+                            || _aniosPorMateria.GetValueOrDefault(c.IdMateria) == _anioFiltro)
                 .Where(c => _estadoFiltro switch
                 {
                     1 => c.Estado == EstadoInscripcionComision.Inscripto,
@@ -186,11 +230,14 @@ else
         {
             var asignacionesTask = AsignacionesApi.GetAllAsync(null, null, _cts.Token);
             var cursadasTask = InscripcionesApi.GetAllAsync(null, null, _cts.Token);
+            var materiasTask = MateriasApi.GetAllAsync(null, _cts.Token);
 
-            await Task.WhenAll(asignacionesTask, cursadasTask);
+            await Task.WhenAll(asignacionesTask, cursadasTask, materiasTask);
 
             _asignaciones = await asignacionesTask;
             _cursadas = await cursadasTask;
+            _materias = await materiasTask;
+            _aniosPorMateria = _materias.ToDictionary(m => m.Id, m => m.AnioEnCarrera);
         }
         catch (OperationCanceledException)
         {
