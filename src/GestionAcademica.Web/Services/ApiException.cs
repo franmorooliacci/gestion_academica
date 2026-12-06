@@ -18,7 +18,7 @@ public sealed class ApiException : Exception
         HttpResponseMessage response, CancellationToken ct)
     {
         var body = await response.Content.ReadAsStringAsync(ct);
-        var message = $"La API respondió {(int)response.StatusCode} ({response.ReasonPhrase}).";
+        var message = $"No se pudo completar la operación ({(int)response.StatusCode}). Intentá nuevamente.";
         Dictionary<string, string[]>? errors = null;
 
         if (!string.IsNullOrWhiteSpace(body))

@@ -14,7 +14,7 @@ internal static class ApiHttp
     public static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken ct)
     {
         return await response.Content.ReadFromJsonAsync<T>(ApiJson.Options, ct)
-            ?? throw new ApiException("La API devolvió una respuesta vacía.", response.StatusCode);
+            ?? throw new ApiException("La operación no devolvió datos. Intentá nuevamente.", response.StatusCode);
     }
 
     public static string Query(params (string Name, object? Value)[] parameters)
