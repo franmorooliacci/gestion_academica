@@ -10,6 +10,7 @@ public interface IExamenesApi
     Task<List<InscripcionExamenDto>> GetInscripcionesAsync(int idExamen, CancellationToken ct);
     Task<InscripcionExamenDto> InscribirAsync(
         int idExamen, CrearInscripcionExamenRequest request, CancellationToken ct);
+    Task DarDeBajaAsync(int idExamen, int idInscripcion, CancellationToken ct);
     Task<List<InscripcionExamenDto>> CerrarActaAsync(
         int idExamen, CerrarActaExamenRequest request, CancellationToken ct);
     Task<ArchivoDescarga> DescargarActaPdfAsync(int idExamen, CancellationToken ct);
@@ -48,6 +49,13 @@ public sealed class ExamenesApi(HttpClient http) : IExamenesApi
             $"api/examenes/{idExamen}/inscripciones", request, ApiJson.Options, ct);
         await ApiHttp.EnsureSuccessAsync(response, ct);
         return await ApiHttp.ReadAsync<InscripcionExamenDto>(response, ct);
+    }
+
+    public async Task DarDeBajaAsync(int idExamen, int idInscripcion, CancellationToken ct)
+    {
+        using var response = await http.DeleteAsync(
+            $"api/examenes/{idExamen}/inscripciones/{idInscripcion}", ct);
+        await ApiHttp.EnsureSuccessAsync(response, ct);
     }
 
     public async Task<List<InscripcionExamenDto>> CerrarActaAsync(

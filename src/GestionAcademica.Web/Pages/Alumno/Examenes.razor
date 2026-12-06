@@ -93,9 +93,20 @@ else
           @(MiInscripcion(context) is { } miaNota ? UiFormat.Nota(miaNota.Nota) : "—")
         </TemplateColumn>
         <TemplateColumn Title="Acción">
-          @if (MiInscripcion(context) is not null)
+          @if (MiInscripcion(context) is { } mia)
           {
-            <span class="ga-caption">—</span>
+            @if (mia.Estado == EstadoInscripcionExamen.Inscripto && context.InscripcionFinalesAbierta)
+            {
+              <FluentButton Appearance="Appearance.Neutral"
+                            Disabled="_bajando"
+                            OnClick="() => DarDeBajaAsync(context, mia)">
+                Dar de baja
+              </FluentButton>
+            }
+            else
+            {
+              <span class="ga-caption">—</span>
+            }
           }
           else if (!HabilitadoParaFinal(context))
           {
@@ -144,6 +155,7 @@ else
     private bool _busy;
     private bool _cargado;
     private bool _inscribiendo;
+    private bool _bajando;
     private string? _error;
     private string? _ok;
 
@@ -299,6 +311,31 @@ else
         finally
         {
             _inscribiendo = false;
+        }
+    }
+
+    private async Task DarDeBajaAsync(ExamenDto examen, InscripcionExamenDto inscripcion)
+    {
+        _bajando = true;
+        _error = null;
+        _ok = null;
+
+        try
+        {
+            await ExamenesApi.DarDeBajaAsync(examen.Id, inscripcion.Id, _cts.Token);
+            _ok = $"Te diste de baja de la mesa de {examen.MateriaNombre}.";
+            await CargarAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _bajando = false;
         }
     }
 
