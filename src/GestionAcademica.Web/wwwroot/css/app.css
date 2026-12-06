@@ -296,6 +296,12 @@ a {
   min-width: 180px;
 }
 
+/* El buscador por nombre necesita más ancho para leer materias completas. */
+.ga-filters .ga-field-search {
+  flex: 1 1 280px;
+  min-width: 280px;
+}
+
 .ga-empty {
   display: flex;
   flex-direction: column;
