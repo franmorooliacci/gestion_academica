@@ -2,13 +2,13 @@
   <div class="ga-grid-toolbar">
     <div class="ga-filters">
       <div class="ga-field ga-field-search">
-        <label for="filtro-cursados">Buscar</label>
-        <input id="filtro-cursados" class="ga-control" placeholder="Materia o comisión"
+        <label for="filtro-cursadas">Buscar</label>
+        <input id="filtro-cursadas" class="ga-control" placeholder="Materia o comisión"
                @bind="_texto" @bind:event="oninput" />
       </div>
       <div class="ga-field">
-        <label for="filtro-carrera-cursados">Carrera</label>
-        <select id="filtro-carrera-cursados" @bind="_carreraFiltro">
+        <label for="filtro-carrera-cursadas">Carrera</label>
+        <select id="filtro-carrera-cursadas" @bind="_carreraFiltro">
           <option value="0">Todas</option>
           @foreach (var carrera in CarrerasDisponibles)
           {
@@ -17,8 +17,8 @@
         </select>
       </div>
       <div class="ga-field">
-        <label for="filtro-materia-cursados">Materia</label>
-        <select id="filtro-materia-cursados" @bind="_materiaFiltro" @bind:after="AjustarAnioMateria">
+        <label for="filtro-materia-cursadas">Materia</label>
+        <select id="filtro-materia-cursadas" @bind="_materiaFiltro" @bind:after="AjustarAnioMateria">
           <option value="0">Todas</option>
           @foreach (var materia in MateriasDisponibles)
           {
@@ -27,8 +27,8 @@
         </select>
       </div>
       <div class="ga-field">
-        <label for="filtro-anio-cursados">Año</label>
-        <select id="filtro-anio-cursados" @bind="_anioFiltro">
+        <label for="filtro-anio-cursadas">Año</label>
+        <select id="filtro-anio-cursadas" @bind="_anioFiltro">
           <option value="0">Todos</option>
           @foreach (var anio in AniosDisponibles)
           {
@@ -37,8 +37,8 @@
         </select>
       </div>
       <div class="ga-field">
-        <label for="filtro-periodo-cursados">Período</label>
-        <select id="filtro-periodo-cursados" @bind="_periodoFiltro">
+        <label for="filtro-periodo-cursadas">Período</label>
+        <select id="filtro-periodo-cursadas" @bind="_periodoFiltro">
           <option value="0">Todos</option>
           @foreach (var periodo in PeriodosDisponibles)
           {
@@ -93,10 +93,10 @@
     private int _anioFiltro;
     private int _periodoFiltro;
 
-    [Parameter, EditorRequired] public IReadOnlyList<CursadoOferta> Ofertas { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<CursadaOferta> Ofertas { get; set; } = [];
     [Parameter] public bool Busy { get; set; }
     [Parameter] public int? InscribiendoId { get; set; }
-    [Parameter] public EventCallback<CursadoOferta> OnInscribir { get; set; }
+    [Parameter] public EventCallback<CursadaOferta> OnInscribir { get; set; }
 
     private IReadOnlyList<CarreraOpcion> CarrerasDisponibles => Ofertas
         .Select(o => new CarreraOpcion(o.IdCarrera, o.CarreraNombre))
@@ -149,7 +149,7 @@
             _anioFiltro = materia.AnioEnCarrera;
     }
 
-    private IReadOnlyList<CursadoOferta> Filtradas
+    private IReadOnlyList<CursadaOferta> Filtradas
     {
         get
         {
@@ -169,7 +169,7 @@
         }
     }
 
-    private Task Inscribir(CursadoOferta oferta) => OnInscribir.InvokeAsync(oferta);
+    private Task Inscribir(CursadaOferta oferta) => OnInscribir.InvokeAsync(oferta);
 
     private sealed record PeriodoOpcion(int Id, string Nombre);
 

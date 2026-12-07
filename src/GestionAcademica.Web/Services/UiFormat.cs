@@ -12,11 +12,11 @@ public static class UiFormat
     public static string Nota(decimal? valor) => valor?.ToString("0.00") ?? "—";
 
     /// <summary>
-    /// Estado de la materia para un cursado: si el final está aprobado (nota ≥ mínimo
-    /// aprobatorio) muestra "Aprobada"; si no, la condición del cursado. Evita mostrar
-    /// "Inscripto" en cursados ya resueltos o históricos.
+    /// Estado de la materia para una cursada: si el final está aprobado (nota ≥ mínimo
+    /// aprobatorio) muestra "Aprobada"; si no, la condición de la cursada. Evita mostrar
+    /// "Inscripto" en cursadas ya resueltas o históricas.
     /// </summary>
-    public static string EstadoCursado(
+    public static string EstadoCursada(
         InscripcionComisionDto inscripcion, IReadOnlySet<int> materiasAprobadas)
     {
         if (inscripcion.Estado == EstadoInscripcionComision.EnEspera)
@@ -35,9 +35,9 @@ public static class UiFormat
         };
     }
 
-    public static string BadgeCursado(
+    public static string BadgeCursada(
         InscripcionComisionDto inscripcion, IReadOnlySet<int> materiasAprobadas)
-        => EstadoCursado(inscripcion, materiasAprobadas) switch
+        => EstadoCursada(inscripcion, materiasAprobadas) switch
         {
             "Aprobada" => "ga-badge ga-badge-success",
             "En espera" => "ga-badge ga-badge-warning",
@@ -46,21 +46,6 @@ public static class UiFormat
             "Libre" => "ga-badge ga-badge-danger",
             _ => "ga-badge ga-badge-warning",
         };
-
-    /// <summary>
-    /// Correlatividades que al alumno todavía le faltan aprobar para cursar una materia.
-    /// </summary>
-    public static string RequisitosPendientes(IReadOnlyList<CorrelatividadEstadoDto> correlatividades)
-    {
-        var pendientes = correlatividades
-            .Where(c => !c.Cumple)
-            .Select(c => c.MateriaRequisitoNombre)
-            .ToList();
-
-        return pendientes.Count == 0
-            ? "—"
-            : $"Falta aprobar: {string.Join(", ", pendientes)}";
-    }
 
     public static string BadgeClass(object? valor) => valor switch
     {

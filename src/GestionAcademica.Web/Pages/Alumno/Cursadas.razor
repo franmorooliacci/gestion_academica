@@ -1,5 +1,5 @@
-@page "/alumno/cursados"
 @page "/alumno/cursadas"
+@page "/alumno/cursados"
 @attribute [Authorize(Roles = AppRoles.Alumno)]
 @implements IDisposable
 @inject IInscripcionesComisionApi InscripcionesComisionApi
@@ -9,9 +9,9 @@
 @inject ICuentaApi CuentaApi
 @inject NavigationManager Navigation
 
-<PageTitle>Cursados · Gestión Académica</PageTitle>
+<PageTitle>Cursadas · Gestión Académica</PageTitle>
 
-<PageHeader Title="Cursados"
+<PageHeader Title="Cursadas"
             Subtitle="Anotate en las comisiones abiertas y administrá tus inscripciones." />
 
 @if (!string.IsNullOrWhiteSpace(_error))
@@ -49,16 +49,16 @@ else
               ActiveTabIdChanged="CambiarVista">
     <FluentTab Id="disponibles" Label="Para inscribirme" Icon="@(new Icons.Regular.Size20.BookAdd())">
       <div class="ga-tab-content">
-        <CursadosDisponibles Ofertas="_ofertas"
+        <CursadasDisponibles Ofertas="_ofertas"
                              Busy="_busy"
                              InscribiendoId="_inscribiendoId"
                              OnInscribir="InscribirAsync" />
       </div>
     </FluentTab>
 
-    <FluentTab Id="mis" Label="Mis cursados" Icon="@(new Icons.Regular.Size20.BookOpen())">
+    <FluentTab Id="mis" Label="Mis cursadas" Icon="@(new Icons.Regular.Size20.BookOpen())">
       <div class="ga-tab-content">
-        <MisCursadosPanel Cursados="_cursados"
+        <MisCursadasPanel Cursadas="_cursadas"
                           MateriasAprobadas="_materiasAprobadas"
                           AniosPorMateria="_aniosPorMateria"
                           PeriodosAbiertos="_periodosAbiertos"
@@ -76,11 +76,11 @@ else
     private readonly CancellationTokenSource _cts = new();
 
     private List<InscripcionCarreraDto> _inscripcionesCarrera = [];
-    private List<InscripcionComisionDto> _cursados = [];
+    private List<InscripcionComisionDto> _cursadas = [];
     private List<PeriodoDto> _periodos = [];
     private List<MateriaDto> _materias = [];
     private List<ComisionDto> _comisiones = [];
-    private List<CursadoOferta> _ofertas = [];
+    private List<CursadaOferta> _ofertas = [];
     private HashSet<int> _materiasAprobadas = [];
     private HashSet<int> _periodosAbiertos = [];
     private Dictionary<int, short> _aniosPorMateria = new();
@@ -132,15 +132,15 @@ else
             return;
 
         _vista = vista;
-        Navigation.NavigateTo($"/alumno/cursados?vista={vista}", replace: true);
+        Navigation.NavigateTo($"/alumno/cursadas?vista={vista}", replace: true);
     }
 
     private void IrADisponibles() => CambiarVista("disponibles");
 
-    private void IrAMisCursados()
+    private void IrAMisCursadas()
     {
         _vista = "mis";
-        Navigation.NavigateTo("/alumno/cursados?vista=mis", replace: true);
+        Navigation.NavigateTo("/alumno/cursadas?vista=mis", replace: true);
     }
 
     private async Task CargarAsync()
@@ -164,7 +164,7 @@ else
             _inscripcionesCarrera = estado.InscripcionesCarrera
                 .Where(ic => ic.Estado == EstadoInscripcionCarrera.Activa)
                 .ToList();
-            _cursados = estado.Cursadas.ToList();
+            _cursadas = estado.Cursadas.ToList();
             _materiasAprobadas = estado.Notas
                 .Where(n => n.Nota is >= Calificaciones.NotaAprobatoria)
                 .Select(n => n.IdMateria)
@@ -201,7 +201,7 @@ else
 
     /// <summary>
     /// Solo se ofrecen comisiones accionables: período abierto, comisión activa,
-    /// carrera activa y materia habilitada por correlatividades (sin cursado vigente).
+    /// carrera activa y materia habilitada por correlatividades (sin cursada vigente).
     /// El motivo de un bloqueo se consulta en "Carrera".
     /// </summary>
     private void ConstruirOfertas()
@@ -215,14 +215,14 @@ else
             .GroupBy(ic => ic.IdCarrera)
             .ToDictionary(g => g.Key, g => g.First());
 
-        var ofertas = new List<CursadoOferta>();
+        var ofertas = new List<CursadaOferta>();
 
         foreach (var comision in _comisiones.Where(c => c.Activo))
         {
             if (!periodosAbiertos.TryGetValue(comision.IdPeriodo, out var periodo))
                 continue;
 
-            // El alta vence el mismo día en que empieza el cursado.
+            // El alta vence el mismo día en que empieza la cursada.
             if (periodo.FechaInicio <= hoy)
                 continue;
 
@@ -240,7 +240,7 @@ else
                 || avance.Estado != EstadoMateria.Habilitada)
                 continue;
 
-            ofertas.Add(new CursadoOferta(
+            ofertas.Add(new CursadaOferta(
                 comision.Id,
                 inscripcion.Id,
                 materia.Nombre,
@@ -258,7 +258,7 @@ else
         _ofertas = ofertas;
     }
 
-    private async Task InscribirAsync(CursadoOferta oferta)
+    private async Task InscribirAsync(CursadaOferta oferta)
     {
         _inscribiendoId = oferta.IdComision;
         _error = null;
@@ -275,7 +275,7 @@ else
                 : $"Te inscribiste en {oferta.MateriaNombre} ({oferta.ComisionCodigo}).";
 
             await CargarAsync();
-            IrAMisCursados();
+            IrAMisCursadas();
         }
         catch (OperationCanceledException)
         {

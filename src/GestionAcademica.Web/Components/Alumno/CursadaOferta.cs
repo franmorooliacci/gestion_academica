@@ -4,9 +4,9 @@ namespace GestionAcademica.Web.Components.Alumno;
 
 /// <summary>
 /// Comisión ofrecida al alumno que cumple todas las condiciones para inscribirse:
-/// período abierto, materia habilitada por correlatividades y sin cursado vigente.
+/// período abierto, materia habilitada por correlatividades y sin cursada vigente.
 /// </summary>
-public sealed record CursadoOferta(
+public sealed record CursadaOferta(
     int IdComision,
     int IdInscripcionCarrera,
     string MateriaNombre,

@@ -152,7 +152,7 @@ else
             <TemplateColumn Title="Condición">
               @if (context.Estado == EstadoInscripcionComision.Inscripto)
               {
-                <select class="ga-control" aria-label="Condición de cursado"
+                <select class="ga-control" aria-label="Condición de cursada"
                         value="@(context.Condicion?.ToString() ?? string.Empty)"
                         disabled="@_busy"
                         @onchange="e => GuardarCondicionAsync(context, e)">
@@ -416,7 +416,7 @@ else
 
                 return new ComisionVista(
                     c.Id, c.IdMateria, c.MateriaNombre, cargo, anioEnCarrera, c.Codigo, c.Turno, c.ModalidadDictado,
-                    c.CupoMaximo, c.ListaEsperaMaxima, c.IdPeriodo,
+                    c.CupoMaximo,
                     periodo?.Anio, periodo?.Tipo, inscriptos, enEspera);
             })
             .OrderByDescending(c => c.PeriodoAnio ?? 0)
@@ -513,8 +513,6 @@ else
         Turno Turno,
         ModalidadDictado Modalidad,
         int? CupoMaximo,
-        int? ListaEsperaMaxima,
-        int IdPeriodo,
         short? PeriodoAnio,
         TipoPeriodo? PeriodoTipo,
         int Inscriptos,

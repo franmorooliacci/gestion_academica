@@ -2,13 +2,13 @@
   <div class="ga-grid-toolbar">
     <div class="ga-filters">
       <div class="ga-field ga-field-search">
-        <label for="filtro-mis-cursados">Buscar</label>
-        <input id="filtro-mis-cursados" class="ga-control" placeholder="Materia o comisión"
+        <label for="filtro-mis-cursadas">Buscar</label>
+        <input id="filtro-mis-cursadas" class="ga-control" placeholder="Materia o comisión"
                @bind="_texto" @bind:event="oninput" />
       </div>
       <div class="ga-field">
-        <label for="filtro-materia-mis-cursados">Materia</label>
-        <select id="filtro-materia-mis-cursados" @bind="_materiaFiltro" @bind:after="AjustarAnioMateria">
+        <label for="filtro-materia-mis-cursadas">Materia</label>
+        <select id="filtro-materia-mis-cursadas" @bind="_materiaFiltro" @bind:after="AjustarAnioMateria">
           <option value="0">Todas</option>
           @foreach (var materia in MateriasDisponibles)
           {
@@ -17,8 +17,8 @@
         </select>
       </div>
       <div class="ga-field">
-        <label for="filtro-anio-mis-cursados">Año</label>
-        <select id="filtro-anio-mis-cursados" @bind="_anioFiltro">
+        <label for="filtro-anio-mis-cursadas">Año</label>
+        <select id="filtro-anio-mis-cursadas" @bind="_anioFiltro">
           <option value="0">Todos</option>
           @foreach (var anio in AniosDisponibles)
           {
@@ -27,8 +27,8 @@
         </select>
       </div>
       <div class="ga-field">
-        <label for="filtro-periodo-mis-cursados">Período</label>
-        <select id="filtro-periodo-mis-cursados" @bind="_periodoFiltro">
+        <label for="filtro-periodo-mis-cursadas">Período</label>
+        <select id="filtro-periodo-mis-cursadas" @bind="_periodoFiltro">
           <option value="0">Todos</option>
           @foreach (var periodo in PeriodosDisponibles)
           {
@@ -37,8 +37,8 @@
         </select>
       </div>
       <div class="ga-field">
-        <label for="filtro-estado-cursados">Estado de cursado</label>
-        <select id="filtro-estado-cursados" @bind="_estadoFiltro">
+        <label for="filtro-estado-cursadas">Estado de cursada</label>
+        <select id="filtro-estado-cursadas" @bind="_estadoFiltro">
           <option value="">Todos</option>
           <option value="Aprobada">Aprobada</option>
           <option value="Regular">Regular</option>
@@ -53,10 +53,10 @@
   @if (Filtradas.Count == 0)
   {
     <div class="ga-empty">
-      <h3>Sin cursados para mostrar</h3>
+      <h3>Sin cursadas para mostrar</h3>
       <p>Anotate en una comisión desde "Para inscribirme" o ajustá los filtros.</p>
       <FluentButton Appearance="Appearance.Accent" OnClick="IrADisponibles">
-        Inscribirme a cursados
+        Inscribirme a cursadas
       </FluentButton>
     </div>
   }
@@ -70,8 +70,8 @@
       <TemplateColumn Title="Período">
         @PeriodoTexto(context)
       </TemplateColumn>
-      <TemplateColumn Title="Estado de cursado">
-        <span class="@UiFormat.BadgeCursado(context, MateriasAprobadas)">@UiFormat.EstadoCursado(context, MateriasAprobadas)</span>
+      <TemplateColumn Title="Estado de cursada">
+        <span class="@UiFormat.BadgeCursada(context, MateriasAprobadas)">@UiFormat.EstadoCursada(context, MateriasAprobadas)</span>
       </TemplateColumn>
       <PropertyColumn Title="Inscripción" Property="@(x => UiFormat.Fecha(x.FechaInscripcion))" />
       <TemplateColumn Title="Acción">
@@ -121,7 +121,7 @@
     private string _estadoFiltro = string.Empty;
     private int? _confirmandoId;
 
-    [Parameter, EditorRequired] public IReadOnlyList<InscripcionComisionDto> Cursados { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<InscripcionComisionDto> Cursadas { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlySet<int> MateriasAprobadas { get; set; } = new HashSet<int>();
     [Parameter, EditorRequired] public IReadOnlyDictionary<int, short> AniosPorMateria { get; set; } = new Dictionary<int, short>();
     [Parameter, EditorRequired] public IReadOnlySet<int> PeriodosAbiertos { get; set; } = new HashSet<int>();
@@ -131,7 +131,7 @@
     [Parameter] public EventCallback<InscripcionComisionDto> OnBaja { get; set; }
     [Parameter] public EventCallback OnIrADisponibles { get; set; }
 
-    private IReadOnlyList<MateriaOpcion> MateriasDisponibles => Cursados
+    private IReadOnlyList<MateriaOpcion> MateriasDisponibles => Cursadas
         .Where(c => c.Estado != EstadoInscripcionComision.Baja)
         .Select(c => new MateriaOpcion(c.IdMateria, c.MateriaNombre))
         .DistinctBy(m => m.Id)
@@ -149,7 +149,7 @@
                 return anio > 0 ? [anio] : [];
             }
 
-            return Cursados
+            return Cursadas
                 .Where(c => c.Estado != EstadoInscripcionComision.Baja)
                 .Select(c => AniosPorMateria.GetValueOrDefault(c.IdMateria))
                 .Where(a => a > 0)
@@ -159,7 +159,7 @@
         }
     }
 
-    private IReadOnlyList<PeriodoOpcion> PeriodosDisponibles => Cursados
+    private IReadOnlyList<PeriodoOpcion> PeriodosDisponibles => Cursadas
         .Where(c => c.PeriodoAnio is not null)
         .Select(c => new PeriodoOpcion(c.IdPeriodo, PeriodoTexto(c)))
         .DistinctBy(p => p.Id)
@@ -188,14 +188,14 @@
         {
             var texto = (_texto ?? string.Empty).Trim();
 
-            return Cursados
+            return Cursadas
                 .Where(c => c.Estado != EstadoInscripcionComision.Baja)
                 .Where(c => _materiaFiltro == 0 || c.IdMateria == _materiaFiltro)
                 .Where(c => _anioFiltro == 0
                             || AniosPorMateria.GetValueOrDefault(c.IdMateria) == _anioFiltro)
                 .Where(c => _periodoFiltro == 0 || c.IdPeriodo == _periodoFiltro)
                 .Where(c => string.IsNullOrEmpty(_estadoFiltro)
-                            || UiFormat.EstadoCursado(c, MateriasAprobadas) == _estadoFiltro)
+                            || UiFormat.EstadoCursada(c, MateriasAprobadas) == _estadoFiltro)
                 .Where(c => texto.Length == 0
                             || c.MateriaNombre.Contains(texto, StringComparison.OrdinalIgnoreCase)
                             || c.ComisionCodigo.Contains(texto, StringComparison.OrdinalIgnoreCase))

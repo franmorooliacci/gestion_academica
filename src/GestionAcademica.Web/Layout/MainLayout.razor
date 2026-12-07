@@ -24,8 +24,8 @@
             <FluentNavLink Href="/alumno/carrera" Icon="@(new Icons.Regular.Size20.Library())">
               Carrera
             </FluentNavLink>
-            <FluentNavLink Href="/alumno/cursados" Icon="@(new Icons.Regular.Size20.BookOpen())">
-              Cursados
+            <FluentNavLink Href="/alumno/cursadas" Icon="@(new Icons.Regular.Size20.BookOpen())">
+              Cursadas
             </FluentNavLink>
             <FluentNavLink Href="/alumno/examenes" Icon="@(new Icons.Regular.Size20.Document())">
               Mesas de examen
@@ -73,7 +73,7 @@
         @if (RolesDisponibles.Count > 1)
         {
           <FluentButton Appearance="Appearance.Neutral" OnClick="CambiarRolAsync">
-            Cambiar a @EtiquetaRol(OtroRol)
+            Cambiar a @EnumTextos.Rol(OtroRol)
           </FluentButton>
         }
         <FluentButton Appearance="Appearance.Neutral" OnClick="IrMiPerfil">
@@ -167,14 +167,6 @@
     }
 
     private void LimpiarError() => _error = null;
-
-    private static string EtiquetaRol(string? rol) => rol switch
-    {
-        AppRoles.Alumno => "Alumno",
-        AppRoles.Profesor => "Profesor",
-        AppRoles.Administrativo => "Administrativo",
-        _ => "Sin rol",
-    };
 
     public void Dispose()
     {
