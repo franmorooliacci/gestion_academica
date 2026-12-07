@@ -12,22 +12,22 @@ public static class UiFormat
     public static string Nota(decimal? valor) => valor?.ToString("0.00") ?? "—";
 
     /// <summary>
-    /// Estado de la materia para una cursada: si el final está aprobado (nota ≥ mínimo
-    /// aprobatorio) muestra "Aprobada"; si no, la condición de la cursada. Evita mostrar
-    /// "Inscripto" en cursadas ya resueltas o históricas.
+    /// Estado de la materia para un cursado: si el final está aprobado (nota ≥ mínimo
+    /// aprobatorio) muestra "Aprobada"; si no, la condición del cursado. Evita mostrar
+    /// "Inscripto" en cursados ya resueltos o históricos.
     /// </summary>
-    public static string EstadoCursada(
-        InscripcionComisionDto cursada, IReadOnlySet<int> materiasAprobadas)
+    public static string EstadoCursado(
+        InscripcionComisionDto inscripcion, IReadOnlySet<int> materiasAprobadas)
     {
-        if (cursada.Estado == EstadoInscripcionComision.EnEspera)
+        if (inscripcion.Estado == EstadoInscripcionComision.EnEspera)
             return "En espera";
-        if (cursada.Estado == EstadoInscripcionComision.Baja)
+        if (inscripcion.Estado == EstadoInscripcionComision.Baja)
             return "Baja";
 
-        if (materiasAprobadas.Contains(cursada.IdMateria))
+        if (materiasAprobadas.Contains(inscripcion.IdMateria))
             return "Aprobada";
 
-        return cursada.Condicion switch
+        return inscripcion.Condicion switch
         {
             CondicionCursada.Regular => "Regular",
             CondicionCursada.Libre => "Libre",
@@ -35,9 +35,9 @@ public static class UiFormat
         };
     }
 
-    public static string BadgeCursada(
-        InscripcionComisionDto cursada, IReadOnlySet<int> materiasAprobadas)
-        => EstadoCursada(cursada, materiasAprobadas) switch
+    public static string BadgeCursado(
+        InscripcionComisionDto inscripcion, IReadOnlySet<int> materiasAprobadas)
+        => EstadoCursado(inscripcion, materiasAprobadas) switch
         {
             "Aprobada" => "ga-badge ga-badge-success",
             "En espera" => "ga-badge ga-badge-warning",

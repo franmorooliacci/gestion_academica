@@ -1,0 +1,227 @@
+<div class="ga-grid-wrap">
+  <div class="ga-grid-toolbar">
+    <div class="ga-filters">
+      <div class="ga-field ga-field-search">
+        <label for="filtro-mis-cursados">Buscar</label>
+        <input id="filtro-mis-cursados" class="ga-control" placeholder="Materia o comisión"
+               @bind="_texto" @bind:event="oninput" />
+      </div>
+      <div class="ga-field">
+        <label for="filtro-materia-mis-cursados">Materia</label>
+        <select id="filtro-materia-mis-cursados" @bind="_materiaFiltro" @bind:after="AjustarAnioMateria">
+          <option value="0">Todas</option>
+          @foreach (var materia in MateriasDisponibles)
+          {
+            <option value="@materia.Id">@materia.Nombre</option>
+          }
+        </select>
+      </div>
+      <div class="ga-field">
+        <label for="filtro-anio-mis-cursados">Año</label>
+        <select id="filtro-anio-mis-cursados" @bind="_anioFiltro">
+          <option value="0">Todos</option>
+          @foreach (var anio in AniosDisponibles)
+          {
+            <option value="@anio">@($"{anio}º año")</option>
+          }
+        </select>
+      </div>
+      <div class="ga-field">
+        <label for="filtro-periodo-mis-cursados">Período</label>
+        <select id="filtro-periodo-mis-cursados" @bind="_periodoFiltro">
+          <option value="0">Todos</option>
+          @foreach (var periodo in PeriodosDisponibles)
+          {
+            <option value="@periodo.Id">@periodo.Nombre</option>
+          }
+        </select>
+      </div>
+      <div class="ga-field">
+        <label for="filtro-estado-cursados">Estado de cursado</label>
+        <select id="filtro-estado-cursados" @bind="_estadoFiltro">
+          <option value="">Todos</option>
+          <option value="Aprobada">Aprobada</option>
+          <option value="Regular">Regular</option>
+          <option value="Libre">Libre</option>
+          <option value="Cursando">Cursando</option>
+          <option value="En espera">En espera</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  @if (Filtradas.Count == 0)
+  {
+    <div class="ga-empty">
+      <h3>Sin cursados para mostrar</h3>
+      <p>Anotate en una comisión desde "Para inscribirme" o ajustá los filtros.</p>
+      <FluentButton Appearance="Appearance.Accent" OnClick="IrADisponibles">
+        Inscribirme a cursados
+      </FluentButton>
+    </div>
+  }
+  else
+  {
+    <FluentDataGrid Items="@_pager.Of(Filtradas).AsQueryable()"
+                    GridTemplateColumns="1.5fr 0.7fr 1.1fr 1.1fr 1fr 1fr minmax(190px, 1.6fr)">
+      <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
+      <PropertyColumn Title="Comisión" Property="@(x => x.ComisionCodigo)" />
+      <PropertyColumn Title="Carrera" Property="@(x => x.CarreraNombre)" />
+      <TemplateColumn Title="Período">
+        @PeriodoTexto(context)
+      </TemplateColumn>
+      <TemplateColumn Title="Estado de cursado">
+        <span class="@UiFormat.BadgeCursado(context, MateriasAprobadas)">@UiFormat.EstadoCursado(context, MateriasAprobadas)</span>
+      </TemplateColumn>
+      <PropertyColumn Title="Inscripción" Property="@(x => UiFormat.Fecha(x.FechaInscripcion))" />
+      <TemplateColumn Title="Acción">
+        @if (!PuedeDarBaja(context))
+        {
+          <span class="ga-caption">—</span>
+        }
+        else if (_confirmandoId == context.Id)
+        {
+          <div class="ga-actions-cell">
+            <FluentButton Appearance="Appearance.Neutral" OnClick="CancelarConfirmacion">
+              Cancelar
+            </FluentButton>
+            <FluentButton Appearance="Appearance.Accent"
+                          Disabled="@(Busy || DandoDeBajaId is not null)"
+                          OnClick="() => ConfirmarBajaAsync(context)">
+              Confirmar baja
+            </FluentButton>
+          </div>
+        }
+        else
+        {
+          <FluentButton Appearance="Appearance.Neutral"
+                        Disabled="@(Busy || DandoDeBajaId is not null)"
+                        OnClick="() => PedirConfirmacion(context.Id)">
+            Dar de baja
+          </FluentButton>
+        }
+      </TemplateColumn>
+    </FluentDataGrid>
+    <Pager Total="@Filtradas.Count"
+           Page="@_pager.Page"
+           PageSize="@_pager.PageSize"
+           PageSizes="@_pager.PageSizes"
+           PageChanged="p => _pager.Page = p"
+           PageSizeChanged="s => _pager.ChangeSize(s)" />
+  }
+</div>
+
+@code {
+    private readonly PagerState _pager = new();
+
+    private string? _texto;
+    private int _materiaFiltro;
+    private int _anioFiltro;
+    private int _periodoFiltro;
+    private string _estadoFiltro = string.Empty;
+    private int? _confirmandoId;
+
+    [Parameter, EditorRequired] public IReadOnlyList<InscripcionComisionDto> Cursados { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlySet<int> MateriasAprobadas { get; set; } = new HashSet<int>();
+    [Parameter, EditorRequired] public IReadOnlyDictionary<int, short> AniosPorMateria { get; set; } = new Dictionary<int, short>();
+    [Parameter, EditorRequired] public IReadOnlySet<int> PeriodosAbiertos { get; set; } = new HashSet<int>();
+    [Parameter, EditorRequired] public IReadOnlyDictionary<int, DateOnly> IniciosPorPeriodo { get; set; } = new Dictionary<int, DateOnly>();
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public int? DandoDeBajaId { get; set; }
+    [Parameter] public EventCallback<InscripcionComisionDto> OnBaja { get; set; }
+    [Parameter] public EventCallback OnIrADisponibles { get; set; }
+
+    private IReadOnlyList<MateriaOpcion> MateriasDisponibles => Cursados
+        .Where(c => c.Estado != EstadoInscripcionComision.Baja)
+        .Select(c => new MateriaOpcion(c.IdMateria, c.MateriaNombre))
+        .DistinctBy(m => m.Id)
+        .OrderBy(m => m.Nombre)
+        .ToList();
+
+    private IReadOnlyList<short> AniosDisponibles
+    {
+        get
+        {
+            // Con una materia elegida, el año queda determinado por esa materia.
+            if (_materiaFiltro != 0)
+            {
+                var anio = AniosPorMateria.GetValueOrDefault(_materiaFiltro);
+                return anio > 0 ? [anio] : [];
+            }
+
+            return Cursados
+                .Where(c => c.Estado != EstadoInscripcionComision.Baja)
+                .Select(c => AniosPorMateria.GetValueOrDefault(c.IdMateria))
+                .Where(a => a > 0)
+                .Distinct()
+                .OrderBy(a => a)
+                .ToList();
+        }
+    }
+
+    private IReadOnlyList<PeriodoOpcion> PeriodosDisponibles => Cursados
+        .Where(c => c.PeriodoAnio is not null)
+        .Select(c => new PeriodoOpcion(c.IdPeriodo, PeriodoTexto(c)))
+        .DistinctBy(p => p.Id)
+        .OrderByDescending(p => p.Nombre)
+        .ToList();
+
+    private static string PeriodoTexto(InscripcionComisionDto c)
+        => c.PeriodoAnio is null ? "—" : $"{c.PeriodoAnio} · {EnumTextos.De(c.PeriodoTipo)}";
+
+    private void AjustarAnioMateria()
+    {
+        if (_materiaFiltro == 0)
+        {
+            _anioFiltro = 0;
+            return;
+        }
+
+        var anio = AniosPorMateria.GetValueOrDefault(_materiaFiltro);
+        if (anio > 0)
+            _anioFiltro = anio;
+    }
+
+    private IReadOnlyList<InscripcionComisionDto> Filtradas
+    {
+        get
+        {
+            var texto = (_texto ?? string.Empty).Trim();
+
+            return Cursados
+                .Where(c => c.Estado != EstadoInscripcionComision.Baja)
+                .Where(c => _materiaFiltro == 0 || c.IdMateria == _materiaFiltro)
+                .Where(c => _anioFiltro == 0
+                            || AniosPorMateria.GetValueOrDefault(c.IdMateria) == _anioFiltro)
+                .Where(c => _periodoFiltro == 0 || c.IdPeriodo == _periodoFiltro)
+                .Where(c => string.IsNullOrEmpty(_estadoFiltro)
+                            || UiFormat.EstadoCursado(c, MateriasAprobadas) == _estadoFiltro)
+                .Where(c => texto.Length == 0
+                            || c.MateriaNombre.Contains(texto, StringComparison.OrdinalIgnoreCase)
+                            || c.ComisionCodigo.Contains(texto, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(c => c.FechaInscripcion)
+                .ToList();
+        }
+    }
+
+    private bool PuedeDarBaja(InscripcionComisionDto inscripcion)
+        => PeriodosAbiertos.Contains(inscripcion.IdPeriodo)
+           && IniciosPorPeriodo.TryGetValue(inscripcion.IdPeriodo, out var inicio)
+           && inicio > DateOnly.FromDateTime(DateTime.Today);
+
+    private void PedirConfirmacion(int id) => _confirmandoId = id;
+
+    private void CancelarConfirmacion() => _confirmandoId = null;
+
+    private Task IrADisponibles() => OnIrADisponibles.InvokeAsync();
+
+    private async Task ConfirmarBajaAsync(InscripcionComisionDto inscripcion)
+    {
+        _confirmandoId = null;
+        await OnBaja.InvokeAsync(inscripcion);
+    }
+
+    private sealed record MateriaOpcion(int Id, string Nombre);
+
+    private sealed record PeriodoOpcion(int Id, string Nombre);
+}

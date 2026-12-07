@@ -2,14 +2,15 @@
 @attribute [Authorize(Roles = AppRoles.Alumno)]
 @implements IDisposable
 @inject IExamenesApi ExamenesApi
-@inject IInscripcionesCarreraApi InscripcionesCarreraApi
+@inject IPeriodosApi PeriodosApi
 @inject IMateriasApi MateriasApi
 @inject ICuentaApi CuentaApi
+@inject NavigationManager Navigation
 
 <PageTitle>Mesas de examen · Gestión Académica</PageTitle>
 
 <PageHeader Title="Mesas de examen"
-            Subtitle="Consultá las mesas disponibles, tu estado de inscripción y anotate a un final." />
+            Subtitle="Anotate a los finales que podés rendir y consultá tus exámenes." />
 
 @if (!string.IsNullOrWhiteSpace(_error))
 {
@@ -25,143 +26,229 @@
   </FluentMessageBar>
 }
 
+@if (NecesitaReinscripcion)
+{
+  <FluentMessageBar Intent="MessageIntent.Warning" Title="Falta tu reinscripción" AllowDismiss="false">
+    <div class="ga-toolbar-actions">
+      <span>Tenés que reinscribirte para el año académico en curso antes de anotarte a finales.</span>
+      <FluentAnchor Href="/alumno/carrera" Appearance="Appearance.Accent">Ir a reinscripción</FluentAnchor>
+    </div>
+  </FluentMessageBar>
+}
+
 @if (_busy && !_cargado)
 {
   <div class="ga-loading"><FluentProgressRing /></div>
 }
 else
 {
-  <div class="ga-grid-wrap ga-section">
-    <div class="ga-grid-toolbar">
-      <div class="ga-filters">
-        <div class="ga-field ga-field-search">
-          <label for="filtro-examenes">Buscar</label>
-          <input id="filtro-examenes" class="ga-control" placeholder="Materia"
-                 @bind="_texto" @bind:event="oninput" />
-        </div>
-        <div class="ga-field">
-          <label for="filtro-materia-examenes">Materia</label>
-          <select id="filtro-materia-examenes" @bind="_materiaFiltro" @bind:after="AjustarAnioMateria">
-            <option value="0">Todas</option>
-            @foreach (var materia in MateriasDisponibles)
-            {
-              <option value="@materia.Id">@materia.Nombre</option>
-            }
-          </select>
-        </div>
-        <div class="ga-field">
-          <label for="filtro-anio-examenes">Año</label>
-          <select id="filtro-anio-examenes" @bind="_anioFiltro">
-            <option value="0">Todos</option>
-            @foreach (var anio in AniosDisponibles)
-            {
-              <option value="@anio">@($"{anio}º año")</option>
-            }
-          </select>
-        </div>
-      </div>
-    </div>
+  <FluentTabs Class="ga-tabs"
+              ActiveTabId="@_vista"
+              ActiveTabIdChanged="CambiarVista">
+    <FluentTab Id="disponibles" Label="Para inscribirme" Icon="@(new Icons.Regular.Size20.BookAdd())">
+      <div class="ga-tab-content">
+        <div class="ga-grid-wrap">
+          <div class="ga-grid-toolbar">
+            <div class="ga-filters">
+              <div class="ga-field ga-field-search">
+                <label for="filtro-examenes">Buscar</label>
+                <input id="filtro-examenes" class="ga-control" placeholder="Materia"
+                       @bind="_textoDisponibles" @bind:event="oninput" />
+              </div>
+              <div class="ga-field">
+                <label for="filtro-materia-examenes">Materia</label>
+                <select id="filtro-materia-examenes" @bind="_materiaFiltroDisponibles" @bind:after="AjustarAnioMateria">
+                  <option value="0">Todas</option>
+                  @foreach (var materia in MateriasDisponibles)
+                  {
+                    <option value="@materia.Id">@materia.Nombre</option>
+                  }
+                </select>
+              </div>
+              <div class="ga-field">
+                <label for="filtro-anio-examenes">Año</label>
+                <select id="filtro-anio-examenes" @bind="_anioFiltroDisponibles">
+                  <option value="0">Todos</option>
+                  @foreach (var anio in AniosDisponibles)
+                  {
+                    <option value="@anio">@($"{anio}º año")</option>
+                  }
+                </select>
+              </div>
+            </div>
+          </div>
 
-    @if (Filtradas.Count == 0)
-    {
-      <div class="ga-empty">
-        <h3>Sin mesas para mostrar</h3>
-        <p>No hay mesas de examen activas para tu carrera con los filtros seleccionados.</p>
+          @if (FiltradasDisponibles.Count == 0)
+          {
+            <div class="ga-empty">
+              <h3>Sin mesas para inscribirte</h3>
+              <p>No hay mesas abiertas para las materias que podés rendir con los filtros seleccionados.</p>
+              <FluentAnchor Href="/alumno/carrera" Appearance="Appearance.Accent">Ver mi avance</FluentAnchor>
+            </div>
+          }
+          else
+          {
+            <FluentDataGrid Items="@_pagerDisponibles.Of(FiltradasDisponibles).AsQueryable()"
+                            GridTemplateColumns="1.8fr 1.2fr 1.2fr 0.8fr minmax(130px, 1fr)">
+              <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
+              <PropertyColumn Title="Fecha" Property="@(x => UiFormat.FechaHora(x.Fecha))" />
+              <TemplateColumn Title="Período">
+                @(context.PeriodoAnio is null ? "—" : $"{context.PeriodoAnio} · {EnumTextos.De(context.PeriodoTipo)}")
+              </TemplateColumn>
+              <PropertyColumn Title="Aula" Property="@(x => x.Aula ?? "—")" />
+              <TemplateColumn Title="Acción">
+                <FluentButton Appearance="Appearance.Accent"
+                              Disabled="@(_inscribiendoId is not null || _bajandoId is not null)"
+                              OnClick="() => InscribirAsync(context)">
+                  Inscribirme
+                </FluentButton>
+              </TemplateColumn>
+            </FluentDataGrid>
+            <Pager Total="@FiltradasDisponibles.Count"
+                   Page="@_pagerDisponibles.Page"
+                   PageSize="@_pagerDisponibles.PageSize"
+                   PageSizes="@_pagerDisponibles.PageSizes"
+                   PageChanged="p => _pagerDisponibles.Page = p"
+                   PageSizeChanged="s => _pagerDisponibles.ChangeSize(s)" />
+          }
+        </div>
       </div>
-    }
-    else
-    {
-      <FluentDataGrid Items="@_pager.Of(Filtradas).AsQueryable()"
-                      GridTemplateColumns="1.7fr 1.2fr 1.2fr 1fr 1fr 0.7fr minmax(150px, 1.3fr)">
-        <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
-        <PropertyColumn Title="Fecha" Property="@(x => UiFormat.FechaHora(x.Fecha))" />
-        <TemplateColumn Title="Período">
-          @(context.PeriodoAnio is null ? "—" : $"{context.PeriodoAnio} · {EnumTextos.De(context.PeriodoTipo)}")
-        </TemplateColumn>
-        <PropertyColumn Title="Aula" Property="@(x => x.Aula ?? "—")" />
-        <TemplateColumn Title="Tu estado">
-          @if (MiInscripcion(context) is { } mia)
+    </FluentTab>
+
+    <FluentTab Id="mis" Label="Mis exámenes" Icon="@(new Icons.Regular.Size20.Document())">
+      <div class="ga-tab-content">
+        <div class="ga-grid-wrap">
+          <div class="ga-grid-toolbar">
+            <div class="ga-filters">
+              <div class="ga-field ga-field-search">
+                <label for="filtro-mis-examenes">Buscar</label>
+                <input id="filtro-mis-examenes" class="ga-control" placeholder="Materia"
+                       @bind="_textoMis" @bind:event="oninput" />
+              </div>
+              <div class="ga-field">
+                <label for="filtro-materia-mis-examenes">Materia</label>
+                <select id="filtro-materia-mis-examenes" @bind="_materiaFiltroMis">
+                  <option value="0">Todas</option>
+                  @foreach (var materia in MateriasMisExamenes)
+                  {
+                    <option value="@materia.Id">@materia.Nombre</option>
+                  }
+                </select>
+              </div>
+              <div class="ga-field">
+                <label for="filtro-estado-mis-examenes">Estado</label>
+                <select id="filtro-estado-mis-examenes" @bind="_estadoFiltroMis">
+                  <option value="">Todos</option>
+                  @foreach (var estado in Enum.GetValues<EstadoInscripcionExamen>())
+                  {
+                    <option value="@estado">@EnumTextos.De(estado)</option>
+                  }
+                </select>
+              </div>
+            </div>
+          </div>
+
+          @if (FiltradasMis.Count == 0)
           {
-            <span class="@UiFormat.BadgeClass(mia.Estado)">@EnumTextos.De(mia.Estado)</span>
+            <div class="ga-empty">
+              <h3>Sin exámenes para mostrar</h3>
+              <p>Cuando te inscribas a una mesa o rindas un final, va a aparecer acá. Si ya tenés exámenes, ajustá los filtros.</p>
+              <FluentAnchor Href="/alumno/examenes?vista=disponibles" Appearance="Appearance.Accent">
+                Ver mesas disponibles
+              </FluentAnchor>
+            </div>
           }
           else
           {
-            <span class="ga-caption">—</span>
+            <FluentDataGrid Items="@_pagerMis.Of(FiltradasMis).AsQueryable()"
+                            GridTemplateColumns="1.6fr 1.2fr 1.1fr 1fr 0.7fr minmax(140px, 1fr)">
+              <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
+              <PropertyColumn Title="Carrera" Property="@(x => x.CarreraNombre)" />
+              <PropertyColumn Title="Fecha" Property="@(x => UiFormat.Fecha(x.FechaExamen))" />
+              <TemplateColumn Title="Estado">
+                <span class="@UiFormat.BadgeClass(context.Estado)">@EnumTextos.De(context.Estado)</span>
+              </TemplateColumn>
+              <TemplateColumn Title="Nota">
+                @UiFormat.Nota(context.Nota)
+              </TemplateColumn>
+              <TemplateColumn Title="Acción">
+                @if (PuedeDarBaja(context))
+                {
+                  <FluentButton Appearance="Appearance.Neutral"
+                                Disabled="@(_inscribiendoId is not null || _bajandoId is not null)"
+                                OnClick="() => DarDeBajaAsync(context)">
+                    Dar de baja
+                  </FluentButton>
+                }
+                else
+                {
+                  <span class="ga-caption">—</span>
+                }
+              </TemplateColumn>
+            </FluentDataGrid>
+            <Pager Total="@FiltradasMis.Count"
+                   Page="@_pagerMis.Page"
+                   PageSize="@_pagerMis.PageSize"
+                   PageSizes="@_pagerMis.PageSizes"
+                   PageChanged="p => _pagerMis.Page = p"
+                   PageSizeChanged="s => _pagerMis.ChangeSize(s)" />
           }
-        </TemplateColumn>
-        <TemplateColumn Title="Nota">
-          @(MiInscripcion(context) is { } miaNota ? UiFormat.Nota(miaNota.Nota) : "—")
-        </TemplateColumn>
-        <TemplateColumn Title="Acción">
-          @if (MiInscripcion(context) is { } mia)
-          {
-            @if (mia.Estado == EstadoInscripcionExamen.Inscripto && context.InscripcionFinalesAbierta)
-            {
-              <FluentButton Appearance="Appearance.Neutral"
-                            Disabled="_bajando"
-                            OnClick="() => DarDeBajaAsync(context, mia)">
-                Dar de baja
-              </FluentButton>
-            }
-            else
-            {
-              <span class="ga-caption">—</span>
-            }
-          }
-          else if (!HabilitadoParaFinal(context))
-          {
-            <span class="ga-caption" title="Necesitás la materia regularizada o aprobada">
-              No habilitado · materia no regularizada/aprobada
-            </span>
-          }
-          else if (PuedeInscribirse(context))
-          {
-            <FluentButton Appearance="Appearance.Accent"
-                          Disabled="_inscribiendo"
-                          OnClick="() => InscribirAsync(context)">
-              Inscribirme
-            </FluentButton>
-          }
-          else
-          {
-            <span class="ga-caption">
-              @(context.InscripcionFinalesAbierta ? "Sin carrera activa" : "Inscripción cerrada")
-            </span>
-          }
-        </TemplateColumn>
-      </FluentDataGrid>
-      <Pager Total="@Filtradas.Count"
-             Page="@_pager.Page"
-             PageSize="@_pager.PageSize"
-             PageSizes="@_pager.PageSizes"
-             PageChanged="p => _pager.Page = p"
-             PageSizeChanged="s => _pager.ChangeSize(s)" />
-    }
-  </div>
+        </div>
+      </div>
+    </FluentTab>
+  </FluentTabs>
 }
 
 @code {
     private readonly CancellationTokenSource _cts = new();
-    private readonly PagerState _pager = new();
+    private readonly PagerState _pagerDisponibles = new();
+    private readonly PagerState _pagerMis = new();
 
     private List<ExamenDto> _examenes = [];
     private List<MateriaDto> _materias = [];
+    private Dictionary<int, MateriaDto> _materiasPorId = new();
     private List<InscripcionCarreraDto> _inscripcionesCarrera = [];
-    private List<InscripcionExamenDto> _misInscripciones = [];
+    private List<NotaFinalDto> _misExamenes = [];
+    private List<PeriodoDto> _periodos = [];
     private Dictionary<int, EstadoMateria> _estadoPorMateria = new();
-    private string? _texto;
-    private int _materiaFiltro;
-    private int _anioFiltro;
+
+    private string? _textoDisponibles;
+    private int _materiaFiltroDisponibles;
+    private int _anioFiltroDisponibles;
+    private string? _textoMis;
+    private int _materiaFiltroMis;
+    private string _estadoFiltroMis = string.Empty;
+
+    private string _vista = "disponibles";
+    [SupplyParameterFromQuery(Name = "vista")] public string? Vista { get; set; }
+
+    private int? _inscribiendoId;
+    private int? _bajandoId;
     private bool _busy;
     private bool _cargado;
-    private bool _inscribiendo;
-    private bool _bajando;
     private string? _error;
     private string? _ok;
 
-    private IReadOnlyList<MateriaDto> MateriasDisponibles => _materias
+    private bool NecesitaReinscripcion
+    {
+        get
+        {
+            var anios = _periodos
+                .Where(p => p.InscripcionFinalesAbierta)
+                .Select(p => p.Anio)
+                .ToList();
+            if (anios.Count == 0)
+                return false;
+
+            var anio = anios.Max();
+            return _inscripcionesCarrera.Any(ic => (ic.AnioUltimaReinscripcion ?? 0) < anio);
+        }
+    }
+
+    private IReadOnlyList<MateriaOpcion> MateriasDisponibles => _materias
         .Where(m => _inscripcionesCarrera.Any(ic => ic.IdCarrera == m.IdCarrera))
         .OrderBy(m => m.Nombre)
+        .Select(m => new MateriaOpcion(m.Id, m.Nombre))
         .ToList();
 
     private IReadOnlyList<short> AniosDisponibles
@@ -169,13 +256,14 @@ else
         get
         {
             // Con una materia elegida, el año queda determinado por esa materia.
-            if (_materiaFiltro != 0)
+            if (_materiaFiltroDisponibles != 0)
             {
-                var materia = _materias.FirstOrDefault(m => m.Id == _materiaFiltro);
+                var materia = _materiasPorId.GetValueOrDefault(_materiaFiltroDisponibles);
                 return materia is null ? [] : [materia.AnioEnCarrera];
             }
 
-            return MateriasDisponibles
+            return _materias
+                .Where(m => _inscripcionesCarrera.Any(ic => ic.IdCarrera == m.IdCarrera))
                 .Select(m => m.AnioEnCarrera)
                 .Distinct()
                 .OrderBy(a => a)
@@ -183,40 +271,75 @@ else
         }
     }
 
-    private void AjustarAnioMateria()
-    {
-        if (_materiaFiltro == 0)
-        {
-            _anioFiltro = 0;
-            return;
-        }
+    private IReadOnlyList<MateriaOpcion> MateriasMisExamenes => _misExamenes
+        .Select(n => new MateriaOpcion(n.IdMateria, n.MateriaNombre))
+        .DistinctBy(m => m.Id)
+        .OrderBy(m => m.Nombre)
+        .ToList();
 
-        var materia = _materias.FirstOrDefault(m => m.Id == _materiaFiltro);
-        if (materia is not null)
-            _anioFiltro = materia.AnioEnCarrera;
-    }
-
-    private IReadOnlyList<ExamenDto> Filtradas
+    private IReadOnlyList<ExamenDto> FiltradasDisponibles
     {
         get
         {
-            var texto = (_texto ?? string.Empty).Trim();
-            var carreras = _inscripcionesCarrera.Select(ic => ic.IdCarrera).ToHashSet();
-            var materias = _materias.ToDictionary(m => m.Id);
+            var texto = (_textoDisponibles ?? string.Empty).Trim();
 
             return _examenes
-                .Where(e => materias.TryGetValue(e.IdMateria, out var m) && carreras.Contains(m.IdCarrera))
-                .Where(e => _materiaFiltro == 0 || e.IdMateria == _materiaFiltro)
-                .Where(e => _anioFiltro == 0
-                            || (materias.TryGetValue(e.IdMateria, out var ma) && ma.AnioEnCarrera == _anioFiltro))
+                .Where(PuedeInscribirse)
+                .Where(e => _materiaFiltroDisponibles == 0 || e.IdMateria == _materiaFiltroDisponibles)
+                .Where(e => _anioFiltroDisponibles == 0
+                            || (_materiasPorId.TryGetValue(e.IdMateria, out var materia)
+                                && materia.AnioEnCarrera == _anioFiltroDisponibles))
                 .Where(e => texto.Length == 0
                             || e.MateriaNombre.Contains(texto, StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(e => e.Fecha)
+                .OrderBy(e => e.Fecha)
                 .ToList();
         }
     }
 
+    private IReadOnlyList<NotaFinalDto> FiltradasMis
+    {
+        get
+        {
+            var texto = (_textoMis ?? string.Empty).Trim();
+
+            return _misExamenes
+                .Where(n => _materiaFiltroMis == 0 || n.IdMateria == _materiaFiltroMis)
+                .Where(n => string.IsNullOrEmpty(_estadoFiltroMis)
+                            || n.Estado.ToString() == _estadoFiltroMis)
+                .Where(n => texto.Length == 0
+                            || n.MateriaNombre.Contains(texto, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(n => n.FechaExamen)
+                .ToList();
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        _vista = string.Equals(Vista, "mis", StringComparison.OrdinalIgnoreCase)
+            ? "mis"
+            : "disponibles";
+    }
+
     protected override Task OnInitializedAsync() => CargarAsync();
+
+    private void CambiarVista(string id)
+    {
+        var vista = string.Equals(id, "mis", StringComparison.OrdinalIgnoreCase)
+            ? "mis"
+            : "disponibles";
+
+        if (string.Equals(vista, _vista, StringComparison.Ordinal))
+            return;
+
+        _vista = vista;
+        Navigation.NavigateTo($"/alumno/examenes?vista={vista}", replace: true);
+    }
+
+    private void IrAMisExamenes()
+    {
+        _vista = "mis";
+        Navigation.NavigateTo("/alumno/examenes?vista=mis", replace: true);
+    }
 
     private async Task CargarAsync()
     {
@@ -225,24 +348,29 @@ else
 
         try
         {
-            var examenesTask = ExamenesApi.GetAllAsync(null, null, _cts.Token);
-            var materiasTask = MateriasApi.GetAllAsync(null, _cts.Token);
-            var inscripcionesTask = InscripcionesCarreraApi.GetAllAsync(null, null, _cts.Token);
-            var misInscripcionesTask = ExamenesApi.GetMisInscripcionesAsync(_cts.Token);
+            var estadoTask = CuentaApi.GetEstadoAcademicoAsync(_cts.Token);
             var avanceTask = CuentaApi.GetAvanceAsync(_cts.Token);
+            var periodosTask = PeriodosApi.GetAllAsync(_cts.Token);
+            var materiasTask = MateriasApi.GetAllAsync(null, _cts.Token);
+            var examenesTask = ExamenesApi.GetAllAsync(null, null, _cts.Token);
 
-            await Task.WhenAll(examenesTask, materiasTask, inscripcionesTask, misInscripcionesTask, avanceTask);
+            await Task.WhenAll(estadoTask, avanceTask, periodosTask, materiasTask, examenesTask);
 
-            _examenes = await examenesTask;
-            _materias = await materiasTask;
-            _inscripcionesCarrera = (await inscripcionesTask)
+            var estado = await estadoTask;
+            _inscripcionesCarrera = estado.InscripcionesCarrera
                 .Where(ic => ic.Estado == EstadoInscripcionCarrera.Activa)
                 .ToList();
-            _misInscripciones = await misInscripcionesTask;
+            // El expediente ya trae todas las inscripciones a finales (incluidas las
+            // mesas ya rendidas y las materias inactivas), con su nota y estado.
+            _misExamenes = estado.Notas.ToList();
             _estadoPorMateria = (await avanceTask)
                 .SelectMany(a => a.Materias)
                 .GroupBy(m => m.IdMateria)
                 .ToDictionary(g => g.Key, g => g.First().Estado);
+            _periodos = await periodosTask;
+            _materias = await materiasTask;
+            _materiasPorId = _materias.ToDictionary(m => m.Id);
+            _examenes = await examenesTask;
         }
         catch (OperationCanceledException)
         {
@@ -258,25 +386,65 @@ else
         }
     }
 
-    private InscripcionExamenDto? MiInscripcion(ExamenDto examen)
-        => _misInscripciones.FirstOrDefault(i => i.IdExamen == examen.Id);
+    private void AjustarAnioMateria()
+    {
+        if (_materiaFiltroDisponibles == 0)
+        {
+            _anioFiltroDisponibles = 0;
+            return;
+        }
+
+        var materia = _materiasPorId.GetValueOrDefault(_materiaFiltroDisponibles);
+        if (materia is not null)
+            _anioFiltroDisponibles = materia.AnioEnCarrera;
+    }
 
     private InscripcionCarreraDto? InscripcionCarreraPara(ExamenDto examen)
     {
-        var materia = _materias.FirstOrDefault(m => m.Id == examen.IdMateria);
+        var materia = _materiasPorId.GetValueOrDefault(examen.IdMateria);
         return materia is null
             ? null
             : _inscripcionesCarrera.FirstOrDefault(ic => ic.IdCarrera == materia.IdCarrera);
     }
 
-    private bool PuedeInscribirse(ExamenDto examen)
-        => examen.InscripcionFinalesAbierta && InscripcionCarreraPara(examen) is not null;
+    private static short AnioExamen(ExamenDto examen)
+        => examen.PeriodoAnio ?? (short)examen.Fecha.Year;
 
-    // Habilitación anticipada: el backend exige la materia regularizada o aprobada para
-    // rendir el final. Se anticipa con el estado del avance en vez de esperar el error.
-    private bool HabilitadoParaFinal(ExamenDto examen)
-        => _estadoPorMateria.TryGetValue(examen.IdMateria, out var estado)
-           && estado is EstadoMateria.Regular or EstadoMateria.Aprobada;
+    /// <summary>
+    /// Solo se listan mesas que el alumno puede inscribir hoy: ventana abierta,
+    /// carrera activa, reinscripto para el año de la mesa, materia regularizada
+    /// y sin inscripción previa a esa misma mesa. Las materias bloqueadas no se
+    /// muestran; su motivo se consulta en "Carrera".
+    /// </summary>
+    private bool PuedeInscribirse(ExamenDto examen)
+    {
+        if (!examen.InscripcionFinalesAbierta)
+            return false;
+
+        // Una mesa que ya pasó o que es hoy no se ofrece para inscribirse, aunque
+        // la ventana administrativa siga abierta.
+        if (examen.Fecha.Date <= DateTime.Today)
+            return false;
+
+        var inscripcion = InscripcionCarreraPara(examen);
+        if (inscripcion is null)
+            return false;
+
+        if ((inscripcion.AnioUltimaReinscripcion ?? 0) != AnioExamen(examen))
+            return false;
+
+        if (!_estadoPorMateria.TryGetValue(examen.IdMateria, out var estado)
+            || estado != EstadoMateria.Regular)
+            return false;
+
+        return !_misExamenes.Any(n => n.IdExamen == examen.Id);
+    }
+
+    private bool PuedeDarBaja(NotaFinalDto nota)
+        => nota.Estado == EstadoInscripcionExamen.Inscripto
+           && _examenes.Any(e => e.Id == nota.IdExamen
+                                 && e.InscripcionFinalesAbierta
+                                 && e.Fecha.Date > DateTime.Today);
 
     private async Task InscribirAsync(ExamenDto examen)
     {
@@ -287,7 +455,7 @@ else
             return;
         }
 
-        _inscribiendo = true;
+        _inscribiendoId = examen.Id;
         _error = null;
         _ok = null;
 
@@ -300,6 +468,7 @@ else
 
             _ok = $"Quedaste inscripto en la mesa de {examen.MateriaNombre}.";
             await CargarAsync();
+            IrAMisExamenes();
         }
         catch (OperationCanceledException)
         {
@@ -310,20 +479,20 @@ else
         }
         finally
         {
-            _inscribiendo = false;
+            _inscribiendoId = null;
         }
     }
 
-    private async Task DarDeBajaAsync(ExamenDto examen, InscripcionExamenDto inscripcion)
+    private async Task DarDeBajaAsync(NotaFinalDto nota)
     {
-        _bajando = true;
+        _bajandoId = nota.Id;
         _error = null;
         _ok = null;
 
         try
         {
-            await ExamenesApi.DarDeBajaAsync(examen.Id, inscripcion.Id, _cts.Token);
-            _ok = $"Te diste de baja de la mesa de {examen.MateriaNombre}.";
+            await ExamenesApi.DarDeBajaAsync(nota.IdExamen, nota.Id, _cts.Token);
+            _ok = $"Te diste de baja de la mesa de {nota.MateriaNombre}.";
             await CargarAsync();
         }
         catch (OperationCanceledException)
@@ -335,7 +504,7 @@ else
         }
         finally
         {
-            _bajando = false;
+            _bajandoId = null;
         }
     }
 
@@ -344,4 +513,6 @@ else
         _cts.Cancel();
         _cts.Dispose();
     }
+
+    private sealed record MateriaOpcion(int Id, string Nombre);
 }

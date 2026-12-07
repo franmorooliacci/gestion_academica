@@ -238,6 +238,14 @@ a {
   margin-top: var(--ga-space-4);
 }
 
+.ga-tabs {
+  margin-bottom: var(--ga-space-16);
+}
+
+.ga-tab-content {
+  padding-top: var(--ga-space-12);
+}
+
 .ga-card-surface {
   background: var(--ga-card);
   border: 1px solid var(--ga-stroke);

@@ -1,0 +1,323 @@
+@page "/alumno/cursados"
+@page "/alumno/cursadas"
+@attribute [Authorize(Roles = AppRoles.Alumno)]
+@implements IDisposable
+@inject IInscripcionesComisionApi InscripcionesComisionApi
+@inject IPeriodosApi PeriodosApi
+@inject IMateriasApi MateriasApi
+@inject IComisionesApi ComisionesApi
+@inject ICuentaApi CuentaApi
+@inject NavigationManager Navigation
+
+<PageTitle>Cursados · Gestión Académica</PageTitle>
+
+<PageHeader Title="Cursados"
+            Subtitle="Anotate en las comisiones abiertas y administrá tus inscripciones." />
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+  <FluentMessageBar Intent="MessageIntent.Error" Title="No se pudo completar la operación" AllowDismiss="false">
+    @_error
+  </FluentMessageBar>
+}
+
+@if (!string.IsNullOrWhiteSpace(_ok))
+{
+  <FluentMessageBar Intent="MessageIntent.Success" Title="Listo" AllowDismiss="false">
+    @_ok
+  </FluentMessageBar>
+}
+
+@if (NecesitaReinscripcion)
+{
+  <FluentMessageBar Intent="MessageIntent.Warning" Title="Falta tu reinscripción" AllowDismiss="false">
+    <div class="ga-toolbar-actions">
+      <span>Tenés que reinscribirte para el año académico en curso antes de anotarte en comisiones.</span>
+      <FluentAnchor Href="/alumno/carrera" Appearance="Appearance.Accent">Ir a reinscripción</FluentAnchor>
+    </div>
+  </FluentMessageBar>
+}
+
+@if (_busy && !_cargado)
+{
+  <div class="ga-loading"><FluentProgressRing /></div>
+}
+else
+{
+  <FluentTabs Class="ga-tabs"
+              ActiveTabId="@_vista"
+              ActiveTabIdChanged="CambiarVista">
+    <FluentTab Id="disponibles" Label="Para inscribirme" Icon="@(new Icons.Regular.Size20.BookAdd())">
+      <div class="ga-tab-content">
+        <CursadosDisponibles Ofertas="_ofertas"
+                             Busy="_busy"
+                             InscribiendoId="_inscribiendoId"
+                             OnInscribir="InscribirAsync" />
+      </div>
+    </FluentTab>
+
+    <FluentTab Id="mis" Label="Mis cursados" Icon="@(new Icons.Regular.Size20.BookOpen())">
+      <div class="ga-tab-content">
+        <MisCursadosPanel Cursados="_cursados"
+                          MateriasAprobadas="_materiasAprobadas"
+                          AniosPorMateria="_aniosPorMateria"
+                          PeriodosAbiertos="_periodosAbiertos"
+                          IniciosPorPeriodo="_iniciosPorPeriodo"
+                          Busy="_busy"
+                          DandoDeBajaId="_dandoDeBajaId"
+                          OnBaja="DarDeBajaAsync"
+                          OnIrADisponibles="IrADisponibles" />
+      </div>
+    </FluentTab>
+  </FluentTabs>
+}
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+
+    private List<InscripcionCarreraDto> _inscripcionesCarrera = [];
+    private List<InscripcionComisionDto> _cursados = [];
+    private List<PeriodoDto> _periodos = [];
+    private List<MateriaDto> _materias = [];
+    private List<ComisionDto> _comisiones = [];
+    private List<CursadoOferta> _ofertas = [];
+    private HashSet<int> _materiasAprobadas = [];
+    private HashSet<int> _periodosAbiertos = [];
+    private Dictionary<int, short> _aniosPorMateria = new();
+    private Dictionary<int, DateOnly> _iniciosPorPeriodo = new();
+    private Dictionary<int, MateriaAvanceDto> _avancePorMateria = new();
+
+    private string _vista = "disponibles";
+    [SupplyParameterFromQuery(Name = "vista")] public string? Vista { get; set; }
+
+    private int? _inscribiendoId;
+    private int? _dandoDeBajaId;
+    private bool _busy;
+    private bool _cargado;
+    private string? _error;
+    private string? _ok;
+
+    private bool NecesitaReinscripcion
+    {
+        get
+        {
+            var anios = _periodos
+                .Where(p => p.InscripcionComisionesAbierta)
+                .Select(p => p.Anio)
+                .ToList();
+            if (anios.Count == 0)
+                return false;
+
+            var anio = anios.Max();
+            return _inscripcionesCarrera.Any(ic => (ic.AnioUltimaReinscripcion ?? 0) < anio);
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        _vista = string.Equals(Vista, "mis", StringComparison.OrdinalIgnoreCase)
+            ? "mis"
+            : "disponibles";
+    }
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private void CambiarVista(string id)
+    {
+        var vista = string.Equals(id, "mis", StringComparison.OrdinalIgnoreCase)
+            ? "mis"
+            : "disponibles";
+
+        if (string.Equals(vista, _vista, StringComparison.Ordinal))
+            return;
+
+        _vista = vista;
+        Navigation.NavigateTo($"/alumno/cursados?vista={vista}", replace: true);
+    }
+
+    private void IrADisponibles() => CambiarVista("disponibles");
+
+    private void IrAMisCursados()
+    {
+        _vista = "mis";
+        Navigation.NavigateTo("/alumno/cursados?vista=mis", replace: true);
+    }
+
+    private async Task CargarAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            // El estado académico ya trae el expediente y las notas calculados en el
+            // backend: lo usamos para saber qué materias están aprobadas sin repetir reglas.
+            var estadoTask = CuentaApi.GetEstadoAcademicoAsync(_cts.Token);
+            var avanceTask = CuentaApi.GetAvanceAsync(_cts.Token);
+            var periodosTask = PeriodosApi.GetAllAsync(_cts.Token);
+            var materiasTask = MateriasApi.GetAllAsync(null, _cts.Token);
+            var comisionesTask = ComisionesApi.GetAllAsync(null, null, _cts.Token);
+
+            await Task.WhenAll(estadoTask, avanceTask, periodosTask, materiasTask, comisionesTask);
+
+            var estado = await estadoTask;
+            _inscripcionesCarrera = estado.InscripcionesCarrera
+                .Where(ic => ic.Estado == EstadoInscripcionCarrera.Activa)
+                .ToList();
+            _cursados = estado.Cursadas.ToList();
+            _materiasAprobadas = estado.Notas
+                .Where(n => n.Nota is >= Calificaciones.NotaAprobatoria)
+                .Select(n => n.IdMateria)
+                .ToHashSet();
+            _avancePorMateria = (await avanceTask)
+                .SelectMany(a => a.Materias)
+                .GroupBy(m => m.IdMateria)
+                .ToDictionary(g => g.Key, g => g.First());
+            _periodos = await periodosTask;
+            _periodosAbiertos = _periodos
+                .Where(p => p.InscripcionComisionesAbierta)
+                .Select(p => p.Id)
+                .ToHashSet();
+            _iniciosPorPeriodo = _periodos.ToDictionary(p => p.Id, p => p.FechaInicio);
+            _materias = await materiasTask;
+            _aniosPorMateria = _materias.ToDictionary(m => m.Id, m => m.AnioEnCarrera);
+            _comisiones = await comisionesTask;
+
+            ConstruirOfertas();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            _cargado = true;
+        }
+    }
+
+    /// <summary>
+    /// Solo se ofrecen comisiones accionables: período abierto, comisión activa,
+    /// carrera activa y materia habilitada por correlatividades (sin cursado vigente).
+    /// El motivo de un bloqueo se consulta en "Carrera".
+    /// </summary>
+    private void ConstruirOfertas()
+    {
+        var periodosAbiertos = _periodos
+            .Where(p => p.InscripcionComisionesAbierta)
+            .ToDictionary(p => p.Id);
+        var hoy = DateOnly.FromDateTime(DateTime.Today);
+        var materias = _materias.ToDictionary(m => m.Id);
+        var inscripcionesPorCarrera = _inscripcionesCarrera
+            .GroupBy(ic => ic.IdCarrera)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var ofertas = new List<CursadoOferta>();
+
+        foreach (var comision in _comisiones.Where(c => c.Activo))
+        {
+            if (!periodosAbiertos.TryGetValue(comision.IdPeriodo, out var periodo))
+                continue;
+
+            // El alta vence el mismo día en que empieza el cursado.
+            if (periodo.FechaInicio <= hoy)
+                continue;
+
+            if (!materias.TryGetValue(comision.IdMateria, out var materia))
+                continue;
+
+            if (!inscripcionesPorCarrera.TryGetValue(materia.IdCarrera, out var inscripcion))
+                continue;
+
+            // El backend exige estar reinscripto para el año del período de la comisión.
+            if ((inscripcion.AnioUltimaReinscripcion ?? 0) != periodo.Anio)
+                continue;
+
+            if (!_avancePorMateria.TryGetValue(materia.Id, out var avance)
+                || avance.Estado != EstadoMateria.Habilitada)
+                continue;
+
+            ofertas.Add(new CursadoOferta(
+                comision.Id,
+                inscripcion.Id,
+                materia.Nombre,
+                inscripcion.CarreraNombre,
+                comision.Codigo,
+                comision.Turno,
+                comision.ModalidadDictado,
+                $"{periodo.Anio} · {EnumTextos.De(periodo.Tipo)}",
+                materia.IdCarrera,
+                comision.IdPeriodo,
+                materia.Id,
+                materia.AnioEnCarrera));
+        }
+
+        _ofertas = ofertas;
+    }
+
+    private async Task InscribirAsync(CursadoOferta oferta)
+    {
+        _inscribiendoId = oferta.IdComision;
+        _error = null;
+        _ok = null;
+
+        try
+        {
+            var dto = await InscripcionesComisionApi.CreateAsync(
+                new CrearInscripcionComisionRequest(oferta.IdInscripcionCarrera, oferta.IdComision),
+                _cts.Token);
+
+            _ok = dto.Estado == EstadoInscripcionComision.EnEspera
+                ? $"La comisión {oferta.ComisionCodigo} está completa: quedaste en lista de espera."
+                : $"Te inscribiste en {oferta.MateriaNombre} ({oferta.ComisionCodigo}).";
+
+            await CargarAsync();
+            IrAMisCursados();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _inscribiendoId = null;
+        }
+    }
+
+    private async Task DarDeBajaAsync(InscripcionComisionDto inscripcion)
+    {
+        _dandoDeBajaId = inscripcion.Id;
+        _error = null;
+        _ok = null;
+
+        try
+        {
+            await InscripcionesComisionApi.DarDeBajaAsync(inscripcion.Id, _cts.Token);
+            _ok = $"Te diste de baja de {inscripcion.MateriaNombre} ({inscripcion.ComisionCodigo}).";
+            await CargarAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _dandoDeBajaId = null;
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

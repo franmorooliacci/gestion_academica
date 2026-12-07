@@ -152,7 +152,7 @@ else
             <TemplateColumn Title="Condición">
               @if (context.Estado == EstadoInscripcionComision.Inscripto)
               {
-                <select class="ga-control" aria-label="Condición de cursada"
+                <select class="ga-control" aria-label="Condición de cursado"
                         value="@(context.Condicion?.ToString() ?? string.Empty)"
                         disabled="@_busy"
                         @onchange="e => GuardarCondicionAsync(context, e)">
@@ -219,7 +219,7 @@ else
     private readonly PagerState _pager = new() { PageSize = 25 };
 
     private List<AsignacionDocenteDto> _asignaciones = [];
-    private List<InscripcionComisionDto> _cursadas = [];
+    private List<InscripcionComisionDto> _inscripciones = [];
     private List<ComisionDto> _comisiones = [];
     private List<PeriodoDto> _periodos = [];
     private List<MateriaDto> _materias = [];
@@ -291,7 +291,7 @@ else
 
     private IReadOnlyList<InscripcionComisionDto> InscriptosDetalle => _seleccionada is null
         ? []
-        : _cursadas
+        : _inscripciones
             .Where(c => c.IdComision == _seleccionada.IdComision
                         && c.Estado != EstadoInscripcionComision.Baja)
             .OrderBy(c => c.PersonaNombre)
@@ -299,7 +299,7 @@ else
 
     private IReadOnlyList<InscripcionComisionDto> InscriptosImprimir => _imprimiendo is null
         ? []
-        : _cursadas
+        : _inscripciones
             .Where(c => c.IdComision == _imprimiendo.IdComision
                         && c.Estado == EstadoInscripcionComision.Inscripto)
             .OrderBy(c => c.PersonaNombre)
@@ -307,7 +307,7 @@ else
 
     private IReadOnlyList<InscripcionComisionDto> EnEsperaImprimir => _imprimiendo is null
         ? []
-        : _cursadas
+        : _inscripciones
             .Where(c => c.IdComision == _imprimiendo.IdComision
                         && c.Estado == EstadoInscripcionComision.EnEspera)
             .OrderBy(c => c.PersonaNombre)
@@ -330,10 +330,10 @@ else
             if (_seleccionada is null)
                 return string.Empty;
 
-            var inscriptos = _cursadas.Count(c =>
+            var inscriptos = _inscripciones.Count(c =>
                 c.IdComision == _seleccionada.IdComision
                 && c.Estado == EstadoInscripcionComision.Inscripto);
-            var enEspera = _cursadas.Count(c =>
+            var enEspera = _inscripciones.Count(c =>
                 c.IdComision == _seleccionada.IdComision
                 && c.Estado == EstadoInscripcionComision.EnEspera);
 
@@ -352,15 +352,15 @@ else
         try
         {
             var asignacionesTask = AsignacionesApi.GetAllAsync(null, null, _cts.Token);
-            var cursadasTask = InscripcionesApi.GetAllAsync(null, null, _cts.Token);
+            var inscripcionesTask = InscripcionesApi.GetAllAsync(null, null, _cts.Token);
             var comisionesTask = ComisionesApi.GetAllAsync(null, null, _cts.Token);
             var periodosTask = PeriodosApi.GetAllAsync(_cts.Token);
             var materiasTask = MateriasApi.GetAllAsync(null, _cts.Token);
 
-            await Task.WhenAll(asignacionesTask, cursadasTask, comisionesTask, periodosTask, materiasTask);
+            await Task.WhenAll(asignacionesTask, inscripcionesTask, comisionesTask, periodosTask, materiasTask);
 
             _asignaciones = await asignacionesTask;
-            _cursadas = await cursadasTask;
+            _inscripciones = await inscripcionesTask;
             _comisiones = await comisionesTask;
             _periodos = await periodosTask;
             _materias = await materiasTask;
@@ -393,7 +393,7 @@ else
         var cargoPorMateria = _asignaciones
             .Where(a => a.IdComision is null)
             .ToDictionary(a => a.IdMateria, a => a.Cargo);
-        var porComision = _cursadas
+        var porComision = _inscripciones
             .Where(c => c.Estado != EstadoInscripcionComision.Baja)
             .GroupBy(c => c.IdComision)
             .ToDictionary(g => g.Key, g => g.ToList());
@@ -404,15 +404,15 @@ else
             .Select(c =>
             {
                 periodosPorId.TryGetValue(c.IdPeriodo, out var periodo);
-                porComision.TryGetValue(c.Id, out var cursadas);
+                porComision.TryGetValue(c.Id, out var inscripciones);
                 var cargo = cargoPorComision.TryGetValue(c.Id, out var cargoComision)
                     ? cargoComision
                     : cargoPorMateria.TryGetValue(c.IdMateria, out var cargoMateria)
                         ? cargoMateria
                         : (CargoDocente?)null;
                 var anioEnCarrera = _aniosPorMateria.GetValueOrDefault(c.IdMateria);
-                var inscriptos = cursadas?.Count(i => i.Estado == EstadoInscripcionComision.Inscripto) ?? 0;
-                var enEspera = cursadas?.Count(i => i.Estado == EstadoInscripcionComision.EnEspera) ?? 0;
+                var inscriptos = inscripciones?.Count(i => i.Estado == EstadoInscripcionComision.Inscripto) ?? 0;
+                var enEspera = inscripciones?.Count(i => i.Estado == EstadoInscripcionComision.EnEspera) ?? 0;
 
                 return new ComisionVista(
                     c.Id, c.IdMateria, c.MateriaNombre, cargo, anioEnCarrera, c.Codigo, c.Turno, c.ModalidadDictado,
@@ -463,11 +463,11 @@ else
         await Js.InvokeVoidAsync("gaPrint.page");
     }
 
-    private async Task GuardarCondicionAsync(InscripcionComisionDto cursada, ChangeEventArgs args)
+    private async Task GuardarCondicionAsync(InscripcionComisionDto inscripcion, ChangeEventArgs args)
     {
         if (!Enum.TryParse<CondicionCursada>(args.Value?.ToString(), out var condicion))
             return;
-        if (cursada.Condicion == condicion)
+        if (inscripcion.Condicion == condicion)
             return;
 
         _busy = true;
@@ -477,11 +477,11 @@ else
         try
         {
             await InscripcionesApi.UpdateCondicionAsync(
-                cursada.Id,
+                inscripcion.Id,
                 new ActualizarCondicionRequest(condicion),
                 _cts.Token);
 
-            _ok = $"Se cargó la condición {EnumTextos.De(condicion).ToLowerInvariant()} para {cursada.PersonaNombre}.";
+            _ok = $"Se cargó la condición {EnumTextos.De(condicion).ToLowerInvariant()} para {inscripcion.PersonaNombre}.";
             await CargarAsync();
         }
         catch (OperationCanceledException)
