@@ -42,9 +42,8 @@ Sistema de gestión académica. Backend unificado (ASP.NET Core Web API) + clien
 
 ## 3. Cambios aplicados al `database/schema.sql`
 
-1. **`correlatividades`** — nueva columna:
-   `tipo_requisito ENUM('regularizada','aprobada') NOT NULL DEFAULT 'regularizada'`
-   → distingue si el requisito se cumple con la materia *regularizada* (`condicion='regular'`) o *aprobada* (nota de final aprobatoria).
+1. **`correlatividades`** — toda correlatividad exige la materia requisito **aprobada** (final con nota ≥ 6); se eliminó el tipo de requisito.
+   Además, **`materias`** incorpora `cuatrimestre ENUM('primer_cuatrimestre','segundo_cuatrimestre') NULL` (`NULL` para las materias anuales).
 
 2. **`asignaciones_docentes`** — nueva columna:
    `id_comision INT NULL` (FK → `comisiones`, agregada por `ALTER TABLE` al final del archivo porque `comisiones` se define después).
@@ -154,7 +153,7 @@ database/
 **Entregable**: el administrativo puede configurar estructura curricular y calendario. ✅ (implementado)
 
 ### Hito 1.4 — Inscripciones a cursada (núcleo crítico) ✅
-11. Alta en comisión: verificación de ventana (`inscripcion_comisiones_abierta`), **correlatividades** (según `tipo_requisito`), y **cupos** con `SELECT ... FOR UPDATE` sobre `comisiones` (bloqueo pesimista). Resultado `inscripto` o `en_espera`. ✅
+11. Alta en comisión: verificación de ventana (`inscripcion_comisiones_abierta`), **correlatividades** (exigiendo la materia correlativa aprobada), y **cupos** con `SELECT ... FOR UPDATE` sobre `comisiones` (bloqueo pesimista). Resultado `inscripto` o `en_espera`. ✅
 12. Baja (`estado='baja'`) → promoción automática del primer `en_espera` (por `fecha_inscripcion`) dentro de la misma transacción. ✅
 
 **Entregable**: inscripción concurrente sin sobreventa de cupos. ✅ (implementado y verificado end-to-end contra MySQL: cupo, lista de espera, rechazo por lista llena y promoción tras la baja)
@@ -197,7 +196,7 @@ database/
 - Pantallas de personas/roles, carreras/materias/correlatividades, periodos (apertura de ventanas), comisiones (cupo/lista de espera), asignaciones docentes y mesas de examen. Grillas densas + entrada por teclado. ✅
   - **Personas** (`PersonasPage`): alta/edición, búsqueda, asignación de roles `alumno`/`profesor` y baja/reactivación lógica desde el editor.
   - **Carreras** (`CarrerasPage`): ABM con tipo, título y duración.
-  - **Materias** (`MateriasPage`): ABM por carrera y gestión de **correlatividades** (`regularizada`/`aprobada`) desde el editor lateral.
+  - **Materias** (`MateriasPage`): ABM por carrera y gestión de **correlatividades** (solo materias aprobadas) desde el editor lateral.
   - **Períodos** (`PeriodosPage`): calendario y apertura de ventanas de inscripción a cursadas y finales.
   - **Comisiones** (`ComisionesPage`): cupo máximo, lista de espera, turno, modalidad y filtros por materia/período.
   - **Asignaciones docentes** (`AsignacionesDocentesPage`): docente, materia, comisión opcional, cargo y vigencia.
@@ -314,14 +313,14 @@ src/GestionAcademica.Web/
   Layout/                       # MainLayout.razor (shell), LoginLayout.razor
   Pages/Login.razor
   Pages/Cuenta/MiPerfil.razor             # ver/editar datos + cambio de contraseña
-  Pages/Alumno/EstadoAcademico.razor      # home del alumno: resumen + cursadas + notas
+  Pages/Alumno/Calendario.razor           # home del alumno: períodos + mesas de sus materias
+  Pages/Alumno/Carrera.razor              # plan, correlatividades, avance y reinscripción
   Pages/Alumno/InscripcionCursadas.razor  # comisiones abiertas → inscribirse
   Pages/Alumno/MisCursadas.razor          # propias + baja
   Pages/Alumno/Examenes.razor             # mesas → inscribirse a final + mis finales
-  Pages/Alumno/Reinscripcion.razor        # reinscripción anual
   Pages/Alumno/Certificados.razor
-  Pages/Profesor/MisAsignaciones.razor
-  Pages/Profesor/CursadasACargo.razor     # ver + cargar condición
+  Pages/Profesor/Calendario.razor         # períodos + mesas de sus materias
+  Pages/Profesor/Comisiones.razor
   Pages/Profesor/MesasExamen.razor        # ver acta + cerrar acta
   Services/                     # SessionService, AuthStateProvider, Api clients, ApiException, ApiJson, EnumTextos
   DesignTokens/                 # tokens Fluent (acento, capas, tipografía, espaciado)
@@ -371,7 +370,7 @@ Menú en orden por dependencia, sin secciones, con **Mi perfil** y **Cerrar sesi
 | Riesgo | Mitigación |
 |---|---|
 | Race condition en cupos | `SELECT ... FOR UPDATE` (implementado y verificado con tests de concurrencia); Redis `DECR` queda como optimización futura |
-| Semántica de correlatividades/docentes | Resuelto con `tipo_requisito` e `id_comision` (ver sección 3) |
+| Semántica de correlatividades/docentes | Toda correlatividad exige la materia aprobada; asignaciones docentes resueltas con `id_comision` (ver sección 3) |
 | Desincronización de enums cliente/API | ENUMs como string en JSON + `Shared.Contracts` + (futuro) header `X-Client-Version` |
 | Certificados falsificados o acceso a PDFs ajenos | Código de validación aleatorio y único impreso en el QR; descarga autenticada con control de titularidad (403); PDFs fuera de `wwwroot`, servidos solo por la API |
 | Credenciales expuestas | Las credenciales locales de demo están versionadas a propósito; en un entorno real usar user-secrets o variables de entorno y rotar el secreto JWT. |
