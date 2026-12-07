@@ -31,7 +31,7 @@
   <FluentMessageBar Intent="MessageIntent.Warning" Title="Falta tu reinscripción" AllowDismiss="false">
     <div class="ga-toolbar-actions">
       <span>Tenés que reinscribirte para el año académico en curso antes de anotarte en comisiones.</span>
-      <FluentAnchor Href="/alumno" Appearance="Appearance.Accent">Ir a reinscripción</FluentAnchor>
+      <FluentAnchor Href="/alumno/carrera" Appearance="Appearance.Accent">Ir a reinscripción</FluentAnchor>
     </div>
   </FluentMessageBar>
 }
@@ -46,7 +46,7 @@ else
   {
     <div class="ga-warning-box ga-section">
       <span>No tenés una inscripción a carrera activa. Regularizá tu expediente antes de anotarte en comisiones.</span>
-      <FluentAnchor Href="/alumno" Appearance="Appearance.Accent">Ver mi estado académico</FluentAnchor>
+      <FluentAnchor Href="/alumno/carrera" Appearance="Appearance.Accent">Ver mi carrera</FluentAnchor>
     </div>
   }
 
@@ -129,7 +129,7 @@ else
           }
           else if (Bloqueo(context) is { } bloqueo)
           {
-            <span class="ga-badge ga-badge-danger" title="@TextoRequisitos(bloqueo)">@EnumTextos.De(EstadoMateria.NoHabilitada)</span>
+            <span class="ga-badge ga-badge-danger" title="@TextoRequisitos(bloqueo)">@EnumTextos.EstadoMateriaTexto(EstadoMateria.NoHabilitada, bloqueo.Correlatividades.Count(c => !c.Cumple))</span>
           }
           else
           {
@@ -383,10 +383,7 @@ else
             : null;
 
     private static string TextoRequisitos(MateriaAvanceDto materia)
-        => string.Join("; ", materia.RequisitosPendientes.Select(r =>
-            r.TipoRequisito == TipoRequisito.Aprobada
-                ? $"Falta aprobar: {r.MateriaRequisitoNombre}"
-                : $"Falta regularizar: {r.MateriaRequisitoNombre}"));
+        => UiFormat.RequisitosPendientes(materia.Correlatividades);
 
     private async Task InscribirAsync(OfertaCursada oferta)
     {

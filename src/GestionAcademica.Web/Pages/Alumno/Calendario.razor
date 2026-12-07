@@ -1,0 +1,107 @@
+@page "/alumno"
+@attribute [Authorize(Roles = AppRoles.Alumno)]
+@implements IDisposable
+@inject IPeriodosApi PeriodosApi
+@inject IExamenesApi ExamenesApi
+@inject IInscripcionesComisionApi InscripcionesComisionApi
+
+<PageTitle>Calendario · Gestión Académica</PageTitle>
+
+<PageHeader Title="Calendario académico"
+            Subtitle="Períodos y mesas de examen de tus materias." />
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+  <FluentMessageBar Intent="MessageIntent.Error" Title="No se pudo cargar el calendario" AllowDismiss="false">
+    @_error
+  </FluentMessageBar>
+}
+
+@if (_busy && !_cargado)
+{
+  <div class="ga-loading"><FluentProgressRing /></div>
+}
+else
+{
+  <CalendarioAcademico Periodos="_periodos" Mesas="MesasDelAlumno" />
+}
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+
+    private List<PeriodoDto> _periodos = [];
+    private List<ExamenDto> _examenes = [];
+    private List<InscripcionExamenDto> _misInscripcionesExamen = [];
+    private List<InscripcionComisionDto> _cursadas = [];
+    private bool _busy;
+    private bool _cargado;
+    private string? _error;
+
+    private IReadOnlyList<ExamenDto> MesasDelAlumno
+    {
+        get
+        {
+            // Materias donde el alumno cursa (sin contar bajas) o donde ya se inscribió a un final.
+            var materiasCursadas = _cursadas
+                .Where(c => c.Estado != EstadoInscripcionComision.Baja)
+                .Select(c => c.IdMateria);
+
+            var examenesInscriptos = _misInscripcionesExamen
+                .Select(i => i.IdExamen)
+                .ToHashSet();
+
+            var materiasFinales = _examenes
+                .Where(e => examenesInscriptos.Contains(e.Id))
+                .Select(e => e.IdMateria);
+
+            var materias = materiasCursadas
+                .Concat(materiasFinales)
+                .ToHashSet();
+
+            return _examenes
+                .Where(e => materias.Contains(e.IdMateria))
+                .ToList();
+        }
+    }
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            var periodosTask = PeriodosApi.GetAllAsync(_cts.Token);
+            var examenesTask = ExamenesApi.GetAllAsync(null, null, _cts.Token);
+            var misInscripcionesTask = ExamenesApi.GetMisInscripcionesAsync(_cts.Token);
+            var cursadasTask = InscripcionesComisionApi.GetAllAsync(null, null, _cts.Token);
+
+            await Task.WhenAll(periodosTask, examenesTask, misInscripcionesTask, cursadasTask);
+
+            _periodos = await periodosTask;
+            _examenes = await examenesTask;
+            _misInscripcionesExamen = await misInscripcionesTask;
+            _cursadas = await cursadasTask;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            _cargado = true;
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

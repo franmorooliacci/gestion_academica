@@ -1,0 +1,449 @@
+@page "/alumno/carrera"
+@attribute [Authorize(Roles = AppRoles.Alumno)]
+@implements IDisposable
+@inject ICuentaApi CuentaApi
+@inject IPeriodosApi PeriodosApi
+@inject IInscripcionesCarreraApi InscripcionesApi
+
+<PageTitle>Carrera · Gestión Académica</PageTitle>
+
+<PageHeader Title="Carrera"
+            Subtitle="Plan de materias, correlatividades, avance y reinscripción." />
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+  <FluentMessageBar Intent="MessageIntent.Error" Title="No se pudo cargar la carrera" AllowDismiss="false">
+    @_error
+  </FluentMessageBar>
+}
+
+@if (!string.IsNullOrWhiteSpace(_ok))
+{
+  <FluentMessageBar Intent="MessageIntent.Success" Title="Listo" AllowDismiss="false">
+    @_ok
+  </FluentMessageBar>
+}
+
+@if (InscripcionesPendientesReinscripcion.Count > 0)
+{
+  <FluentMessageBar Intent="MessageIntent.Warning" Title="Falta tu reinscripción" AllowDismiss="false">
+    <div class="ga-toolbar-actions">
+      <span>
+        Reinscribite para el año <strong>@_anioAbierto</strong> antes de inscribirte a cursadas y finales.
+        @if (InscripcionesPendientesReinscripcion.Count > 1)
+        {
+          <text> Tenés @InscripcionesPendientesReinscripcion.Count carreras pendientes: reinscribilas desde la tabla de abajo.</text>
+        }
+      </span>
+      @if (InscripcionesPendientesReinscripcion.Count == 1)
+      {
+        <FluentButton Appearance="Appearance.Accent"
+                      OnClick="() => PedirConfirmacion(InscripcionesPendientesReinscripcion[0].Id)">
+          Reinscribirme
+        </FluentButton>
+      }
+    </div>
+  </FluentMessageBar>
+}
+
+@if (_busy && !_cargado)
+{
+  <div class="ga-loading"><FluentProgressRing /></div>
+}
+else
+{
+  @if (_estado is not null)
+  {
+    <section class="ga-section">
+      <div class="ga-section-title">
+        <div>
+          <h2>Inscripciones a carrera</h2>
+          @if (_anioAbierto is not null)
+          {
+            <span class="ga-caption">Reinscripción · año @_anioAbierto</span>
+          }
+        </div>
+      </div>
+
+      @if (_estado.InscripcionesCarrera.Count > 0)
+      {
+        @if (_aniosAbiertos.Count == 0)
+        {
+          <div class="ga-warning-box ga-section">
+            No hay un período con inscripción abierta. La reinscripción se habilita cuando la institución abre la ventana correspondiente.
+          </div>
+        }
+        else if (_aniosAbiertos.Count > 1)
+        {
+          <div class="ga-warning-box ga-section">
+            Hay más de un año académico con inscripción abierta. Revisá la configuración de períodos para poder reinscribirte.
+          </div>
+        }
+      }
+
+      <div class="ga-grid-wrap">
+        @if (_estado.InscripcionesCarrera.Count == 0)
+        {
+          <div class="ga-empty">
+            <h3>Sin carreras registradas</h3>
+            <p>Cuando tengas una inscripción a carrera vas a verla acá.</p>
+          </div>
+        }
+        else
+        {
+          <FluentDataGrid Items="@_inscripcionesPage.Of(_estado.InscripcionesCarrera).AsQueryable()"
+                          GridTemplateColumns="1.5fr 1fr 1fr 1fr minmax(160px, 1.4fr)">
+            <PropertyColumn Title="Carrera" Property="@(x => x.CarreraNombre)" />
+            <PropertyColumn Title="Inscripción" Property="@(x => UiFormat.Fecha(x.FechaInscripcion))" />
+            <TemplateColumn Title="Última reinscripción">
+              @(context.AnioUltimaReinscripcion?.ToString() ?? "—")
+            </TemplateColumn>
+            <TemplateColumn Title="Estado">
+              <span class="@UiFormat.BadgeClass(context.Estado)">@EnumTextos.De(context.Estado)</span>
+            </TemplateColumn>
+            <TemplateColumn Title="Acción">
+              @if (_confirmandoId == context.Id)
+              {
+                <div class="ga-actions-cell">
+                  <FluentButton Appearance="Appearance.Neutral" OnClick="CancelarConfirmacion">
+                    Cancelar
+                  </FluentButton>
+                  <FluentButton Appearance="Appearance.Accent"
+                                Disabled="_busy"
+                                OnClick="() => ConfirmarReinscripcionAsync(context)">
+                    Confirmar
+                  </FluentButton>
+                </div>
+              }
+              else if (PuedeReinscribir(context))
+              {
+                <FluentButton Appearance="Appearance.Neutral"
+                              Disabled="@(_anioAbierto is null || _busy)"
+                              OnClick="() => PedirConfirmacion(context.Id)">
+                  Reinscribir
+                </FluentButton>
+              }
+              else
+              {
+                <span class="ga-caption">—</span>
+              }
+            </TemplateColumn>
+          </FluentDataGrid>
+          <Pager Total="@_estado.InscripcionesCarrera.Count"
+                 Page="@_inscripcionesPage.Page"
+                 PageSize="@_inscripcionesPage.PageSize"
+                 PageSizes="@_inscripcionesPage.PageSizes"
+                 PageChanged="p => _inscripcionesPage.Page = p"
+                 PageSizeChanged="s => _inscripcionesPage.ChangeSize(s)" />
+        }
+      </div>
+    </section>
+  }
+
+  @if (_avance.Count == 0)
+  {
+    <div class="ga-empty">
+      <h3>Sin plan de carrera</h3>
+      <p>Cuando tengas una inscripción a carrera activa vas a ver acá el plan completo.</p>
+    </div>
+  }
+  else
+  {
+    <div class="ga-summary-grid">
+      <div class="ga-summary-card">
+        <span>Aprobadas</span>
+        <strong>@Contar(EstadoMateria.Aprobada)</strong>
+      </div>
+      <div class="ga-summary-card">
+        <span>Regulares</span>
+        <strong>@Contar(EstadoMateria.Regular)</strong>
+      </div>
+      <div class="ga-summary-card">
+        <span>Cursando</span>
+        <strong>@Contar(EstadoMateria.Cursando)</strong>
+      </div>
+      <div class="ga-summary-card">
+        <span>Puede cursar</span>
+        <strong>@Contar(EstadoMateria.Habilitada)</strong>
+      </div>
+      <div class="ga-summary-card">
+        <span>Faltan correlativas</span>
+        <strong>@Contar(EstadoMateria.NoHabilitada)</strong>
+      </div>
+      <div class="ga-summary-card">
+        <span>Finales aprobados</span>
+        <strong>@(_estado?.Resumen.FinalesAprobados ?? 0)</strong>
+      </div>
+      <div class="ga-summary-card">
+        <span>Promedio de aprobadas</span>
+        <strong>@UiFormat.Nota(_estado?.Resumen.PromedioAprobadas)</strong>
+      </div>
+    </div>
+
+    @foreach (var carrera in _avance)
+    {
+      var pager = _pagers[carrera.IdCarrera];
+      var materias = Filtrar(carrera);
+
+      <section class="ga-section">
+        <div class="ga-section-title">
+          <div>
+            <h2>@carrera.CarreraNombre</h2>
+            <span class="ga-caption">
+              @carrera.Resumen.MateriasAprobadas de @carrera.Resumen.TotalMaterias materias aprobadas
+            </span>
+          </div>
+        </div>
+
+        <div class="ga-progress-card">
+          <div class="ga-progress-head">
+            <span>Avance de la carrera</span>
+            <strong>@Porcentaje(carrera.Resumen.PorcentajeAvance) %</strong>
+          </div>
+          <div class="ga-progress-bar">
+            <span style="width:@Porcentaje(carrera.Resumen.PorcentajeAvance)%"></span>
+          </div>
+        </div>
+
+        <div class="ga-grid-wrap">
+          <div class="ga-grid-toolbar">
+            <div class="ga-filters">
+              <div class="ga-field">
+                <label for="filtro-anio-carrera-@carrera.IdCarrera">Año</label>
+                <select id="filtro-anio-carrera-@carrera.IdCarrera" @bind="_anioFiltro">
+                  <option value="0">Todos</option>
+                  @foreach (var anio in AniosDisponibles)
+                  {
+                    <option value="@anio">@($"{anio}º año")</option>
+                  }
+                </select>
+              </div>
+              <div class="ga-field">
+                <label for="filtro-estado-carrera-@carrera.IdCarrera">Estado</label>
+                <select id="filtro-estado-carrera-@carrera.IdCarrera" @bind="_estadoFiltro">
+                  <option value="">Todos</option>
+                  @foreach (var estado in Enum.GetValues<EstadoMateria>())
+                  {
+                    <option value="@estado">@EnumTextos.De(estado)</option>
+                  }
+                </select>
+              </div>
+            </div>
+          </div>
+
+          @if (materias.Count == 0)
+          {
+            <div class="ga-empty">
+              <h3>Sin materias para mostrar</h3>
+              <p>Ajustá los filtros para ver el plan de la carrera.</p>
+            </div>
+          }
+          else
+          {
+            <FluentDataGrid Items="@pager.Of(materias).AsQueryable()"
+                            MultiLine="true"
+                            GridTemplateColumns="0.5fr 0.8fr 1.8fr 0.9fr 1fr 2.2fr">
+              <TemplateColumn Title="Año">
+                @context.AnioEnCarrera
+              </TemplateColumn>
+              <TemplateColumn Title="Cuatrimestre">
+                @(context.Cuatrimestre is null ? "Anual" : EnumTextos.De(context.Cuatrimestre))
+              </TemplateColumn>
+              <TemplateColumn Title="Materia">
+                <span>@context.Codigo · @context.Nombre</span>
+                @if (!context.Activa)
+                {
+                  <span class="ga-caption"> · dada de baja</span>
+                }
+              </TemplateColumn>
+              <TemplateColumn Title="Régimen">
+                @EnumTextos.De(context.RegimenCursada)
+              </TemplateColumn>
+              <TemplateColumn Title="Estado">
+                <span class="@UiFormat.BadgeClass(context.Estado)">@EnumTextos.EstadoMateriaTexto(context.Estado, context.Correlatividades.Count(c => !c.Cumple))</span>
+              </TemplateColumn>
+              <TemplateColumn Title="Correlatividades">
+                @if (context.Correlatividades.Count == 0)
+                {
+                  <span class="ga-caption">—</span>
+                }
+                else
+                {
+                  <ul class="ga-correlativas">
+                    @foreach (var correlativa in context.Correlatividades)
+                    {
+                      <li class="@(correlativa.Cumple ? "ga-correlativa-cumple" : "ga-correlativa-pendiente")">
+                        @(correlativa.Cumple ? "✓ " : "✗ ")@correlativa.MateriaRequisitoNombre
+                      </li>
+                    }
+                  </ul>
+                }
+              </TemplateColumn>
+            </FluentDataGrid>
+            <Pager Total="@materias.Count"
+                   Page="@pager.Page"
+                   PageSize="@pager.PageSize"
+                   PageSizes="@pager.PageSizes"
+                   PageChanged="p => pager.Page = p"
+                   PageSizeChanged="s => pager.ChangeSize(s)" />
+          }
+        </div>
+      </section>
+    }
+  }
+}
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+    private readonly PagerState _inscripcionesPage = new();
+    private readonly Dictionary<int, PagerState> _pagers = [];
+
+    private IReadOnlyList<AvanceCarreraDto> _avance = [];
+    private EstadoAcademicoDto? _estado;
+    private List<short> _aniosAbiertos = [];
+    private short? _anioAbierto;
+    private int? _confirmandoId;
+    private int _anioFiltro;
+    private string _estadoFiltro = string.Empty;
+    private bool _busy;
+    private bool _cargado;
+    private string? _error;
+    private string? _ok;
+
+    private IReadOnlyList<MateriaAvanceDto> TodasLasMaterias =>
+        _avance.SelectMany(a => a.Materias).ToList();
+
+    private IReadOnlyList<short> AniosDisponibles => TodasLasMaterias
+        .Select(m => m.AnioEnCarrera)
+        .Distinct()
+        .OrderBy(a => a)
+        .ToList();
+
+    private IReadOnlyList<InscripcionCarreraDto> InscripcionesPendientesReinscripcion
+    {
+        get
+        {
+            if (_estado is null || _anioAbierto is not { } anio)
+                return [];
+
+            return _estado.InscripcionesCarrera
+                .Where(ic => ic.Estado == EstadoInscripcionCarrera.Activa
+                             && (ic.AnioUltimaReinscripcion ?? 0) < anio)
+                .ToList();
+        }
+    }
+
+    private int Contar(EstadoMateria estado) => TodasLasMaterias.Count(m => m.Estado == estado);
+
+    private IReadOnlyList<MateriaAvanceDto> Filtrar(AvanceCarreraDto carrera)
+    {
+        return carrera.Materias
+            .Where(m => _anioFiltro == 0 || m.AnioEnCarrera == _anioFiltro)
+            .Where(m => string.IsNullOrEmpty(_estadoFiltro) || m.Estado.ToString() == _estadoFiltro)
+            .ToList();
+    }
+
+    private static string Porcentaje(decimal valor)
+        => valor.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            var avanceTask = CuentaApi.GetAvanceAsync(_cts.Token);
+            var estadoTask = CuentaApi.GetEstadoAcademicoAsync(_cts.Token);
+            var periodosTask = PeriodosApi.GetAllAsync(_cts.Token);
+
+            await Task.WhenAll(avanceTask, estadoTask, periodosTask);
+
+            _avance = await avanceTask;
+            _estado = await estadoTask;
+
+            _pagers.Clear();
+            foreach (var carrera in _avance)
+                _pagers[carrera.IdCarrera] = new PagerState { PageSize = 25 };
+
+            _aniosAbiertos = (await periodosTask)
+                .Where(p => p.InscripcionComisionesAbierta || p.InscripcionFinalesAbierta)
+                .Select(p => p.Anio)
+                .Distinct()
+                .OrderByDescending(a => a)
+                .ToList();
+            _anioAbierto = _aniosAbiertos.Count == 1 ? _aniosAbiertos[0] : null;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            _cargado = true;
+        }
+    }
+
+    private bool PuedeReinscribir(InscripcionCarreraDto inscripcion)
+        => inscripcion.Estado != EstadoInscripcionCarrera.Graduado
+           && _anioAbierto is { } anio
+           && (inscripcion.AnioUltimaReinscripcion ?? 0) < anio;
+
+    private void PedirConfirmacion(int id)
+    {
+        _error = null;
+        _ok = null;
+        _confirmandoId = id;
+    }
+
+    private void CancelarConfirmacion() => _confirmandoId = null;
+
+    private async Task ConfirmarReinscripcionAsync(InscripcionCarreraDto inscripcion)
+    {
+        _error = null;
+        _ok = null;
+
+        if (_anioAbierto is null)
+        {
+            _error = "No hay un año académico habilitado para la reinscripción.";
+            return;
+        }
+
+        _busy = true;
+
+        try
+        {
+            await InscripcionesApi.ReinscribirAsync(
+                inscripcion.Id,
+                new ReinscribirRequest(_anioAbierto.Value),
+                _cts.Token);
+
+            _confirmandoId = null;
+            _ok = $"Tu expediente de {inscripcion.CarreraNombre} quedó reinscripto para {_anioAbierto}.";
+            await CargarAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

@@ -1,0 +1,268 @@
+<div class="ga-almanaque-layout">
+  <div class="ga-almanaque">
+    <div class="ga-almanaque-header">
+      <div class="ga-almanaque-nav">
+        <FluentButton Appearance="Appearance.Neutral" OnClick="AnioAnterior" Title="Año anterior">
+          <FluentIcon Value="@(new Icons.Regular.Size20.ChevronLeft())" />
+        </FluentButton>
+        <h2>@_anioMostrado</h2>
+        <FluentButton Appearance="Appearance.Neutral" OnClick="AnioSiguiente" Title="Año siguiente">
+          <FluentIcon Value="@(new Icons.Regular.Size20.ChevronRight())" />
+        </FluentButton>
+      </div>
+      @if (!string.IsNullOrWhiteSpace(PeriodosTexto))
+      {
+        <span class="ga-caption">@PeriodosTexto</span>
+      }
+    </div>
+
+    <div class="ga-almanaque-grid">
+      @foreach (var mes in MesesCalendario)
+      {
+        <div class="ga-almanaque-mes">
+          <h3>@NombreMes(mes.Mes)</h3>
+          <div class="ga-almanaque-semana">
+            <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+          </div>
+          <div class="ga-almanaque-dias">
+            @for (var i = 0; i < mes.Offset; i++)
+            {
+              <span class="ga-almanaque-vacio"></span>
+            }
+            @foreach (var dia in mes.Dias)
+            {
+              <span class="@ClaseDia(dia)" title="@TituloDia(dia)">@dia.Fecha.Day</span>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="ga-almanaque-leyenda">
+      <span><i class="ga-almanaque-marca ga-almanaque-marca-hoy"></i> Hoy</span>
+      <span><i class="ga-almanaque-marca ga-almanaque-marca-mesa"></i> Mesa de examen</span>
+      @foreach (var periodo in PeriodosLeyenda)
+      {
+        <span><i class="ga-almanaque-marca @periodo.Clase"></i> @periodo.Etiqueta</span>
+      }
+    </div>
+  </div>
+
+  <aside class="ga-almanaque-eventos">
+    <h3>Eventos de @_anioMostrado</h3>
+    @if (EventosDelAnio.Count > 0)
+    {
+      <ul>
+        @foreach (var evento in EventosDelAnio)
+        {
+          <li>
+            <span class="ga-evento-fecha">@FormatoFechaEvento(evento.Fecha)</span>
+            <span class="ga-evento-titulo">@evento.Titulo</span>
+            @if (!string.IsNullOrWhiteSpace(evento.Detalle))
+            {
+              <span class="ga-evento-detalle">@evento.Detalle</span>
+            }
+          </li>
+        }
+      </ul>
+    }
+    else
+    {
+      <p class="ga-caption">No hay eventos registrados para este año.</p>
+    }
+  </aside>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<PeriodoDto> Periodos { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<ExamenDto> Mesas { get; set; } = [];
+
+    private int _anioMostrado = DateTime.Today.Year;
+
+    private string PeriodosTexto
+    {
+        get
+        {
+            var periodos = Periodos
+                .Where(p => p.Activo && p.Anio == _anioMostrado)
+                .OrderBy(p => p.FechaInicio)
+                .ToList();
+
+            return string.Join(" · ", periodos.Select(p =>
+                $"{EnumTextos.De(p.Tipo)} · {UiFormat.Fecha(p.FechaInicio)} – {UiFormat.Fecha(p.FechaFin)}"));
+        }
+    }
+
+    private IReadOnlyList<ExamenDto> MesasDelAnio => Mesas
+        .Where(e => e.Fecha.Year == _anioMostrado)
+        .OrderBy(e => e.Fecha)
+        .ToList();
+
+    private IReadOnlyList<LeyendaPeriodo> PeriodosLeyenda
+    {
+        get
+        {
+            return Periodos
+                .Where(p => p.Activo && p.Anio == _anioMostrado)
+                .OrderBy(p => p.FechaInicio)
+                .Select(p => new LeyendaPeriodo(EnumTextos.De(p.Tipo), ClaseMarcaPeriodo(p.Tipo)))
+                .DistinctBy(l => l.Clase)
+                .ToList();
+        }
+    }
+
+    private IReadOnlyList<EventoCalendario> EventosDelAnio
+    {
+        get
+        {
+            var eventos = new List<EventoCalendario>();
+
+            foreach (var periodo in Periodos.Where(p => p.Activo && p.Anio == _anioMostrado))
+            {
+                eventos.Add(new EventoCalendario(
+                    periodo.FechaInicio.ToDateTime(TimeOnly.MinValue),
+                    $"Inicio · {EnumTextos.De(periodo.Tipo)}",
+                    string.Empty));
+                eventos.Add(new EventoCalendario(
+                    periodo.FechaFin.ToDateTime(TimeOnly.MinValue),
+                    $"Fin · {EnumTextos.De(periodo.Tipo)}",
+                    string.Empty));
+            }
+
+            foreach (var mesa in MesasDelAnio)
+            {
+                eventos.Add(new EventoCalendario(
+                    mesa.Fecha,
+                    $"Mesa de {mesa.MateriaNombre}",
+                    mesa.Aula is null ? string.Empty : $"Aula {mesa.Aula}"));
+            }
+
+            return eventos.OrderBy(e => e.Fecha).ToList();
+        }
+    }
+
+    private IReadOnlyList<MesCalendario> MesesCalendario
+    {
+        get
+        {
+            var anio = _anioMostrado;
+
+            var mesasPorFecha = MesasDelAnio
+                .GroupBy(e => DateOnly.FromDateTime(e.Fecha))
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            var inicios = Periodos
+                .Where(p => p.Activo && p.FechaInicio.Year == anio)
+                .GroupBy(p => p.FechaInicio)
+                .ToDictionary(g => g.Key, g => g.First().Tipo);
+            var fines = Periodos
+                .Where(p => p.Activo && p.FechaFin.Year == anio)
+                .GroupBy(p => p.FechaFin)
+                .ToDictionary(g => g.Key, g => g.First().Tipo);
+
+            var hoy = DateOnly.FromDateTime(DateTime.Today);
+            var meses = new List<MesCalendario>(12);
+
+            for (var mes = 1; mes <= 12; mes++)
+            {
+                var diasEnMes = DateTime.DaysInMonth(anio, mes);
+                var offset = ((int)new DateOnly(anio, mes, 1).DayOfWeek + 6) % 7;
+                var dias = new List<DiaCalendario>(diasEnMes);
+
+                for (var d = 1; d <= diasEnMes; d++)
+                {
+                    var fecha = new DateOnly(anio, mes, d);
+                    var esHoy = fecha == hoy;
+                    TipoPeriodo? inicio = inicios.TryGetValue(fecha, out var ti) ? ti : null;
+                    TipoPeriodo? fin = fines.TryGetValue(fecha, out var tf) ? tf : null;
+                    var mesas = mesasPorFecha.TryGetValue(fecha, out var m) ? m : [];
+
+                    dias.Add(new DiaCalendario(fecha, esHoy, inicio, fin, mesas));
+                }
+
+                meses.Add(new MesCalendario(anio, mes, offset, dias));
+            }
+
+            return meses;
+        }
+    }
+
+    private static string ClaseDia(DiaCalendario dia)
+    {
+        var clases = new List<string> { "ga-almanaque-dia" };
+        if (dia.EsHoy)
+            clases.Add("ga-almanaque-dia-hoy");
+        var limite = dia.PeriodoInicio ?? dia.PeriodoFin;
+        if (limite is { } tipo)
+            clases.Add(ClasePeriodo(tipo));
+        if (dia.Mesas.Count > 0)
+            clases.Add("ga-almanaque-dia-mesa");
+        return string.Join(' ', clases);
+    }
+
+    private static string TituloDia(DiaCalendario dia)
+    {
+        var partes = new List<string>();
+        if (dia.EsHoy)
+            partes.Add("Hoy");
+        if (dia.PeriodoInicio is { } ti)
+            partes.Add($"Inicio · {EnumTextos.De(ti)}");
+        if (dia.PeriodoFin is { } tf)
+            partes.Add($"Fin · {EnumTextos.De(tf)}");
+        partes.AddRange(dia.Mesas.Select(m => m.MateriaNombre));
+        return partes.Count == 0 ? string.Empty : string.Join(" · ", partes);
+    }
+
+    private static string ClasePeriodo(TipoPeriodo tipo) => tipo switch
+    {
+        TipoPeriodo.PrimerCuatrimestre => "ga-almanaque-dia-periodo-1",
+        TipoPeriodo.SegundoCuatrimestre => "ga-almanaque-dia-periodo-2",
+        _ => "ga-almanaque-dia-periodo-anual",
+    };
+
+    private static string ClaseMarcaPeriodo(TipoPeriodo tipo) => tipo switch
+    {
+        TipoPeriodo.PrimerCuatrimestre => "ga-almanaque-marca-periodo-1",
+        TipoPeriodo.SegundoCuatrimestre => "ga-almanaque-marca-periodo-2",
+        _ => "ga-almanaque-marca-periodo-anual",
+    };
+
+    private static string FormatoFechaEvento(DateTime fecha)
+        => fecha.TimeOfDay == TimeSpan.Zero
+            ? UiFormat.Fecha(DateOnly.FromDateTime(fecha))
+            : UiFormat.FechaHora(fecha);
+
+    private static string NombreMes(int mes) => mes switch
+    {
+        1 => "Enero",
+        2 => "Febrero",
+        3 => "Marzo",
+        4 => "Abril",
+        5 => "Mayo",
+        6 => "Junio",
+        7 => "Julio",
+        8 => "Agosto",
+        9 => "Septiembre",
+        10 => "Octubre",
+        11 => "Noviembre",
+        12 => "Diciembre",
+        _ => mes.ToString(),
+    };
+
+    private void AnioAnterior() => _anioMostrado--;
+
+    private void AnioSiguiente() => _anioMostrado++;
+
+    private sealed record EventoCalendario(DateTime Fecha, string Titulo, string Detalle);
+
+    private sealed record DiaCalendario(
+        DateOnly Fecha,
+        bool EsHoy,
+        TipoPeriodo? PeriodoInicio,
+        TipoPeriodo? PeriodoFin,
+        IReadOnlyList<ExamenDto> Mesas);
+
+    private sealed record MesCalendario(int Anio, int Mes, int Offset, IReadOnlyList<DiaCalendario> Dias);
+
+    private sealed record LeyendaPeriodo(string Etiqueta, string Clase);
+}

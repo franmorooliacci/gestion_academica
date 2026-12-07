@@ -47,6 +47,21 @@ public static class UiFormat
             _ => "ga-badge ga-badge-warning",
         };
 
+    /// <summary>
+    /// Correlatividades que al alumno todavía le faltan aprobar para cursar una materia.
+    /// </summary>
+    public static string RequisitosPendientes(IReadOnlyList<CorrelatividadEstadoDto> correlatividades)
+    {
+        var pendientes = correlatividades
+            .Where(c => !c.Cumple)
+            .Select(c => c.MateriaRequisitoNombre)
+            .ToList();
+
+        return pendientes.Count == 0
+            ? "—"
+            : $"Falta aprobar: {string.Join(", ", pendientes)}";
+    }
+
     public static string BadgeClass(object? valor) => valor switch
     {
         EstadoInscripcionCarrera.Activa => "ga-badge ga-badge-success",

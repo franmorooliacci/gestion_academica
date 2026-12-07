@@ -471,6 +471,58 @@ a {
   margin-top: var(--ga-space-4);
 }
 
+.ga-progress-card {
+  padding: var(--ga-space-16);
+  background: var(--ga-card);
+  border: 1px solid var(--ga-stroke);
+  border-radius: var(--ga-radius-card);
+  margin-bottom: var(--ga-space-12);
+}
+
+.ga-progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ga-space-8);
+  margin-bottom: var(--ga-space-8);
+}
+
+.ga-progress-head strong {
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.ga-progress-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ga-layer);
+}
+
+.ga-progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ga-accent);
+}
+
+.ga-correlativas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ga-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ga-correlativa-cumple {
+  color: var(--ga-success);
+}
+
+.ga-correlativa-pendiente {
+  color: var(--ga-danger);
+}
+
 .ga-section {
   margin-bottom: var(--ga-space-16);
 }
@@ -483,20 +535,28 @@ a {
   margin-bottom: var(--ga-space-8);
 }
 
+.ga-almanaque-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  align-items: start;
+  gap: var(--ga-space-16);
+  margin-bottom: var(--ga-space-16);
+}
+
 .ga-almanaque {
-  padding: var(--ga-space-16);
+  padding: var(--ga-space-12);
   background: var(--ga-card);
   border: 1px solid var(--ga-stroke);
   border-radius: var(--ga-radius-card);
-  margin-bottom: var(--ga-space-16);
 }
 
 .ga-almanaque-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--ga-space-8);
-  margin-bottom: var(--ga-space-12);
+  margin-bottom: var(--ga-space-8);
 }
 
 .ga-almanaque-nav {
@@ -516,13 +576,19 @@ a {
 .ga-almanaque-grid {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: var(--ga-space-12);
+  gap: var(--ga-space-8);
+}
+
+.ga-almanaque-mes {
+  justify-self: center;
+  width: 100%;
+  max-width: 220px;
 }
 
 .ga-almanaque-mes h3 {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
-  margin: 0 0 var(--ga-space-8);
+  margin: 0 0 var(--ga-space-4);
   text-align: center;
 }
 
@@ -535,7 +601,7 @@ a {
 
 .ga-almanaque-semana span {
   text-align: center;
-  font-size: 11px;
+  font-size: 10px;
   color: var(--ga-text-soft);
 }
 
@@ -550,7 +616,7 @@ a {
   align-items: center;
   justify-content: center;
   aspect-ratio: 1;
-  font-size: 12px;
+  font-size: 11px;
   border-radius: var(--ga-radius-control);
   color: var(--ga-text);
   position: relative;
@@ -588,9 +654,9 @@ a {
 .ga-almanaque-leyenda {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ga-space-12);
-  margin-top: var(--ga-space-12);
-  font-size: 12px;
+  gap: var(--ga-space-8) var(--ga-space-12);
+  margin-top: var(--ga-space-8);
+  font-size: 11px;
   color: var(--ga-text-soft);
 }
 
@@ -629,11 +695,14 @@ a {
 }
 
 .ga-almanaque-eventos {
-  padding: var(--ga-space-16);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(100vh - 220px);
+  padding: var(--ga-space-12);
   background: var(--ga-card);
   border: 1px solid var(--ga-stroke);
   border-radius: var(--ga-radius-card);
-  margin-bottom: var(--ga-space-16);
 }
 
 .ga-almanaque-eventos h3 {
@@ -644,15 +713,18 @@ a {
 
 .ga-almanaque-eventos ul {
   list-style: none;
+  min-height: 0;
   margin: 0;
-  padding: 0;
+  padding: 0 var(--ga-space-4) 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .ga-almanaque-eventos li {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: var(--ga-space-8);
+  gap: var(--ga-space-2) var(--ga-space-8);
   padding: var(--ga-space-8) 0;
   border-bottom: 1px solid var(--ga-stroke);
 }
@@ -665,8 +737,14 @@ a {
 .ga-evento-fecha {
   font-weight: 600;
   color: var(--ga-accent);
-  min-width: 130px;
   font-size: 13px;
+}
+
+.ga-evento-fecha::after {
+  content: "·";
+  margin-left: var(--ga-space-8);
+  color: var(--ga-text-soft);
+  font-weight: 400;
 }
 
 .ga-evento-titulo {
@@ -675,6 +753,7 @@ a {
 }
 
 .ga-evento-detalle {
+  flex-basis: 100%;
   color: var(--ga-text-soft);
   font-size: 12px;
 }
@@ -759,15 +838,6 @@ a {
   margin: var(--ga-space-12) 0;
 }
 
-.ga-login-demo {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ga-space-2);
-  margin-top: var(--ga-space-16);
-  padding-top: var(--ga-space-12);
-  border-top: 1px solid var(--ga-stroke);
-}
-
 .ga-detail-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -847,6 +917,30 @@ a {
   min-height: 0;
   overflow: auto;
   padding: var(--ga-space-16);
+}
+
+/* Al convivir con el panel de eventos, el calendario pasa a 4 columnas
+   antes de que los números de día queden demasiado pequeños. */
+@media (max-width: 1599px) {
+  .ga-almanaque-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* Sin ancho suficiente, el panel de eventos pasa debajo del calendario
+   y crece con la página en lugar de tener scroll propio. */
+@media (max-width: 1200px) {
+  .ga-almanaque-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ga-almanaque-eventos {
+    max-height: none;
+  }
+
+  .ga-almanaque-eventos ul {
+    overflow-y: visible;
+  }
 }
 
 @media (max-width: 900px) {

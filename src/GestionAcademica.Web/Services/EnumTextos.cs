@@ -62,20 +62,29 @@ public static class EnumTextos
         TipoCertificado.ConstanciaInscripcion => "Constancia de inscripción",
         TipoCertificado.AlumnoRegular => "Alumno regular",
 
-        TipoRequisito.Regularizada => "Regularizada",
-        TipoRequisito.Aprobada => "Aprobada",
+        Cuatrimestre.PrimerCuatrimestre => "Primer cuatrimestre",
+        Cuatrimestre.SegundoCuatrimestre => "Segundo cuatrimestre",
 
         EstadoMateria.Aprobada => "Aprobada",
         EstadoMateria.Regular => "Regular",
         EstadoMateria.Cursando => "Cursando",
-        EstadoMateria.Habilitada => "Habilitada",
-        EstadoMateria.NoHabilitada => "No habilitada",
+        EstadoMateria.Habilitada => "Puede cursar",
+        EstadoMateria.NoHabilitada => "Faltan correlativas",
 
         ClientApp.Desktop => "Escritorio",
         ClientApp.Web => "Web",
 
         _ => valor.ToString() ?? "—",
     };
+
+    /// <summary>
+    /// Etiqueta del estado de una materia en el avance. Para "no habilitada" distingue
+    /// singular/plural según cuántas correlativas falten.
+    /// </summary>
+    public static string EstadoMateriaTexto(EstadoMateria estado, int correlativasPendientes)
+        => estado == EstadoMateria.NoHabilitada
+            ? (correlativasPendientes == 1 ? "Falta correlativa" : "Faltan correlativas")
+            : De(estado);
 
     public static string Rol(string? rol) => rol switch
     {
