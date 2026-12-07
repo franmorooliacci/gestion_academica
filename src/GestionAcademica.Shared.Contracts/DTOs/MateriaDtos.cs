@@ -8,6 +8,7 @@ public sealed record MateriaDto(
     string Codigo,
     string Nombre,
     short AnioEnCarrera,
+    Cuatrimestre? Cuatrimestre,
     RegimenCursada RegimenCursada,
     int CargaHorariaTotal,
     bool Activa);
@@ -17,6 +18,7 @@ public sealed record CrearMateriaRequest(
     string Codigo,
     string Nombre,
     short AnioEnCarrera,
+    Cuatrimestre? Cuatrimestre,
     RegimenCursada RegimenCursada,
     int CargaHorariaTotal);
 
@@ -25,6 +27,7 @@ public sealed record ActualizarMateriaRequest(
     string Codigo,
     string Nombre,
     short AnioEnCarrera,
+    Cuatrimestre? Cuatrimestre,
     RegimenCursada RegimenCursada,
     int CargaHorariaTotal,
     bool Activa);

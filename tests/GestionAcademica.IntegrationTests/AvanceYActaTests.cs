@@ -13,7 +13,7 @@ using Xunit;
 namespace GestionAcademica.IntegrationTests;
 
 /// <summary>
-/// Avance por materia (estado + correlatividades, incluidas materias inactivas con historial)
+/// Avance de la carrera (estado + correlatividades, incluidas materias inactivas con historial)
 /// y generación del acta de examen en PDF con control de titularidad del docente.
 /// </summary>
 [Collection(MySqlCollection.Name)]
@@ -36,7 +36,6 @@ public sealed class AvanceYActaTests
         {
             IdMateria = materiaB.IdMateria,
             IdMateriaRequisito = materiaA.IdMateria,
-            TipoRequisito = TipoRequisito.Regularizada,
         });
 
         var comisionA = new Comision
@@ -52,7 +51,8 @@ public sealed class AvanceYActaTests
         await db.SaveChangesAsync();
 
         var conCursada = await NuevaInscripcionConPersonaAsync(db, $"{sufijo}1");
-        var sinCursada = await NuevaInscripcionConPersonaAsync(db, $"{sufijo}2");
+        var conFinal = await NuevaInscripcionConPersonaAsync(db, $"{sufijo}2");
+        var sinCursada = await NuevaInscripcionConPersonaAsync(db, $"{sufijo}3");
 
         db.InscripcionesComision.Add(new InscripcionComision
         {
@@ -64,10 +64,34 @@ public sealed class AvanceYActaTests
         });
         await db.SaveChangesAsync();
 
+        // La correlatividad solo se cumple con final aprobado.
+        var examenA = new Examen
+        {
+            IdMateria = materiaA.IdMateria,
+            IdPeriodo = _fixture.IdPeriodo,
+            Fecha = DateTime.UtcNow,
+            Aula = "A1",
+        };
+        db.Examenes.Add(examenA);
+        await db.SaveChangesAsync();
+
+        db.InscripcionesExamen.Add(new InscripcionExamen
+        {
+            IdInscripcionCarrera = conFinal.IdInscripcionCarrera,
+            IdExamen = examenA.IdExamen,
+            Estado = EstadoInscripcionExamen.Presente,
+            Nota = 8m,
+            FechaInscripcion = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+
         var handler = new GetMiAvanceQueryHandler(db);
 
         var avanceCon = await handler.Handle(
             new GetMiAvanceQuery(new Solicitante(conCursada.IdPersona, AppRoles.Alumno)),
+            CancellationToken.None);
+        var avanceFinal = await handler.Handle(
+            new GetMiAvanceQuery(new Solicitante(conFinal.IdPersona, AppRoles.Alumno)),
             CancellationToken.None);
         var avanceSin = await handler.Handle(
             new GetMiAvanceQuery(new Solicitante(sinCursada.IdPersona, AppRoles.Alumno)),
@@ -75,13 +99,23 @@ public sealed class AvanceYActaTests
 
         var materiaACon = avanceCon.SelectMany(a => a.Materias).Single(m => m.IdMateria == materiaA.IdMateria);
         var materiaBCon = avanceCon.SelectMany(a => a.Materias).Single(m => m.IdMateria == materiaB.IdMateria);
+        var materiaBFinal = avanceFinal.SelectMany(a => a.Materias).Single(m => m.IdMateria == materiaB.IdMateria);
         var materiaBSin = avanceSin.SelectMany(a => a.Materias).Single(m => m.IdMateria == materiaB.IdMateria);
 
+        // Regular sin final: no alcanza para habilitar la correlativa.
         Assert.Equal(EstadoMateria.Regular, materiaACon.Estado);
-        Assert.Equal(EstadoMateria.Habilitada, materiaBCon.Estado);
+        Assert.Equal(EstadoMateria.NoHabilitada, materiaBCon.Estado);
+
+        // Final aprobado: habilita la correlativa.
+        Assert.Equal(EstadoMateria.Habilitada, materiaBFinal.Estado);
+
+        // Sin historial: bloqueada.
         Assert.Equal(EstadoMateria.NoHabilitada, materiaBSin.Estado);
-        Assert.Contains(materiaBSin.RequisitosPendientes,
-            r => r.IdMateriaRequisito == materiaA.IdMateria);
+
+        Assert.Contains(materiaBSin.Correlatividades,
+            r => r.IdMateriaRequisito == materiaA.IdMateria && !r.Cumple);
+        Assert.Contains(materiaBFinal.Correlatividades,
+            r => r.IdMateriaRequisito == materiaA.IdMateria && r.Cumple);
     }
 
     [Fact]
@@ -235,6 +269,7 @@ public sealed class AvanceYActaTests
             Codigo = codigo,
             Nombre = nombre,
             AnioEnCarrera = 2,
+            Cuatrimestre = Cuatrimestre.PrimerCuatrimestre,
             RegimenCursada = RegimenCursada.Cuatrimestral,
             CargaHorariaTotal = 64,
             Activa = true,

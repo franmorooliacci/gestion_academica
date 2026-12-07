@@ -10,11 +10,10 @@ public sealed class AvanceMateriaServiceTests
     private const int Materia = 10;
     private const int Requisito = 20;
 
-    private static Correlatividad RequisitoDe(TipoRequisito tipo) => new()
+    private static Correlatividad RequisitoDe() => new()
     {
         IdMateria = Materia,
         IdMateriaRequisito = Requisito,
-        TipoRequisito = tipo,
     };
 
     private static (EstadoMateria Estado, IReadOnlyList<Correlatividad> Pendientes) Clasificar(
@@ -31,17 +30,17 @@ public sealed class AvanceMateriaServiceTests
     public void La_materia_aprobada_prevalece_sobre_regularizada_y_en_curso()
     {
         var (estado, pendientes) = Clasificar(
-            Set(Materia), Set(Materia), Set(Materia), [RequisitoDe(TipoRequisito.Aprobada)]);
+            Set(Materia), Set(Materia), Set(Materia), [RequisitoDe()]);
 
         Assert.Equal(EstadoMateria.Aprobada, estado);
         Assert.Empty(pendientes);
     }
 
     [Fact]
-    public void La_materia_regularizada_se_marca_regularizada()
+    public void La_materia_regularizada_se_marca_regular()
     {
         var (estado, pendientes) = Clasificar(
-            Vacio(), Set(Materia), Vacio(), [RequisitoDe(TipoRequisito.Aprobada)]);
+            Vacio(), Set(Materia), Vacio(), [RequisitoDe()]);
 
         Assert.Equal(EstadoMateria.Regular, estado);
         Assert.Empty(pendientes);
@@ -51,7 +50,7 @@ public sealed class AvanceMateriaServiceTests
     public void La_materia_cursandose_sin_regularizar_se_marca_en_curso()
     {
         var (estado, pendientes) = Clasificar(
-            Vacio(), Vacio(), Set(Materia), [RequisitoDe(TipoRequisito.Aprobada)]);
+            Vacio(), Vacio(), Set(Materia), [RequisitoDe()]);
 
         Assert.Equal(EstadoMateria.Cursando, estado);
         Assert.Empty(pendientes);
@@ -67,10 +66,10 @@ public sealed class AvanceMateriaServiceTests
     }
 
     [Fact]
-    public void Un_requisito_no_cumplido_bloquea_la_materia()
+    public void Un_requisito_no_aprobado_bloquea_la_materia()
     {
         var (estado, pendientes) = Clasificar(
-            Vacio(), Vacio(), Vacio(), [RequisitoDe(TipoRequisito.Aprobada)]);
+            Vacio(), Vacio(), Vacio(), [RequisitoDe()]);
 
         Assert.Equal(EstadoMateria.NoHabilitada, estado);
         var requisito = Assert.Single(pendientes);
@@ -78,20 +77,20 @@ public sealed class AvanceMateriaServiceTests
     }
 
     [Fact]
-    public void Un_requisito_regularizada_se_satisface_con_la_materia_aprobada()
+    public void Un_requisito_aprobado_habilita_la_materia()
     {
         var (estado, pendientes) = Clasificar(
-            Set(Requisito), Vacio(), Vacio(), [RequisitoDe(TipoRequisito.Regularizada)]);
+            Set(Requisito), Vacio(), Vacio(), [RequisitoDe()]);
 
         Assert.Equal(EstadoMateria.Habilitada, estado);
         Assert.Empty(pendientes);
     }
 
     [Fact]
-    public void Un_requisito_aprobada_no_se_satisface_con_la_materia_solo_regularizada()
+    public void Un_requisito_solo_regularizado_no_habilita_la_materia()
     {
         var (estado, pendientes) = Clasificar(
-            Vacio(), Set(Requisito), Vacio(), [RequisitoDe(TipoRequisito.Aprobada)]);
+            Vacio(), Set(Requisito), Vacio(), [RequisitoDe()]);
 
         Assert.Equal(EstadoMateria.NoHabilitada, estado);
         Assert.Single(pendientes);

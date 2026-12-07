@@ -179,6 +179,15 @@
                 </ComboBox.ItemTemplate>
               </ComboBox>
 
+              <TextBlock Text="Cuatrimestre" Style="{StaticResource GA.Text.Label}" Margin="{StaticResource GA.Gap.Field}" />
+              <ComboBox ItemsSource="{Binding Cuatrimestres}" SelectedItem="{Binding Cuatrimestre}" IsEnabled="{Binding PuedeElegirCuatrimestre}" Height="{StaticResource GA.Size.Control}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Converter={StaticResource GA.EnumTexto}}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+
               <TextBlock Text="Carga horaria total (h)" Style="{StaticResource GA.Text.Label}" Margin="{StaticResource GA.Gap.Field}" />
               <ui:NumberBox Value="{Binding CargaHorariaTotal, UpdateSourceTrigger=PropertyChanged, ValidatesOnNotifyDataErrors=True}" Minimum="1" Maximum="5000" MaxDecimalPlaces="0" Height="{StaticResource GA.Size.Control}" Validation.ErrorTemplate="{StaticResource GA.Validation.ErrorTemplate}" />
 
@@ -200,7 +209,6 @@
 
                           <StackPanel Grid.Column="0">
                             <TextBlock Text="{Binding MateriaRequisitoNombre}" Style="{StaticResource GA.Text.Body}" />
-                            <TextBlock Text="{Binding TipoRequisito, Converter={StaticResource GA.EnumTexto}}" Style="{StaticResource GA.Text.Caption}" />
                           </StackPanel>
 
                           <ui:Button Grid.Column="1" Appearance="Secondary" ToolTip="Quitar correlatividad" AutomationProperties.Name="Quitar correlatividad" Height="{StaticResource GA.Size.Control}" Command="{Binding DataContext.QuitarCorrelatividadCommand, RelativeSource={RelativeSource AncestorType={x:Type Page}}}" CommandParameter="{Binding}">
@@ -216,15 +224,6 @@
 
                 <TextBlock Text="Materia requisito" Style="{StaticResource GA.Text.Label}" Margin="{StaticResource GA.Gap.Field}" />
                 <ComboBox ItemsSource="{Binding Requisitos}" SelectedItem="{Binding RequisitoSeleccionado}" DisplayMemberPath="Texto" Height="{StaticResource GA.Size.Control}" />
-
-                <TextBlock Text="Tipo de requisito" Style="{StaticResource GA.Text.Label}" Margin="{StaticResource GA.Gap.Field}" />
-                <ComboBox ItemsSource="{Binding TiposRequisito}" SelectedItem="{Binding TipoRequisito}" Height="{StaticResource GA.Size.Control}">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate>
-                      <TextBlock Text="{Binding Converter={StaticResource GA.EnumTexto}}" />
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
 
                 <ui:Button Content="Agregar correlatividad" Appearance="Secondary" Height="{StaticResource GA.Size.Control}" HorizontalAlignment="Right" Margin="{StaticResource GA.Gap.Top8}" Command="{Binding DataContext.AgregarCorrelatividadCommand, RelativeSource={RelativeSource AncestorType={x:Type Page}}}" />
               </StackPanel>

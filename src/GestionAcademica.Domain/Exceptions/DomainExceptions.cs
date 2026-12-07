@@ -23,8 +23,8 @@ public sealed class ListaEsperaLlenaException : DomainException
 /// <summary>El alumno no cumple una correlatividad requerida.</summary>
 public sealed class CorrelativaIncumplidaException : DomainException
 {
-    public CorrelativaIncumplidaException(string materiaRequisito, string tipoRequisito)
-        : base($"No cumple la correlatividad con '{materiaRequisito}' (requisito: {tipoRequisito}).") { }
+    public CorrelativaIncumplidaException(string materiaRequisito)
+        : base($"No cumple la correlatividad con '{materiaRequisito}' (la materia debe estar aprobada).") { }
 }
 
 /// <summary>La ventana de inscripción del período está cerrada.</summary>

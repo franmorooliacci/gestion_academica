@@ -10,6 +10,7 @@ public sealed class Materia
     public string Codigo { get; set; } = null!;
     public string Nombre { get; set; } = null!;
     public short AnioEnCarrera { get; set; }
+    public Cuatrimestre? Cuatrimestre { get; set; }
     public RegimenCursada RegimenCursada { get; set; }
     public int CargaHorariaTotal { get; set; }
     public bool Activa { get; set; } = true;

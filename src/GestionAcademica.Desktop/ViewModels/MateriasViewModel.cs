@@ -197,7 +197,7 @@ public partial class MateriasViewModel : PageViewModelBase
         {
             await _api.AddCorrelatividadAsync(
                 idMateria,
-                new CrearCorrelatividadRequest(editor.RequisitoSeleccionado.Valor.Id, editor.TipoRequisito),
+                new CrearCorrelatividadRequest(editor.RequisitoSeleccionado.Valor.Id),
                 token);
 
             await CargarCorrelatividadesAsync(editor, token);

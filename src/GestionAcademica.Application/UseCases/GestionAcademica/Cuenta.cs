@@ -157,29 +157,49 @@ public sealed class GetMiAvanceQueryHandler
                     .Where(r => r.IdMateria == materia.IdMateria)
                     .ToList();
 
-                var (estado, pendientes) = AvanceMateriaService.Clasificar(
+                var (estado, _) = AvanceMateriaService.Clasificar(
                     materia.IdMateria, aprobadas, regularizadas, enCurso, requisitosMateria);
+
+                var correlatividades = requisitosMateria
+                    .Select(r => new CorrelatividadEstadoDto(
+                        r.IdMateriaRequisito,
+                        r.MateriaRequisito?.Nombre ?? r.IdMateriaRequisito.ToString(),
+                        aprobadas.Contains(r.IdMateriaRequisito)))
+                    .OrderBy(c => c.MateriaRequisitoNombre)
+                    .ToList();
 
                 filas.Add(new MateriaAvanceDto(
                     materia.IdMateria,
                     materia.Codigo,
                     materia.Nombre,
                     materia.AnioEnCarrera,
+                    materia.Cuatrimestre,
                     materia.RegimenCursada,
                     materia.Activa,
                     estado,
-                    pendientes
-                        .Select(r => new RequisitoPendienteDto(
-                            r.IdMateriaRequisito,
-                            r.MateriaRequisito?.Nombre ?? r.IdMateriaRequisito.ToString(),
-                            r.TipoRequisito))
-                        .ToList()));
+                    correlatividades));
             }
+
+            // El avance porcentual se calcula solo sobre el plan vigente (materias activas).
+            var materiasActivas = materias.Where(m => m.Activa).ToList();
+            var totalPlan = materiasActivas.Count;
+            var aprobadasPlan = materiasActivas.Count(m => aprobadas.Contains(m.IdMateria));
+            var resumen = new ResumenCarreraDto(
+                totalPlan,
+                aprobadasPlan,
+                totalPlan == 0 ? 0 : Math.Round(aprobadasPlan * 100m / totalPlan, 0));
+
+            var filasOrdenadas = filas
+                .OrderBy(f => f.AnioEnCarrera)
+                .ThenBy(f => f.Cuatrimestre is null ? 2 : (int)f.Cuatrimestre.Value)
+                .ThenBy(f => f.Nombre)
+                .ToList();
 
             resultado.Add(new AvanceCarreraDto(
                 inscripcion.IdCarrera,
                 inscripcion.Carrera?.Nombre ?? string.Empty,
-                filas));
+                resumen,
+                filasOrdenadas));
         }
 
         return resultado;

@@ -103,10 +103,11 @@ public enum TipoCertificado
     [EnumMember(Value = "alumno_regular")] AlumnoRegular,
 }
 
-public enum TipoRequisito
+/// <summary>Cuatrimestre del plan en el que se dicta una materia cuatrimestral.</summary>
+public enum Cuatrimestre
 {
-    [EnumMember(Value = "regularizada")] Regularizada,
-    [EnumMember(Value = "aprobada")] Aprobada,
+    [EnumMember(Value = "primer_cuatrimestre")] PrimerCuatrimestre,
+    [EnumMember(Value = "segundo_cuatrimestre")] SegundoCuatrimestre,
 }
 
 /// <summary>

@@ -33,6 +33,7 @@ public partial class MateriaEditorViewModel : EditorViewModelBase
             Codigo = materia.Codigo;
             Nombre = materia.Nombre;
             AnioEnCarrera = materia.AnioEnCarrera;
+            Cuatrimestre = materia.Cuatrimestre;
             RegimenCursada = materia.RegimenCursada;
             CargaHorariaTotal = materia.CargaHorariaTotal;
             Activa = materia.Activa;
@@ -41,6 +42,7 @@ public partial class MateriaEditorViewModel : EditorViewModelBase
         {
             CarreraSeleccionada = Carreras.FirstOrDefault(opcion => opcion.Valor.Id == idCarreraPredeterminada)
                 ?? Carreras.FirstOrDefault();
+            Cuatrimestre = GestionAcademica.Shared.Contracts.Enums.Cuatrimestre.PrimerCuatrimestre;
         }
     }
 
@@ -53,7 +55,7 @@ public partial class MateriaEditorViewModel : EditorViewModelBase
 
     public IReadOnlyList<RegimenCursada> Regimenes { get; } = Enum.GetValues<RegimenCursada>();
 
-    public IReadOnlyList<TipoRequisito> TiposRequisito { get; } = Enum.GetValues<TipoRequisito>();
+    public IReadOnlyList<Cuatrimestre> Cuatrimestres { get; } = Enum.GetValues<Cuatrimestre>();
 
     public ObservableCollection<CorrelatividadDto> Correlatividades { get; } = [];
 
@@ -77,7 +79,14 @@ public partial class MateriaEditorViewModel : EditorViewModelBase
     private double? _anioEnCarrera = 1;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PuedeElegirCuatrimestre))]
     private RegimenCursada _regimenCursada = RegimenCursada.Cuatrimestral;
+
+    public bool PuedeElegirCuatrimestre =>
+        RegimenCursada != GestionAcademica.Shared.Contracts.Enums.RegimenCursada.Anual;
+
+    [ObservableProperty]
+    private Cuatrimestre? _cuatrimestre;
 
     [ObservableProperty]
     [Required(ErrorMessage = "La carga horaria es obligatoria.")]
@@ -89,9 +98,6 @@ public partial class MateriaEditorViewModel : EditorViewModelBase
 
     [ObservableProperty]
     private OpcionSeleccion<MateriaDto>? _requisitoSeleccionado;
-
-    [ObservableProperty]
-    private TipoRequisito _tipoRequisito = TipoRequisito.Regularizada;
 
     [ObservableProperty]
     private bool _tieneCorrelatividades;
@@ -109,6 +115,14 @@ public partial class MateriaEditorViewModel : EditorViewModelBase
     partial void OnAnioEnCarreraChanged(double? value) => Revalidate(value, nameof(AnioEnCarrera));
 
     partial void OnCargaHorariaTotalChanged(double? value) => Revalidate(value, nameof(CargaHorariaTotal));
+
+    partial void OnRegimenCursadaChanged(RegimenCursada value)
+    {
+        if (value == GestionAcademica.Shared.Contracts.Enums.RegimenCursada.Anual)
+            Cuatrimestre = null;
+        else if (Cuatrimestre is null)
+            Cuatrimestre = GestionAcademica.Shared.Contracts.Enums.Cuatrimestre.PrimerCuatrimestre;
+    }
 
     /// <summary>
     /// Reconstruye los requisitos disponibles con las materias de la carrera elegida,
@@ -146,6 +160,7 @@ public partial class MateriaEditorViewModel : EditorViewModelBase
         Codigo.Trim(),
         Nombre.Trim(),
         (short)(AnioEnCarrera ?? 0),
+        Cuatrimestre,
         RegimenCursada,
         (int)(CargaHorariaTotal ?? 0));
 
@@ -154,6 +169,7 @@ public partial class MateriaEditorViewModel : EditorViewModelBase
         Codigo.Trim(),
         Nombre.Trim(),
         (short)(AnioEnCarrera ?? 0),
+        Cuatrimestre,
         RegimenCursada,
         (int)(CargaHorariaTotal ?? 0),
         Activa);

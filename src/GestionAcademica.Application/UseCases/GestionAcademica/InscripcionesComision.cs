@@ -176,7 +176,7 @@ public sealed class CreateInscripcionComisionCommandHandler : IRequestHandler<Cr
             throw new ReglaDeNegocioException(
                 $"Ya estás inscripto en otra comisión de {comision.Materia.Nombre}.");
 
-        // Correlatividades de la materia (según tipo_requisito).
+        // Correlatividades de la materia: todas exigen la materia aprobada.
         await ValidarCorrelatividadesAsync(comision.IdMateria, inscripcionCarrera, ct);
 
         // Alta transaccional con bloqueo de cupo (SELECT ... FOR UPDATE).
@@ -214,20 +214,6 @@ public sealed class CreateInscripcionComisionCommandHandler : IRequestHandler<Cr
         if (requisitos.Count == 0)
             return;
 
-        // Materias regularizadas por el alumno. Se resuelven las comisiones ignorando el
-        // soft-delete para no perder regularizaciones de comisiones ya desactivadas.
-        var comisionesRegularizadas = await _db.InscripcionesComision.AsNoTracking()
-            .Where(i => i.IdInscripcionCarrera == inscripcionCarrera.IdInscripcionCarrera)
-            .Where(EstadoAcademicoService.Regularizada)
-            .Select(i => i.IdComision)
-            .Distinct()
-            .ToListAsync(ct);
-
-        var regularizadas = await _db.Comisiones.IgnoreQueryFilters().AsNoTracking()
-            .Where(c => comisionesRegularizadas.Contains(c.IdComision))
-            .Select(c => c.IdMateria)
-            .ToHashSetAsync(ct);
-
         // Materias aprobadas (nota de final aprobatoria) por el alumno. Se ignoran los
         // filtros de soft delete: una mesa desactivada sigue contando para quien ya rindió.
         var aprobadas = await _db.InscripcionesExamen.AsNoTracking()
@@ -237,12 +223,12 @@ public sealed class CreateInscripcionComisionCommandHandler : IRequestHandler<Cr
             .Select(ie => ie.Examen.IdMateria)
             .ToHashSetAsync(ct);
 
-        var incumplidas = CorrelatividadService.RequisitosIncumplidos(requisitos, regularizadas, aprobadas);
+        var incumplidas = CorrelatividadService.RequisitosIncumplidos(requisitos, aprobadas);
         if (incumplidas.Count > 0)
         {
             var primera = incumplidas[0];
             var nombre = primera.MateriaRequisito?.Nombre ?? primera.IdMateriaRequisito.ToString();
-            throw new CorrelativaIncumplidaException(nombre, primera.TipoRequisito.ToValue());
+            throw new CorrelativaIncumplidaException(nombre);
         }
     }
 }

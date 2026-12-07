@@ -25,26 +25,36 @@ public sealed record EstadoAcademicoResumenDto(
 
 /// <summary>
 /// Avance del alumno sobre el plan de una carrera: una fila por materia con su estado
-/// (aprobada, regularizada, en curso, disponible o bloqueada) y, si está bloqueada, los
-/// requisitos de correlatividad pendientes. Incluye materias inactivas en las que el
-/// alumno ya tiene historial, marcadas con <see cref="MateriaAvanceDto.Activa"/> = false.
+/// (aprobada, regularizada, en curso, disponible o bloqueada) y sus correlatividades,
+/// indicando cuáles ya cumple. Incluye materias inactivas en las que el alumno ya tiene
+/// historial, marcadas con <see cref="MateriaAvanceDto.Activa"/> = false.
 /// </summary>
 public sealed record AvanceCarreraDto(
     int IdCarrera,
     string CarreraNombre,
+    ResumenCarreraDto Resumen,
     IReadOnlyList<MateriaAvanceDto> Materias);
+
+/// <summary>
+/// Avance sobre el plan vigente (solo materias activas de la carrera).
+/// </summary>
+public sealed record ResumenCarreraDto(
+    int TotalMaterias,
+    int MateriasAprobadas,
+    decimal PorcentajeAvance);
 
 public sealed record MateriaAvanceDto(
     int IdMateria,
     string Codigo,
     string Nombre,
     short AnioEnCarrera,
+    Cuatrimestre? Cuatrimestre,
     RegimenCursada RegimenCursada,
     bool Activa,
     EstadoMateria Estado,
-    IReadOnlyList<RequisitoPendienteDto> RequisitosPendientes);
+    IReadOnlyList<CorrelatividadEstadoDto> Correlatividades);
 
-public sealed record RequisitoPendienteDto(
+public sealed record CorrelatividadEstadoDto(
     int IdMateriaRequisito,
     string MateriaRequisitoNombre,
-    TipoRequisito TipoRequisito);
+    bool Cumple);

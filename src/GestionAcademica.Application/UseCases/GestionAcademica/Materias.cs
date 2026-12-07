@@ -2,6 +2,7 @@ using GestionAcademica.Application.Interfaces;
 using GestionAcademica.Domain.Entities;
 using GestionAcademica.Domain.Exceptions;
 using GestionAcademica.Shared.Contracts.DTOs;
+using GestionAcademica.Shared.Contracts.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,7 +28,8 @@ public sealed class GetMateriasQueryHandler : IRequestHandler<GetMateriasQuery, 
     }
 
     internal static MateriaDto ToDto(Materia m) =>
-        new(m.IdMateria, m.IdCarrera, m.Codigo, m.Nombre, m.AnioEnCarrera, m.RegimenCursada, m.CargaHorariaTotal, m.Activa);
+        new(m.IdMateria, m.IdCarrera, m.Codigo, m.Nombre, m.AnioEnCarrera, m.Cuatrimestre,
+            m.RegimenCursada, m.CargaHorariaTotal, m.Activa);
 }
 
 public sealed record GetMateriaByIdQuery(int Id) : IRequest<MateriaDto>;
@@ -64,6 +66,7 @@ public sealed class CreateMateriaCommandHandler : IRequestHandler<CreateMateriaC
             Codigo = req.Codigo,
             Nombre = req.Nombre,
             AnioEnCarrera = req.AnioEnCarrera,
+            Cuatrimestre = MateriaReglas.NormalizarCuatrimestre(req.RegimenCursada, req.Cuatrimestre),
             RegimenCursada = req.RegimenCursada,
             CargaHorariaTotal = req.CargaHorariaTotal,
             Activa = true,
@@ -94,6 +97,7 @@ public sealed class UpdateMateriaCommandHandler : IRequestHandler<UpdateMateriaC
         materia.Codigo = req.Codigo;
         materia.Nombre = req.Nombre;
         materia.AnioEnCarrera = req.AnioEnCarrera;
+        materia.Cuatrimestre = MateriaReglas.NormalizarCuatrimestre(req.RegimenCursada, req.Cuatrimestre);
         materia.RegimenCursada = req.RegimenCursada;
         materia.CargaHorariaTotal = req.CargaHorariaTotal;
         materia.Activa = req.Activa;
@@ -136,5 +140,17 @@ internal static class MateriaReglas
                  && (idMateria == null || m.IdMateria != idMateria), ct);
         if (existe)
             throw new ReglaDeNegocioException($"Ya existe la materia con código '{codigo}' en esa carrera.");
+    }
+
+    /// <summary>Las materias anuales no tienen cuatrimestre; las cuatrimestrales deben informarlo.</summary>
+    public static Cuatrimestre? NormalizarCuatrimestre(
+        RegimenCursada regimen, Cuatrimestre? cuatrimestre)
+    {
+        if (regimen == RegimenCursada.Anual)
+            return null;
+
+        return cuatrimestre
+            ?? throw new ReglaDeNegocioException(
+                "Las materias cuatrimestrales deben indicar primer o segundo cuatrimestre.");
     }
 }

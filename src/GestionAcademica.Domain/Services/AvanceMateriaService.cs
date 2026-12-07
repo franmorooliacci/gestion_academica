@@ -31,7 +31,7 @@ public static class AvanceMateriaService
             return (EstadoMateria.Cursando, Array.Empty<Correlatividad>());
 
         var pendientes = CorrelatividadService.RequisitosIncumplidos(
-            requisitosDeLaMateria, materiasRegularizadas, materiasAprobadas);
+            requisitosDeLaMateria, materiasAprobadas);
 
         return pendientes.Count == 0
             ? (EstadoMateria.Habilitada, Array.Empty<Correlatividad>())

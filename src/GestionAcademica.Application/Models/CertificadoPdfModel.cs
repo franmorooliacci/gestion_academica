@@ -21,6 +21,9 @@ public sealed record CertificadoPdfModel(
     EstadoInscripcionCarrera EstadoInscripcion,
     short? AnioUltimaReinscripcion,
     DateTime FechaGeneracion,
+    int? TotalMateriasPlan,
+    int? MateriasAprobadasPlan,
+    decimal? PorcentajeAvance,
     IReadOnlyList<CertificadoMateriaPdf> Materias);
 
 public sealed record CertificadoMateriaPdf(

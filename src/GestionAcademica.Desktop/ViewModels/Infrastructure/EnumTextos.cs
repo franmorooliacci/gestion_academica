@@ -66,10 +66,10 @@ public static class EnumTextos
         _ => valor.ToString(),
     };
 
-    public static string TipoRequisito(Enums.TipoRequisito valor) => valor switch
+    public static string Cuatrimestre(Enums.Cuatrimestre valor) => valor switch
     {
-        Enums.TipoRequisito.Regularizada => "Regularizada",
-        Enums.TipoRequisito.Aprobada => "Aprobada",
+        Enums.Cuatrimestre.PrimerCuatrimestre => "Primer cuatrimestre",
+        Enums.Cuatrimestre.SegundoCuatrimestre => "Segundo cuatrimestre",
         _ => valor.ToString(),
     };
 

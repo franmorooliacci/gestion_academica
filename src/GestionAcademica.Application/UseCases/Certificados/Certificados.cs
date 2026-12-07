@@ -190,13 +190,31 @@ public sealed class GenerarCertificadoCommandHandler
         if (inscripcion.IdPersona != command.Solicitante.IdPersona)
             throw new AccesoDenegadoException("No puede generar certificados de otra persona.");
 
-        var materias = req.Tipo switch
+        IReadOnlyList<CertificadoMateriaPdf> materias;
+        int? totalMateriasPlan = null;
+        int? materiasAprobadasPlan = null;
+
+        switch (req.Tipo)
         {
-            TipoCertificado.Analitico => await MateriasAnaliticoAsync(inscripcion, ct),
-            TipoCertificado.AlumnoRegular => await MateriasAlumnoRegularAsync(inscripcion, ct),
-            TipoCertificado.ConstanciaInscripcion => Array.Empty<CertificadoMateriaPdf>(),
-            _ => throw new ReglaDeNegocioException("Tipo de certificado inválido."),
-        };
+            case TipoCertificado.Analitico:
+                var analitico = await MateriasAnaliticoAsync(inscripcion, ct);
+                materias = analitico.Materias;
+                totalMateriasPlan = analitico.TotalPlan;
+                materiasAprobadasPlan = analitico.AprobadasPlan;
+                break;
+            case TipoCertificado.AlumnoRegular:
+                materias = await MateriasAlumnoRegularAsync(inscripcion, ct);
+                break;
+            case TipoCertificado.ConstanciaInscripcion:
+                materias = Array.Empty<CertificadoMateriaPdf>();
+                break;
+            default:
+                throw new ReglaDeNegocioException("Tipo de certificado inválido.");
+        }
+
+        var porcentajeAvance = totalMateriasPlan is > 0 && materiasAprobadasPlan is not null
+            ? Math.Round(materiasAprobadasPlan.Value * 100m / totalMateriasPlan.Value, 0)
+            : (decimal?)null;
 
         // UTC en todo el backend; la conversión a la zona del usuario se hace al renderizar.
         var ahora = DateTime.UtcNow;
@@ -216,6 +234,9 @@ public sealed class GenerarCertificadoCommandHandler
             inscripcion.Estado,
             inscripcion.AnioUltimaReinscripcion,
             ahora,
+            totalMateriasPlan,
+            materiasAprobadasPlan,
+            porcentajeAvance,
             materias);
 
         var contenido = _pdf.Generar(modelo);
@@ -254,7 +275,7 @@ public sealed class GenerarCertificadoCommandHandler
     /// <summary>
     /// Historial académico completo: aprobadas (final ≥ 6), regularizadas, en curso o pendientes.
     /// </summary>
-    private async Task<IReadOnlyList<CertificadoMateriaPdf>> MateriasAnaliticoAsync(
+    private async Task<(IReadOnlyList<CertificadoMateriaPdf> Materias, int TotalPlan, int AprobadasPlan)> MateriasAnaliticoAsync(
         InscripcionCarrera inscripcion, CancellationToken ct)
     {
         var materias = await _db.Materias.IgnoreQueryFilters().AsNoTracking()
@@ -295,7 +316,7 @@ public sealed class GenerarCertificadoCommandHandler
             .Select(c => c.Comision.IdMateria)
             .ToHashSet();
 
-        return materias.Select(m =>
+        var filas = materias.Select(m =>
         {
             if (aprobadas.TryGetValue(m.IdMateria, out var final))
                 return new CertificadoMateriaPdf(
@@ -316,6 +337,13 @@ public sealed class GenerarCertificadoCommandHandler
                 m.Codigo, m.Nombre, m.AnioEnCarrera,
                 EstadoMateriaCertificado.Pendiente, null, null);
         }).ToList();
+
+        // El porcentaje se calcula sobre el plan vigente, no sobre el historial completo.
+        var materiasActivas = materias.Where(m => m.Activa).ToList();
+        var totalPlan = materiasActivas.Count;
+        var aprobadasPlan = materiasActivas.Count(m => aprobadas.ContainsKey(m.IdMateria));
+
+        return (filas, totalPlan, aprobadasPlan);
     }
 
     /// <summary>

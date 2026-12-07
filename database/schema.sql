@@ -56,6 +56,7 @@ CREATE TABLE materias (
     codigo              VARCHAR(20) NOT NULL,
     nombre              VARCHAR(120) NOT NULL,
     año_en_carrera      SMALLINT NOT NULL,
+    cuatrimestre        ENUM('primer_cuatrimestre','segundo_cuatrimestre') NULL,
     regimen_cursada     ENUM('cuatrimestral','anual') NOT NULL,
     carga_horaria_total INT NOT NULL,
     activa              TINYINT(1) NOT NULL DEFAULT 1,
@@ -67,7 +68,6 @@ CREATE TABLE correlatividades (
     id_correlatividad    INT AUTO_INCREMENT PRIMARY KEY,
     id_materia           INT NOT NULL,
     id_materia_requisito INT NOT NULL,
-    tipo_requisito       ENUM('regularizada','aprobada') NOT NULL DEFAULT 'regularizada',
     UNIQUE KEY uq_correlatividad (id_materia, id_materia_requisito),
     CONSTRAINT fk_corr_materia   FOREIGN KEY (id_materia) REFERENCES materias(id_materia),
     CONSTRAINT fk_corr_requisito FOREIGN KEY (id_materia_requisito) REFERENCES materias(id_materia)

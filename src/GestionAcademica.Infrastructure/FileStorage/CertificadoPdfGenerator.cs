@@ -171,13 +171,16 @@ public sealed class CertificadoPdfGenerator : ICertificadoPdfGenerator
 
         BloqueDatos(column, model);
 
-        var aprobadas = model.Materias.Count(m => m.Estado == EstadoMateriaCertificado.Aprobada);
-        column.Item().Text(text =>
+        if (model.TotalMateriasPlan is { } total && model.MateriasAprobadasPlan is { } aprobadasPlan
+            && model.PorcentajeAvance is { } porcentaje)
         {
-            text.Span("Materias aprobadas: ");
-            text.Span($"{aprobadas} de {model.Materias.Count}").Bold();
-            text.Span(".");
-        });
+            column.Item().Text(text =>
+            {
+                text.Span("Avance del plan vigente: ");
+                text.Span($"{aprobadasPlan} de {total} materias aprobadas ({porcentaje:0} %)").Bold();
+                text.Span(".");
+            });
+        }
     }
 
     /// <summary>Datos de alumno/carrera/inscripción, en una grilla simple de dos columnas.</summary>

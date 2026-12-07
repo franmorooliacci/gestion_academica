@@ -28,7 +28,7 @@ public sealed class GetCorrelatividadesQueryHandler : IRequestHandler<GetCorrela
 
     internal static CorrelatividadDto ToDto(Correlatividad c) =>
         new(c.IdCorrelatividad, c.IdMateria, c.IdMateriaRequisito,
-            c.MateriaRequisito?.Nombre ?? string.Empty, c.TipoRequisito);
+            c.MateriaRequisito?.Nombre ?? string.Empty);
 }
 
 public sealed record CreateCorrelatividadCommand(int IdMateria, CrearCorrelatividadRequest Request) : IRequest<CorrelatividadDto>;
@@ -64,7 +64,6 @@ public sealed class CreateCorrelatividadCommandHandler : IRequestHandler<CreateC
         {
             IdMateria = command.IdMateria,
             IdMateriaRequisito = req.IdMateriaRequisito,
-            TipoRequisito = req.TipoRequisito,
         };
         _db.Correlatividades.Add(correlatividad);
         await _db.SaveChangesAsync(ct);

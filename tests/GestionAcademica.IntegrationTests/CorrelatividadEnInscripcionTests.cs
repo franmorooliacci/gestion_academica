@@ -13,9 +13,9 @@ using Xunit;
 namespace GestionAcademica.IntegrationTests;
 
 /// <summary>
-/// Verifica contra MySQL real que la inscripción a una comisión respeta las correlatividades
-/// y que solo cuenta como regularizada una cursada vigente (ni dada de baja ni en espera).
-/// La baja lógica de una materia no borra la regularización ya obtenida por el alumno.
+/// Verifica contra MySQL real que la inscripción a una comisión exige tener aprobadas
+/// (final con nota) las materias correlativas. La baja lógica de una materia requisito
+/// no borra el final ya aprobado por el alumno.
 /// </summary>
 [Collection(MySqlCollection.Name)]
 public sealed class CorrelatividadEnInscripcionTests
@@ -35,7 +35,20 @@ public sealed class CorrelatividadEnInscripcionTests
     }
 
     [Fact]
-    public async Task Acepta_la_inscripcion_con_la_cursada_regularizada()
+    public async Task Acepta_la_inscripcion_con_la_materia_requisito_aprobada()
+    {
+        await using var db = _fixture.CreateContext();
+        var escenario = await PrepararEscenarioAsync(db);
+
+        await AprobarRequisitoAsync(db, escenario);
+
+        var dto = await InscribirAsync(db, escenario);
+
+        Assert.Equal(EstadoInscripcionComision.Inscripto, dto.Estado);
+    }
+
+    [Fact]
+    public async Task Rechaza_la_inscripcion_con_la_materia_requisito_solo_regularizada()
     {
         await using var db = _fixture.CreateContext();
         var escenario = await PrepararEscenarioAsync(db);
@@ -50,9 +63,8 @@ public sealed class CorrelatividadEnInscripcionTests
         });
         await db.SaveChangesAsync();
 
-        var dto = await InscribirAsync(db, escenario);
-
-        Assert.Equal(EstadoInscripcionComision.Inscripto, dto.Estado);
+        await Assert.ThrowsAsync<CorrelativaIncumplidaException>(
+            () => InscribirAsync(db, escenario));
     }
 
     [Fact]
@@ -76,21 +88,12 @@ public sealed class CorrelatividadEnInscripcionTests
     }
 
     [Fact]
-    public async Task Una_materia_requisito_inactiva_conserva_la_regularizada_del_alumno()
+    public async Task Una_materia_requisito_inactiva_conserva_el_final_aprobado_del_alumno()
     {
         await using var db = _fixture.CreateContext();
         var escenario = await PrepararEscenarioAsync(db);
 
-        db.InscripcionesComision.Add(new InscripcionComision
-        {
-            IdInscripcionCarrera = escenario.IdInscripcionCarrera,
-            IdComision = escenario.IdComisionRequisito,
-            Estado = EstadoInscripcionComision.Inscripto,
-            Condicion = CondicionCursada.Regular,
-            FechaInscripcion = DateTime.UtcNow,
-        });
-        await db.SaveChangesAsync();
-
+        await AprobarRequisitoAsync(db, escenario);
         await DesactivarMateriaAsync(db, escenario.IdMateriaRequisito);
 
         var dto = await InscribirAsync(db, escenario);
@@ -113,6 +116,29 @@ public sealed class CorrelatividadEnInscripcionTests
     }
 
     // ---------- Helpers ----------
+
+    private async Task AprobarRequisitoAsync(GestionAcademicaDbContext db, Escenario escenario)
+    {
+        var examen = new Examen
+        {
+            IdMateria = escenario.IdMateriaRequisito,
+            IdPeriodo = _fixture.IdPeriodo,
+            Fecha = DateTime.UtcNow,
+            Aula = "A1",
+        };
+        db.Examenes.Add(examen);
+        await db.SaveChangesAsync();
+
+        db.InscripcionesExamen.Add(new InscripcionExamen
+        {
+            IdInscripcionCarrera = escenario.IdInscripcionCarrera,
+            IdExamen = examen.IdExamen,
+            Estado = EstadoInscripcionExamen.Presente,
+            Nota = 8m,
+            FechaInscripcion = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+    }
 
     private static async Task DesactivarMateriaAsync(GestionAcademicaDbContext db, int idMateria)
     {
@@ -155,7 +181,6 @@ public sealed class CorrelatividadEnInscripcionTests
         {
             IdMateria = materia.IdMateria,
             IdMateriaRequisito = requisito.IdMateria,
-            TipoRequisito = TipoRequisito.Regularizada,
         });
 
         var comision = NuevaComision(materia.IdMateria, $"C{sufijo[..6]}");
