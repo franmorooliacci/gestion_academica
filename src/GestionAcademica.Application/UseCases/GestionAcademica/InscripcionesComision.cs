@@ -151,6 +151,14 @@ public sealed class CreateInscripcionComisionCommandHandler : IRequestHandler<Cr
         if (!comision.Periodo.InscripcionComisionesAbierta)
             throw new VentanaInscripcionCerradaException("la inscripción a comisiones del período está cerrada.");
 
+        // El alta también vence el mismo día en que empieza el cursado.
+        if (!VentanaInscripcionService.EstaAntesDelInicio(
+                comision.Periodo.FechaInicio, DateOnly.FromDateTime(DateTime.Today)))
+        {
+            throw new VentanaInscripcionCerradaException(
+                $"el plazo para anotarse venció al iniciar el cursado ({comision.Periodo.FechaInicio:dd/MM/yyyy}).");
+        }
+
         // No se puede cursar una materia que ya está aprobada.
         var materiaAprobada = await _db.InscripcionesExamen.AsNoTracking()
             .IgnoreQueryFilters()
@@ -261,6 +269,14 @@ public sealed class BajaInscripcionComisionCommandHandler : IRequestHandler<Baja
         // Solo se puede dar de baja mientras la inscripción a comisiones del período está abierta.
         if (!actual.Comision.Periodo.InscripcionComisionesAbierta)
             throw new VentanaInscripcionCerradaException("la inscripción a comisiones del período está cerrada.");
+
+        // La baja vence el mismo día en que empieza el cursado.
+        if (!VentanaInscripcionService.EstaAntesDelInicio(
+                actual.Comision.Periodo.FechaInicio, DateOnly.FromDateTime(DateTime.Today)))
+        {
+            throw new VentanaInscripcionCerradaException(
+                $"el plazo para darse de baja venció al iniciar el cursado ({actual.Comision.Periodo.FechaInicio:dd/MM/yyyy}).");
+        }
 
         await _service.DarDeBajaAsync(command.Id, ct);
 

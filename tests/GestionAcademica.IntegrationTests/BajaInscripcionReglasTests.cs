@@ -71,6 +71,54 @@ public sealed class BajaInscripcionReglasTests
         Assert.Equal(EstadoInscripcionComision.Baja, estado);
     }
 
+    [Fact]
+    public async Task Baja_de_cursada_se_rechaza_el_dia_de_inicio()
+    {
+        await using var db = _fixture.CreateContext();
+        var sufijo = Guid.NewGuid().ToString("N")[..8];
+
+        var periodo = NuevaPeriodo(
+            sufijo,
+            comisiones: true,
+            finales: true,
+            fechaInicio: DateOnly.FromDateTime(DateTime.Today));
+        db.Periodos.Add(periodo);
+        await db.SaveChangesAsync();
+
+        var comision = await NuevaComisionAsync(db, sufijo, periodo.IdPeriodo);
+        var (idPersona, idInscripcionCarrera) = await NuevaInscripcionAsync(db, sufijo);
+        var inscripcion = await NuevaCursadaAsync(db, idInscripcionCarrera, comision.IdComision);
+
+        var ex = await Assert.ThrowsAsync<VentanaInscripcionCerradaException>(
+            () => DarDeBajaCursadaAsync(db, inscripcion.IdInscripcionComision, idPersona));
+
+        Assert.Contains("venció", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Baja_de_cursada_se_rechaza_despues_del_inicio()
+    {
+        await using var db = _fixture.CreateContext();
+        var sufijo = Guid.NewGuid().ToString("N")[..8];
+
+        var periodo = NuevaPeriodo(
+            sufijo,
+            comisiones: true,
+            finales: true,
+            fechaInicio: DateOnly.FromDateTime(DateTime.Today).AddDays(-1));
+        db.Periodos.Add(periodo);
+        await db.SaveChangesAsync();
+
+        var comision = await NuevaComisionAsync(db, sufijo, periodo.IdPeriodo);
+        var (idPersona, idInscripcionCarrera) = await NuevaInscripcionAsync(db, sufijo);
+        var inscripcion = await NuevaCursadaAsync(db, idInscripcionCarrera, comision.IdComision);
+
+        var ex = await Assert.ThrowsAsync<VentanaInscripcionCerradaException>(
+            () => DarDeBajaCursadaAsync(db, inscripcion.IdInscripcionComision, idPersona));
+
+        Assert.Contains("venció", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     // ---------- Mesas de examen ----------
 
     [Fact]
@@ -118,6 +166,58 @@ public sealed class BajaInscripcionReglasTests
     }
 
     [Fact]
+    public async Task Baja_de_mesa_se_rechaza_el_dia_del_examen()
+    {
+        await using var db = _fixture.CreateContext();
+        var sufijo = Guid.NewGuid().ToString("N")[..8];
+
+        var periodo = NuevaPeriodo(sufijo, comisiones: true, finales: true);
+        db.Periodos.Add(periodo);
+        await db.SaveChangesAsync();
+
+        var materia = await NuevaMateriaAsync(db, sufijo);
+        var (idPersona, idInscripcionCarrera) = await NuevaInscripcionAsync(db, sufijo);
+
+        var inscripcion = await NuevaInscripcionExamenAsync(
+            db,
+            idInscripcionCarrera,
+            materia.IdMateria,
+            periodo.IdPeriodo,
+            fechaExamen: DateTime.Today.AddHours(9));
+
+        var ex = await Assert.ThrowsAsync<VentanaInscripcionCerradaException>(
+            () => DarDeBajaExamenAsync(db, inscripcion.IdInscripcionExamen, idPersona));
+
+        Assert.Contains("venció", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Baja_de_mesa_se_rechaza_despues_del_examen()
+    {
+        await using var db = _fixture.CreateContext();
+        var sufijo = Guid.NewGuid().ToString("N")[..8];
+
+        var periodo = NuevaPeriodo(sufijo, comisiones: true, finales: true);
+        db.Periodos.Add(periodo);
+        await db.SaveChangesAsync();
+
+        var materia = await NuevaMateriaAsync(db, sufijo);
+        var (idPersona, idInscripcionCarrera) = await NuevaInscripcionAsync(db, sufijo);
+
+        var inscripcion = await NuevaInscripcionExamenAsync(
+            db,
+            idInscripcionCarrera,
+            materia.IdMateria,
+            periodo.IdPeriodo,
+            fechaExamen: DateTime.Today.AddDays(-1).AddHours(9));
+
+        var ex = await Assert.ThrowsAsync<VentanaInscripcionCerradaException>(
+            () => DarDeBajaExamenAsync(db, inscripcion.IdInscripcionExamen, idPersona));
+
+        Assert.Contains("venció", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task Baja_de_mesa_se_rechaza_si_ya_fue_rendida()
     {
         await using var db = _fixture.CreateContext();
@@ -147,15 +247,17 @@ public sealed class BajaInscripcionReglasTests
     private static short AnioUnico(string sufijo)
         => (short)(1000 + int.Parse(sufijo[..3], System.Globalization.NumberStyles.HexNumber));
 
-    private Periodo NuevaPeriodo(string sufijo, bool comisiones, bool finales)
+    private Periodo NuevaPeriodo(
+        string sufijo, bool comisiones, bool finales, DateOnly? fechaInicio = null)
     {
         var anio = AnioUnico(sufijo);
+        var inicio = fechaInicio ?? DateOnly.FromDateTime(DateTime.Today).AddDays(10);
         return new Periodo
         {
             Anio = anio,
             Tipo = TipoPeriodo.Anual,
-            FechaInicio = new DateOnly(anio, 1, 1),
-            FechaFin = new DateOnly(anio, 12, 31),
+            FechaInicio = inicio,
+            FechaFin = inicio.AddMonths(6),
             InscripcionComisionesAbierta = comisiones,
             InscripcionFinalesAbierta = finales,
             Activo = true,
@@ -249,13 +351,17 @@ public sealed class BajaInscripcionReglasTests
     }
 
     private static async Task<InscripcionExamen> NuevaInscripcionExamenAsync(
-        GestionAcademicaDbContext db, int idInscripcionCarrera, int idMateria, int idPeriodo)
+        GestionAcademicaDbContext db,
+        int idInscripcionCarrera,
+        int idMateria,
+        int idPeriodo,
+        DateTime? fechaExamen = null)
     {
         var examen = new Examen
         {
             IdMateria = idMateria,
             IdPeriodo = idPeriodo,
-            Fecha = new DateTime(2030, 7, 1, 9, 0, 0, DateTimeKind.Unspecified),
+            Fecha = fechaExamen ?? DateTime.Today.AddDays(10).AddHours(9),
             Activo = true,
         };
         db.Examenes.Add(examen);

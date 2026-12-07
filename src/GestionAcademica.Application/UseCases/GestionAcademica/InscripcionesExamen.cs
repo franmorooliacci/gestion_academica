@@ -132,6 +132,14 @@ public sealed class CreateInscripcionExamenCommandHandler
         if (examen.IdPeriodo.HasValue && !examen.Periodo!.InscripcionFinalesAbierta)
             throw new VentanaInscripcionCerradaException("la inscripción a finales del período está cerrada.");
 
+        // El alta vence el mismo día en que se rinde la mesa.
+        if (!VentanaInscripcionService.EstaAntesDelInicio(
+                examen.Fecha, DateOnly.FromDateTime(DateTime.Today)))
+        {
+            throw new VentanaInscripcionCerradaException(
+                $"el plazo para anotarse venció el día del examen ({examen.Fecha:dd/MM/yyyy}).");
+        }
+
         // No duplicar inscripción a la misma mesa.
         var duplicada = await _db.InscripcionesExamen.AnyAsync(
             i => i.IdInscripcionCarrera == req.IdInscripcionCarrera && i.IdExamen == req.IdExamen, ct);
@@ -207,6 +215,14 @@ public sealed class BajaInscripcionExamenCommandHandler : IRequestHandler<BajaIn
         // Solo mientras la inscripción a finales del período está abierta.
         if (inscripcion.Examen.IdPeriodo.HasValue && !inscripcion.Examen.Periodo!.InscripcionFinalesAbierta)
             throw new VentanaInscripcionCerradaException("la inscripción a finales del período está cerrada.");
+
+        // La baja vence el mismo día en que se rinde la mesa.
+        if (!VentanaInscripcionService.EstaAntesDelInicio(
+                inscripcion.Examen.Fecha, DateOnly.FromDateTime(DateTime.Today)))
+        {
+            throw new VentanaInscripcionCerradaException(
+                $"el plazo para darse de baja venció el día del examen ({inscripcion.Examen.Fecha:dd/MM/yyyy}).");
+        }
 
         // Una mesa ya rendida (acta cerrada) no admite bajas.
         if (inscripcion.Estado != EstadoInscripcionExamen.Inscripto)

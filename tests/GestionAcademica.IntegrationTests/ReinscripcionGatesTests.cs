@@ -134,6 +134,34 @@ public sealed class ReinscripcionGatesTests
         Assert.Equal(EstadoInscripcionExamen.Inscripto, dto.Estado);
     }
 
+    [Fact]
+    public async Task Rechaza_el_examen_el_dia_de_la_mesa()
+    {
+        await using var db = _fixture.CreateContext();
+        var inscripcion = await NuevaInscripcionAsync(db, AnioAcademico);
+        await RegularizarMateriaAsync(db, inscripcion);
+        var examen = await NuevoExamenAsync(db, DateTime.Today.AddHours(9));
+
+        var ex = await Assert.ThrowsAsync<VentanaInscripcionCerradaException>(
+            () => InscribirEnExamenAsync(db, inscripcion, examen));
+
+        Assert.Contains("venció", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Rechaza_el_examen_despues_de_la_mesa()
+    {
+        await using var db = _fixture.CreateContext();
+        var inscripcion = await NuevaInscripcionAsync(db, AnioAcademico);
+        await RegularizarMateriaAsync(db, inscripcion);
+        var examen = await NuevoExamenAsync(db, DateTime.Today.AddDays(-1).AddHours(9));
+
+        var ex = await Assert.ThrowsAsync<VentanaInscripcionCerradaException>(
+            () => InscribirEnExamenAsync(db, inscripcion, examen));
+
+        Assert.Contains("venció", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     // ---------- Reinscripción ----------
 
     [Fact]
@@ -227,13 +255,14 @@ public sealed class ReinscripcionGatesTests
         return comision;
     }
 
-    private async Task<Examen> NuevoExamenAsync(GestionAcademicaDbContext db)
+    private async Task<Examen> NuevoExamenAsync(
+        GestionAcademicaDbContext db, DateTime? fecha = null)
     {
         var examen = new Examen
         {
             IdMateria = _fixture.IdMateria,
             IdPeriodo = _fixture.IdPeriodo,
-            Fecha = new DateTime(2030, 6, 1, 9, 0, 0, DateTimeKind.Unspecified),
+            Fecha = fecha ?? DateTime.Today.AddDays(10).AddHours(9),
             Aula = "A1",
         };
         db.Examenes.Add(examen);

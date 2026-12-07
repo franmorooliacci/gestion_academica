@@ -90,7 +90,75 @@ public sealed class InscripcionComisionReglasTests
         Assert.Contains("otra comisión", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task Rechaza_la_inscripcion_el_dia_de_inicio()
+    {
+        await using var db = _fixture.CreateContext();
+        var sufijo = Guid.NewGuid().ToString("N")[..8];
+        var anio = AnioUnico(sufijo);
+
+        var periodo = NuevoPeriodo(anio, DateOnly.FromDateTime(DateTime.Today));
+        db.Periodos.Add(periodo);
+        await db.SaveChangesAsync();
+
+        var materia = NuevaMateria(sufijo);
+        db.Materias.Add(materia);
+        await db.SaveChangesAsync();
+
+        var comision = NuevaComision(materia.IdMateria, $"C{sufijo[..6]}", periodo.IdPeriodo);
+        db.Comisiones.Add(comision);
+        await db.SaveChangesAsync();
+
+        var (idPersona, idInscripcionCarrera) = await NuevaInscripcionAsync(db, sufijo, anio);
+
+        var ex = await Assert.ThrowsAsync<VentanaInscripcionCerradaException>(
+            () => InscribirAsync(db, idInscripcionCarrera, comision.IdComision, idPersona));
+
+        Assert.Contains("venció", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Rechaza_la_inscripcion_despues_del_inicio()
+    {
+        await using var db = _fixture.CreateContext();
+        var sufijo = Guid.NewGuid().ToString("N")[..8];
+        var anio = AnioUnico(sufijo);
+
+        var periodo = NuevoPeriodo(anio, DateOnly.FromDateTime(DateTime.Today).AddDays(-1));
+        db.Periodos.Add(periodo);
+        await db.SaveChangesAsync();
+
+        var materia = NuevaMateria(sufijo);
+        db.Materias.Add(materia);
+        await db.SaveChangesAsync();
+
+        var comision = NuevaComision(materia.IdMateria, $"C{sufijo[..6]}", periodo.IdPeriodo);
+        db.Comisiones.Add(comision);
+        await db.SaveChangesAsync();
+
+        var (idPersona, idInscripcionCarrera) = await NuevaInscripcionAsync(db, sufijo, anio);
+
+        var ex = await Assert.ThrowsAsync<VentanaInscripcionCerradaException>(
+            () => InscribirAsync(db, idInscripcionCarrera, comision.IdComision, idPersona));
+
+        Assert.Contains("venció", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     // ---------- Helpers ----------
+
+    private static short AnioUnico(string sufijo)
+        => (short)(1000 + int.Parse(sufijo[..3], System.Globalization.NumberStyles.HexNumber));
+
+    private static Periodo NuevoPeriodo(short anio, DateOnly fechaInicio) => new()
+    {
+        Anio = anio,
+        Tipo = TipoPeriodo.Anual,
+        FechaInicio = fechaInicio,
+        FechaFin = fechaInicio.AddMonths(6),
+        InscripcionComisionesAbierta = true,
+        InscripcionFinalesAbierta = true,
+        Activo = true,
+    };
 
     private Materia NuevaMateria(string sufijo) => new()
     {
@@ -103,10 +171,10 @@ public sealed class InscripcionComisionReglasTests
         Activa = true,
     };
 
-    private Comision NuevaComision(int idMateria, string codigo) => new()
+    private Comision NuevaComision(int idMateria, string codigo, int? idPeriodo = null) => new()
     {
         IdMateria = idMateria,
-        IdPeriodo = _fixture.IdPeriodo,
+        IdPeriodo = idPeriodo ?? _fixture.IdPeriodo,
         Codigo = codigo,
         Turno = Turno.Noche,
         ModalidadDictado = ModalidadDictado.Presencial,
@@ -116,7 +184,7 @@ public sealed class InscripcionComisionReglasTests
     };
 
     private async Task<(int IdPersona, int IdInscripcionCarrera)> NuevaInscripcionAsync(
-        GestionAcademicaDbContext db, string sufijo)
+        GestionAcademicaDbContext db, string sufijo, short anioReinscripcion = 2030)
     {
         var persona = new Persona
         {
@@ -139,7 +207,7 @@ public sealed class InscripcionComisionReglasTests
             IdPersona = persona.IdPersona,
             IdCarrera = _fixture.IdCarrera,
             FechaInscripcion = DateTime.UtcNow,
-            AnioUltimaReinscripcion = 2030,
+            AnioUltimaReinscripcion = anioReinscripcion,
             Estado = EstadoInscripcionCarrera.Activa,
         };
         db.InscripcionesCarrera.Add(inscripcion);
