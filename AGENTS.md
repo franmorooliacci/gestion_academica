@@ -75,7 +75,7 @@ Guía para agentes de IA y desarrolladores que trabajen en este repositorio.
 
 ## Comandos
 - `dotnet build GestionAcademica.slnx`
-- `dotnet test GestionAcademica.slnx` (67 unitarios + 27 de integración; los de integración requieren MySQL local y usan la base `gestion_academica_test`)
+- `dotnet test GestionAcademica.slnx` (80 unitarios + 50 de integración; los de integración requieren MySQL local y usan la base `gestion_academica_test`)
 - `dotnet test tests/GestionAcademica.UnitTests`
 - `dotnet test tests/GestionAcademica.IntegrationTests` (conexión: `GESTIONACADEMICA_TEST_CONNECTION` o `appsettings.Development.json`)
 - Levantar primero la API: `dotnet run --project src/GestionAcademica.Api --launch-profile http`
