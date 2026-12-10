@@ -393,6 +393,12 @@ dotnet test tests/GestionAcademica.IntegrationTests
 # Ejecutar API (perfil http -> http://localhost:5125, Swagger en /swagger)
 dotnet run --project src/GestionAcademica.Api --launch-profile http
 
+# Ejecutar escritorio (rol administrativo; requiere la API corriendo)
+dotnet run --project src/GestionAcademica.Desktop
+
+# Ejecutar web (alumnos/profesores; requiere la API corriendo -> http://localhost:5180)
+dotnet run --project src/GestionAcademica.Web --launch-profile http
+
 # Re-aplicar schema (desde cmd)
 "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" --user=root --password=1234 --default-character-set=utf8mb4 gestion_academica < database\schema.sql
 
