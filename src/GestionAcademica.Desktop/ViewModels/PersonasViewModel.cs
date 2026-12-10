@@ -36,11 +36,17 @@ public partial class PersonasViewModel : PageViewModelBase
 
     public ObservableCollection<RolOpcion> RolesDisponibles { get; } = [];
 
+    /// <summary>Opciones del filtro por rol: "Todos los roles" + cada rol disponible.</summary>
+    public ObservableCollection<OpcionSeleccion<RolDto?>> RolesFiltro { get; } = [];
+
     [ObservableProperty]
     private string _searchText = string.Empty;
 
     [ObservableProperty]
     private bool _soloActivos = true;
+
+    [ObservableProperty]
+    private OpcionSeleccion<RolDto?>? _rolFiltro;
 
     [ObservableProperty]
     private PersonaDto? _selectedPersona;
@@ -63,6 +69,12 @@ public partial class PersonasViewModel : PageViewModelBase
     partial void OnSearchTextChanged(string value) => _ = SearchDebouncedAsync();
 
     partial void OnSoloActivosChanged(bool value)
+    {
+        ResetPage();
+        Rebuild();
+    }
+
+    partial void OnRolFiltroChanged(OpcionSeleccion<RolDto?>? value)
     {
         ResetPage();
         Rebuild();
@@ -165,12 +177,24 @@ public partial class PersonasViewModel : PageViewModelBase
         RolesDisponibles.Clear();
         foreach (var rol in roles)
             RolesDisponibles.Add(new RolOpcion(rol, false));
+
+        RolesFiltro.Clear();
+        RolesFiltro.Add(new OpcionSeleccion<RolDto?>(null, "Todos los roles"));
+        foreach (var rol in roles.OrderBy(rol => rol.Nombre))
+            RolesFiltro.Add(new OpcionSeleccion<RolDto?>(rol, rol.Nombre));
+
+        RolFiltro = RolesFiltro[0];
     }, ct, "No se pudieron cargar los roles. Revisá la conexión con la API.");
 
     protected override void Rebuild()
     {
         var selectedId = SelectedPersona?.Id;
-        var visibles = (SoloActivos ? _todas.Where(persona => persona.Activo) : _todas).ToList();
+        var idRol = RolFiltro?.Valor?.Id;
+
+        var visibles = _todas
+            .Where(persona => SoloActivos is false || persona.Activo)
+            .Where(persona => idRol is null || persona.Roles.Any(rol => rol.Id == idRol.Value))
+            .ToList();
 
         Paginar(visibles, Personas);
 

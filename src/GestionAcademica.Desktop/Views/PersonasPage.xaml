@@ -40,26 +40,21 @@
 
     <!--  ===================== Barra de herramientas =====================  -->
     <Border Grid.Row="1" Style="{StaticResource GA.Toolbar}" Margin="{StaticResource GA.Gap.Top20}">
-      <Grid>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-
-        <ui:TextBox x:Name="SearchBox" Grid.Column="0" Width="{StaticResource GA.Size.SearchWidth}" Height="{StaticResource GA.Size.Control}" PlaceholderText="Buscar por nombre, apellido o DNI" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}">
+      <WrapPanel>
+        <ui:TextBox x:Name="SearchBox" Width="{StaticResource GA.Size.SearchWidth}" Height="{StaticResource GA.Size.Control}" PlaceholderText="Buscar por nombre, apellido o DNI" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Margin="{StaticResource GA.Gap.FilterItem}">
           <ui:TextBox.Icon>
             <ui:SymbolIcon Symbol="Search24" />
           </ui:TextBox.Icon>
         </ui:TextBox>
 
-        <CheckBox Grid.Column="1" Content="Solo activas" IsChecked="{Binding SoloActivos}" VerticalAlignment="Center" Margin="{StaticResource GA.Gap.Left16}" />
+        <ComboBox Width="{StaticResource GA.Size.FilterWidth}" Height="{StaticResource GA.Size.Control}" ItemsSource="{Binding RolesFiltro}" SelectedItem="{Binding RolFiltro}" DisplayMemberPath="Texto" ToolTip="Filtrar por rol" AutomationProperties.Name="Filtrar por rol" Margin="{StaticResource GA.Gap.FilterItem}" />
 
-        <ui:Button Grid.Column="2" Appearance="Secondary" Command="{Binding RefrescarCommand}" ToolTip="Actualizar (F5)" AutomationProperties.Name="Actualizar" Height="{StaticResource GA.Size.Control}" Margin="{StaticResource GA.Gap.Left16}">
+        <CheckBox Content="Solo activas" IsChecked="{Binding SoloActivos}" VerticalAlignment="Center" Margin="{StaticResource GA.Gap.FilterItem}" />
+
+        <ui:Button Appearance="Secondary" Command="{Binding RefrescarCommand}" ToolTip="Actualizar (F5)" AutomationProperties.Name="Actualizar" Height="{StaticResource GA.Size.Control}" Margin="{StaticResource GA.Gap.FilterItem}">
           <ui:SymbolIcon Symbol="ArrowClockwise24" />
         </ui:Button>
-      </Grid>
+      </WrapPanel>
     </Border>
 
     <!--  ===================== Errores =====================  -->
