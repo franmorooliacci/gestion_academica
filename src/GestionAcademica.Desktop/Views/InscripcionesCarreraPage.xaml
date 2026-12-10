@@ -77,7 +77,7 @@
           <ui:DataGrid x:Name="DataGridInscripcionesCarrera"
                        ItemsSource="{Binding Inscripciones}"
                        SelectedItem="{Binding SelectedInscripcion}"
-                       CanUserReorderColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                       AutoGenerateColumns="False" CanUserReorderColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                        HorizontalGridLinesBrush="{DynamicResource GA.Brush.Stroke}"
                        SelectionMode="Single" SelectionUnit="FullRow"
                        RowHeight="{StaticResource GA.Size.Row}"
