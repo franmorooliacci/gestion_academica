@@ -224,6 +224,12 @@ public sealed class GetPersonaPerfilQueryHandler
             .Select(GetInscripcionesComisionQueryHandler.ToDto)
             .ToList();
 
+        var materiasRegularizadas = cursadas
+            .Where(EstadoAcademicoService.EstaRegularizada)
+            .Select(c => c.Comision?.Materia?.IdMateria ?? 0)
+            .Where(id => id != 0)
+            .ToHashSet();
+
         var notasDto = notas
             .Select(n => new NotaFinalDto(
                 n.IdInscripcionExamen,
@@ -234,20 +240,16 @@ public sealed class GetPersonaPerfilQueryHandler
                 n.Examen?.Materia?.Carrera?.Nombre ?? string.Empty,
                 n.Examen?.Fecha ?? default,
                 n.Estado,
-                n.Nota))
+                n.Nota,
+                materiasRegularizadas.Contains(n.Examen?.Materia?.IdMateria ?? 0)
+                    ? CondicionCursada.Regular
+                    : CondicionCursada.Libre))
             .ToList();
 
         // El resumen se calcula acá, con las mismas reglas de dominio que usa el resto
         // del sistema, para no duplicar lógica académica en el cliente de escritorio.
         var inscripcionesActivas = persona.InscripcionesCarrera
             .Count(ic => ic.Estado == EstadoInscripcionCarrera.Activa);
-
-        var materiasRegularizadas = cursadas
-            .Where(EstadoAcademicoService.EstaRegularizada)
-            .Select(c => c.Comision?.Materia?.IdMateria ?? 0)
-            .Where(id => id != 0)
-            .Distinct()
-            .Count();
 
         var finalesAprobados = notas
             .Where(n => n.Nota is >= EstadoAcademicoService.NotaAprobatoria)
@@ -265,7 +267,7 @@ public sealed class GetPersonaPerfilQueryHandler
 
         var resumen = new PersonaPerfilResumenDto(
             inscripcionesActivas,
-            materiasRegularizadas,
+            materiasRegularizadas.Count,
             materiasAprobadas,
             finalesAprobados.Count,
             promedioAprobadas,

@@ -66,10 +66,13 @@ public sealed class GetInscripcionesExamenQueryHandler : IRequestHandler<GetInsc
             .OrderBy(i => i.InscripcionCarrera.Persona.Apellido).ThenBy(i => i.InscripcionCarrera.Persona.Nombre)
             .ToListAsync(ct);
 
-        return items.Select(ToDto).ToList();
+        var regularizadas = await CondicionExamenResolver.RegularizadasAsync(_db, items, ct);
+        return items
+            .Select(i => ToDto(i, CondicionExamenResolver.Resolver(i, regularizadas)))
+            .ToList();
     }
 
-    internal static InscripcionExamenDto ToDto(InscripcionExamen i) => new(
+    internal static InscripcionExamenDto ToDto(InscripcionExamen i, CondicionCursada condicion) => new(
         i.IdInscripcionExamen,
         i.IdInscripcionCarrera,
         i.InscripcionCarrera?.Persona is null ? string.Empty : i.InscripcionCarrera.Persona.NombreCompleto,
@@ -77,7 +80,41 @@ public sealed class GetInscripcionesExamenQueryHandler : IRequestHandler<GetInsc
         i.Estado,
         i.Nota,
         i.FechaInscripcion,
-        i.InscripcionCarrera?.Persona?.Dni ?? string.Empty);
+        i.InscripcionCarrera?.Persona?.Dni ?? string.Empty,
+        condicion);
+}
+
+/// <summary>
+/// Resuelve la condición (regular o libre) con la que el alumno rinde una materia.
+/// Es regular solo si tiene la cursada regularizada; sin cursada, libre o sin condición
+/// cargada rinde como libre. Se deriva de las cursadas actuales (ignorando soft delete),
+/// sin persistir la condición en la inscripción al examen.
+/// </summary>
+internal static class CondicionExamenResolver
+{
+    public static async Task<HashSet<(int IdInscripcionCarrera, int IdMateria)>> RegularizadasAsync(
+        IApplicationDbContext db, IEnumerable<InscripcionExamen> inscripciones, CancellationToken ct)
+    {
+        var ids = inscripciones.Select(i => i.IdInscripcionCarrera).Distinct().ToList();
+        if (ids.Count == 0)
+            return [];
+
+        var filas = await db.InscripcionesComision.AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(i => ids.Contains(i.IdInscripcionCarrera))
+            .Where(EstadoAcademicoService.Regularizada)
+            .Select(i => new { i.IdInscripcionCarrera, i.Comision.IdMateria })
+            .ToListAsync(ct);
+
+        return filas.Select(f => (f.IdInscripcionCarrera, f.IdMateria)).ToHashSet();
+    }
+
+    public static CondicionCursada Resolver(
+        InscripcionExamen inscripcion,
+        IReadOnlySet<(int IdInscripcionCarrera, int IdMateria)> regularizadas)
+        => regularizadas.Contains((inscripcion.IdInscripcionCarrera, inscripcion.Examen.IdMateria))
+            ? CondicionCursada.Regular
+            : CondicionCursada.Libre;
 }
 
 public sealed record CreateInscripcionExamenCommand(CrearInscripcionExamenRequest Request, Solicitante Solicitante)
@@ -146,10 +183,18 @@ public sealed class CreateInscripcionExamenCommandHandler
         if (duplicada)
             throw new ReglaDeNegocioException("El alumno ya está inscripto en esta mesa de examen.");
 
-        // Para rendir final la materia debe estar regularizada (cursada aprobada) o ya aprobada.
-        var habilitado = await EstaHabilitadoAsync(req.IdInscripcionCarrera, examen.IdMateria, ct);
-        if (!habilitado)
-            throw new ReglaDeNegocioException("El alumno no tiene la materia regularizada ni aprobada.");
+        // No se puede rendir una materia ya aprobada.
+        var materiaAprobada = await _db.InscripcionesExamen.AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(i => i.IdInscripcionCarrera == req.IdInscripcionCarrera
+                        && i.Examen.IdMateria == examen.IdMateria)
+            .Where(EstadoAcademicoService.FinalAprobado)
+            .AnyAsync(ct);
+        if (materiaAprobada)
+            throw new ReglaDeNegocioException($"Ya tenés aprobada {examen.Materia.Nombre}.");
+
+        // Se puede rendir libre: solo se exigen aprobadas las materias correlativas.
+        await ValidarCorrelatividadesAsync(req.IdInscripcionCarrera, examen.IdMateria, ct);
 
         var inscripcion = new InscripcionExamen
         {
@@ -164,32 +209,38 @@ public sealed class CreateInscripcionExamenCommandHandler
 
         inscripcion.Examen = examen;
         inscripcion.InscripcionCarrera = inscripcionCarrera;
-        return GetInscripcionesExamenQueryHandler.ToDto(inscripcion);
+        var regularizadas = await CondicionExamenResolver.RegularizadasAsync(_db, [inscripcion], ct);
+        return GetInscripcionesExamenQueryHandler.ToDto(
+            inscripcion, CondicionExamenResolver.Resolver(inscripcion, regularizadas));
     }
 
-    private async Task<bool> EstaHabilitadoAsync(int idInscripcionCarrera, int idMateria, CancellationToken ct)
+    private async Task ValidarCorrelatividadesAsync(int idInscripcionCarrera, int idMateria, CancellationToken ct)
     {
-        // Ya aprobó la materia con un final anterior.
-        var aprobada = await _db.InscripcionesExamen.AsNoTracking()
+        // Ignora el soft delete para conservar el nombre de la materia requisito en el
+        // mensaje de error aunque ya esté desactivada.
+        var requisitos = await _db.Correlatividades.AsNoTracking()
             .IgnoreQueryFilters()
-            .Where(i => i.IdInscripcionCarrera == idInscripcionCarrera
-                        && i.Examen.IdMateria == idMateria)
+            .Include(c => c.MateriaRequisito)
+            .Where(c => c.IdMateria == idMateria)
+            .ToListAsync(ct);
+
+        if (requisitos.Count == 0)
+            return;
+
+        var aprobadas = await _db.InscripcionesExamen.AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(ie => ie.IdInscripcionCarrera == idInscripcionCarrera)
             .Where(EstadoAcademicoService.FinalAprobado)
-            .AnyAsync(ct);
-        if (aprobada)
-            return true;
+            .Select(ie => ie.Examen.IdMateria)
+            .ToHashSetAsync(ct);
 
-        // Cursada regularizada: existe una inscripción a comisión vigente en condición 'regular'.
-        // Se ignoran los filtros de soft delete: una comisión desactivada no borra la
-        // regularización ya obtenida por el alumno.
-        var regularizada = await _db.InscripcionesComision.AsNoTracking()
-            .IgnoreQueryFilters()
-            .Where(i => i.IdInscripcionCarrera == idInscripcionCarrera
-                        && i.Comision.IdMateria == idMateria)
-            .Where(EstadoAcademicoService.Regularizada)
-            .AnyAsync(ct);
-
-        return regularizada;
+        var incumplidas = CorrelatividadService.RequisitosIncumplidos(requisitos, aprobadas);
+        if (incumplidas.Count > 0)
+        {
+            var primera = incumplidas[0];
+            var nombre = primera.MateriaRequisito?.Nombre ?? primera.IdMateriaRequisito.ToString();
+            throw new CorrelativaIncumplidaException(nombre);
+        }
     }
 }
 
@@ -303,10 +354,12 @@ public sealed class CerrarActaExamenCommandHandler : IRequestHandler<CerrarActaE
         await _db.SaveChangesAsync(ct);
 
         // Devuelve el acta procesada (con las navegaciones ya cargadas), ordenada por alumno.
+        var regularizadas = await CondicionExamenResolver.RegularizadasAsync(_db, inscripciones, ct);
         return inscripciones
             .OrderBy(i => i.InscripcionCarrera.Persona.Apellido)
             .ThenBy(i => i.InscripcionCarrera.Persona.Nombre)
-            .Select(GetInscripcionesExamenQueryHandler.ToDto)
+            .Select(i => GetInscripcionesExamenQueryHandler.ToDto(
+                i, CondicionExamenResolver.Resolver(i, regularizadas)))
             .ToList();
     }
 }

@@ -78,4 +78,5 @@ public sealed record NotaFinalDto(
     string CarreraNombre,
     DateTime FechaExamen,
     EstadoInscripcionExamen Estado,
-    decimal? Nota);
+    decimal? Nota,
+    CondicionCursada Condicion);

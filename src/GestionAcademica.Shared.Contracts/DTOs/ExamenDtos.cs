@@ -37,7 +37,8 @@ public sealed record InscripcionExamenDto(
     EstadoInscripcionExamen Estado,
     decimal? Nota,
     DateTime FechaInscripcion,
-    string PersonaDni);
+    string PersonaDni,
+    CondicionCursada Condicion);
 
 public sealed record CrearInscripcionExamenRequest(int IdInscripcionCarrera, int IdExamen);
 
