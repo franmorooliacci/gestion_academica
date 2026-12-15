@@ -133,9 +133,14 @@ else
       {
         <div class="ga-grid-wrap ga-section">
           <FluentDataGrid Items="@_acta.AsQueryable()"
-                          GridTemplateColumns="2fr 0.9fr 1.2fr 1fr 1fr">
+                          GridTemplateColumns="2fr 0.9fr 0.9fr 1.2fr 1fr 1fr">
             <PropertyColumn Title="Alumno" Property="@(x => x.Inscripcion.PersonaNombre)" />
             <PropertyColumn Title="DNI" Property="@(x => x.Inscripcion.PersonaDni)" />
+            <TemplateColumn Title="Condición">
+              <span class="@UiFormat.BadgeClass(context.Inscripcion.Condicion)">
+                @EnumTextos.De(context.Inscripcion.Condicion)
+              </span>
+            </TemplateColumn>
             <TemplateColumn Title="Estado">
               <select @bind="context.Estado" @bind:after="() => AjustarEstado(context)"
                       aria-label="Estado del alumno">

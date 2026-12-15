@@ -161,12 +161,15 @@ else
           else
           {
             <FluentDataGrid Items="@_pagerMis.Of(FiltradasMis).AsQueryable()"
-                            GridTemplateColumns="1.6fr 1.2fr 1.1fr 1fr 0.7fr minmax(140px, 1fr)">
+                            GridTemplateColumns="1.6fr 1.2fr 1.1fr 1fr 0.9fr 0.7fr minmax(140px, 1fr)">
               <PropertyColumn Title="Materia" Property="@(x => x.MateriaNombre)" />
               <PropertyColumn Title="Carrera" Property="@(x => x.CarreraNombre)" />
               <PropertyColumn Title="Fecha" Property="@(x => UiFormat.Fecha(x.FechaExamen))" />
               <TemplateColumn Title="Estado">
                 <span class="@UiFormat.BadgeClass(context.Estado)">@EnumTextos.De(context.Estado)</span>
+              </TemplateColumn>
+              <TemplateColumn Title="Condición">
+                <span class="@UiFormat.BadgeClass(context.Condicion)">@EnumTextos.De(context.Condicion)</span>
               </TemplateColumn>
               <TemplateColumn Title="Nota">
                 @UiFormat.Nota(context.Nota)
@@ -412,7 +415,8 @@ else
 
     /// <summary>
     /// Solo se listan mesas que el alumno puede inscribir hoy: ventana abierta,
-    /// carrera activa, reinscripto para el año de la mesa, materia regularizada
+    /// carrera activa, reinscripto para el año de la mesa, correlativas aprobadas
+    /// (regular, cursando o habilitada; se puede rendir libre), materia no aprobada
     /// y sin inscripción previa a esa misma mesa. Las materias bloqueadas no se
     /// muestran; su motivo se consulta en "Carrera".
     /// </summary>
@@ -434,7 +438,7 @@ else
             return false;
 
         if (!_estadoPorMateria.TryGetValue(examen.IdMateria, out var estado)
-            || estado != EstadoMateria.Regular)
+            || estado is EstadoMateria.NoHabilitada or EstadoMateria.Aprobada)
             return false;
 
         return !_misExamenes.Any(n => n.IdExamen == examen.Id);
@@ -461,12 +465,13 @@ else
 
         try
         {
-            await ExamenesApi.InscribirAsync(
+            var dto = await ExamenesApi.InscribirAsync(
                 examen.Id,
                 new CrearInscripcionExamenRequest(inscripcionCarrera.Id, examen.Id),
                 _cts.Token);
 
-            _ok = $"Quedaste inscripto en la mesa de {examen.MateriaNombre}.";
+            _ok = $"Quedaste inscripto en la mesa de {examen.MateriaNombre} " +
+                  $"en condición {EnumTextos.De(dto.Condicion).ToLowerInvariant()}.";
             await CargarAsync();
             IrAMisExamenes();
         }
