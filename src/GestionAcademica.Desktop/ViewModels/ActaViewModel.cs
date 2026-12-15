@@ -17,6 +17,8 @@ public sealed record ActaRow(InscripcionExamenDto Inscripcion)
 
     public string EstadoTexto => EnumTextos.EstadoInscripcionExamen(Estado);
 
+    public string CondicionTexto => EnumTextos.CondicionCursada(Inscripcion.Condicion);
+
     public bool EsPresente => Estado == EstadoInscripcionExamen.Presente;
 
     public bool EsAusente => Estado == EstadoInscripcionExamen.Ausente;
