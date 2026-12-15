@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="1310" viewBox="0 0 1300 1310">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#4a5568"/>
+    </marker>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000000" flood-opacity="0.10"/>
+    </filter>
+  </defs>
+
+  <rect width="1300" height="1310" fill="#ffffff"/>
+
+  <!-- Inicio -->
+  <rect x="70" y="25" width="720" height="64" rx="32" fill="#EAF3FB" stroke="#0067C0" stroke-width="2" filter="url(#shadow)"/>
+  <text x="430" y="65" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="bold" fill="#0B3B66">Alumno elige comisión y hace clic en Inscribirme</text>
+  <line x1="430" y1="89" x2="430" y2="116" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- D1 -->
+  <polygon points="430,120 645,175 430,230 215,175" fill="#ffffff" stroke="#0067C0" stroke-width="2" filter="url(#shadow)"/>
+  <text x="430" y="181" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="20" font-weight="bold" fill="#1a202c">¿Expediente activo?</text>
+  <line x1="430" y1="230" x2="430" y2="276" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="445" y="260" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="bold" fill="#0F7B0F">Sí</text>
+  <line x1="645" y1="175" x2="746" y2="175" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="665" y="164" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="bold" fill="#C42B1C">No</text>
+  <rect x="760" y="140" width="490" height="70" rx="10" fill="#FDECEA" stroke="#C42B1C" stroke-width="2" filter="url(#shadow)"/>
+  <text x="778" y="181" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#8E1B10">Error 400 · Expediente inactivo</text>
+
+  <!-- D2 -->
+  <polygon points="430,280 645,335 430,390 215,335" fill="#ffffff" stroke="#0067C0" stroke-width="2" filter="url(#shadow)"/>
+  <text x="430" y="330" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#1a202c">¿Reinscripto para el año</text>
+  <text x="430" y="353" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#1a202c">del período?</text>
+  <line x1="430" y1="390" x2="430" y2="436" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="445" y="420" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="bold" fill="#0F7B0F">Sí</text>
+  <line x1="645" y1="335" x2="746" y2="335" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="665" y="324" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="bold" fill="#C42B1C">No</text>
+  <rect x="760" y="300" width="490" height="70" rx="10" fill="#FDECEA" stroke="#C42B1C" stroke-width="2" filter="url(#shadow)"/>
+  <text x="778" y="328" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#8E1B10">Error 400 · Falta reinscripción</text>
+  <text x="778" y="352" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#5A120A">No está reinscripto para ese año</text>
+
+  <!-- D3 -->
+  <polygon points="430,440 645,495 430,550 215,495" fill="#ffffff" stroke="#0067C0" stroke-width="2" filter="url(#shadow)"/>
+  <text x="430" y="490" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#1a202c">¿Ventana de cursadas abierta</text>
+  <text x="430" y="513" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#1a202c">y fecha anterior al inicio?</text>
+  <line x1="430" y1="550" x2="430" y2="596" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="445" y="580" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="bold" fill="#0F7B0F">Sí</text>
+  <line x1="645" y1="495" x2="746" y2="495" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="665" y="484" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="bold" fill="#C42B1C">No</text>
+  <rect x="760" y="460" width="490" height="70" rx="10" fill="#FDECEA" stroke="#C42B1C" stroke-width="2" filter="url(#shadow)"/>
+  <text x="778" y="488" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#8E1B10">Error 409 · Ventana cerrada</text>
+  <text x="778" y="512" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#5A120A">Vence al iniciar el cursado</text>
+
+  <!-- D4 -->
+  <polygon points="430,600 645,655 430,710 215,655" fill="#ffffff" stroke="#0067C0" stroke-width="2" filter="url(#shadow)"/>
+  <text x="430" y="647" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="18.5" font-weight="bold" fill="#1a202c">¿Materia aprobada o ya cursa</text>
+  <text x="430" y="671" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="18.5" font-weight="bold" fill="#1a202c">otra comisión en el período?</text>
+  <line x1="430" y1="710" x2="430" y2="756" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="445" y="740" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="bold" fill="#0F7B0F">No</text>
+  <line x1="645" y1="655" x2="746" y2="655" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="665" y="644" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="bold" fill="#C42B1C">Sí</text>
+  <rect x="760" y="620" width="490" height="70" rx="10" fill="#FDECEA" stroke="#C42B1C" stroke-width="2" filter="url(#shadow)"/>
+  <text x="778" y="648" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#8E1B10">Error 400 · Materia ya aprobada</text>
+  <text x="778" y="672" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#5A120A">o ya cursa otra comisión del período</text>
+
+  <!-- D5 -->
+  <polygon points="430,760 645,815 430,870 215,815" fill="#ffffff" stroke="#0067C0" stroke-width="2" filter="url(#shadow)"/>
+  <text x="430" y="810" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#1a202c">¿Todas las correlatividades</text>
+  <text x="430" y="833" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#1a202c">cumplidas (nota ≥ 6)?</text>
+  <line x1="430" y1="870" x2="430" y2="921" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="445" y="900" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="bold" fill="#0F7B0F">Sí</text>
+  <line x1="645" y1="815" x2="746" y2="815" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="665" y="804" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="bold" fill="#C42B1C">No</text>
+  <rect x="760" y="780" width="490" height="70" rx="10" fill="#FDECEA" stroke="#C42B1C" stroke-width="2" filter="url(#shadow)"/>
+  <text x="778" y="808" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#8E1B10">Error 409 · Correlatividad incumplida</text>
+  <text x="778" y="832" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#5A120A">Informa la materia requisito pendiente</text>
+
+  <!-- Proceso transaccional -->
+  <rect x="140" y="925" width="580" height="76" rx="12" fill="#EEF6FD" stroke="#0067C0" stroke-width="2" filter="url(#shadow)"/>
+  <text x="430" y="957" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="bold" fill="#0B3B66">Transacción + bloqueo pesimista</text>
+  <text x="430" y="982" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="17" fill="#333333">SELECT ... FOR UPDATE sobre la fila de la comisión</text>
+  <line x1="430" y1="1001" x2="430" y2="1026" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- D6 cupo -->
+  <polygon points="430,1030 645,1085 430,1140 215,1085" fill="#ffffff" stroke="#0067C0" stroke-width="2" filter="url(#shadow)"/>
+  <text x="430" y="1080" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#1a202c">¿Cupo disponible o sin</text>
+  <text x="430" y="1103" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#1a202c">cupo máximo?</text>
+  <line x1="430" y1="1140" x2="430" y2="1196" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="445" y="1170" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="bold" fill="#0F7B0F">Sí</text>
+
+  <!-- Inscripto -->
+  <rect x="220" y="1200" width="420" height="70" rx="12" fill="#ECF8EF" stroke="#0F7B0F" stroke-width="2" filter="url(#shadow)"/>
+  <text x="430" y="1231" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="bold" fill="#0F5C20">Estado: inscripto</text>
+  <text x="430" y="1254" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#2F5D3A">ocupa un lugar en el cupo</text>
+
+  <!-- D6 -> D7 -->
+  <line x1="645" y1="1085" x2="761" y2="1085" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="670" y="1074" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="bold" fill="#C42B1C">No</text>
+
+  <!-- D7 lista de espera -->
+  <polygon points="940,1030 1115,1085 940,1140 765,1085" fill="#ffffff" stroke="#0067C0" stroke-width="2" filter="url(#shadow)"/>
+  <text x="940" y="1080" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#1a202c">¿Lista de espera</text>
+  <text x="940" y="1103" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#1a202c">con lugar?</text>
+
+  <!-- Rama desde D7 -->
+  <line x1="940" y1="1140" x2="940" y2="1163" stroke="#4a5568" stroke-width="2.5"/>
+  <line x1="795" y1="1163" x2="1112" y2="1163" stroke="#4a5568" stroke-width="2.5"/>
+  <line x1="795" y1="1163" x2="795" y2="1192" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="1112" y1="1163" x2="1112" y2="1192" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="807" y="1184" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="bold" fill="#0F7B0F">Sí</text>
+  <text x="1124" y="1184" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="bold" fill="#C42B1C">No</text>
+
+  <!-- En espera -->
+  <rect x="655" y="1198" width="280" height="76" rx="12" fill="#FFF4E0" stroke="#B26A00" stroke-width="2" filter="url(#shadow)"/>
+  <text x="795" y="1229" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="20" font-weight="bold" fill="#7A4700">Estado: en_espera</text>
+  <text x="795" y="1253" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#5A3600">primer lugar de la lista</text>
+
+  <!-- Error cupo/lista -->
+  <rect x="955" y="1198" width="315" height="76" rx="12" fill="#FDECEA" stroke="#C42B1C" stroke-width="2" filter="url(#shadow)"/>
+  <text x="1112" y="1227" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#8E1B10">Error 409</text>
+  <text x="1112" y="1252" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#5A120A">Cupo o lista de espera llenos</text>
+</svg>

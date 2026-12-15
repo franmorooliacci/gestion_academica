@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="810" viewBox="0 0 1200 810">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#4a5568"/>
+    </marker>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000000" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="810" fill="#ffffff"/>
+
+  <!-- Clientes -->
+  <rect x="45" y="28" width="510" height="98" rx="16" fill="#F0F7FF" stroke="#0067C0" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="45" y="28" width="9" height="98" rx="4" fill="#0067C0"/>
+  <text x="80" y="62" font-family="DejaVu Sans, sans-serif" font-size="25" font-weight="bold" fill="#0B3B66">Escritorio WPF (MVVM)</text>
+  <text x="80" y="88" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#333333">Rol administrativo · WPF-UI 4</text>
+  <text x="80" y="110" font-family="DejaVu Sans, sans-serif" font-size="15" fill="#555555">client = desktop</text>
+
+  <rect x="645" y="28" width="510" height="98" rx="16" fill="#F0F7FF" stroke="#0067C0" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="645" y="28" width="9" height="98" rx="4" fill="#0067C0"/>
+  <text x="680" y="62" font-family="DejaVu Sans, sans-serif" font-size="25" font-weight="bold" fill="#0B3B66">Portal Web Blazor WASM</text>
+  <text x="680" y="88" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#333333">Roles alumno / profesor · Fluent UI Blazor</text>
+  <text x="680" y="110" font-family="DejaVu Sans, sans-serif" font-size="15" fill="#555555">client = web</text>
+
+  <!-- Conexiones clientes -> API -->
+  <polyline points="300,126 300,158 900,158 900,126" fill="none" stroke="#4a5568" stroke-width="2.5"/>
+  <line x1="600" y1="158" x2="600" y2="196" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <rect x="440" y="128" width="320" height="27" rx="13.5" fill="#ffffff" stroke="#B8D4EA" stroke-width="1.5"/>
+  <text x="600" y="147" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="bold" fill="#0067C0">HTTP + JWT (Bearer) · API REST</text>
+
+  <!-- API -->
+  <rect x="250" y="200" width="700" height="96" rx="14" fill="#0067C0" stroke="#004C8F" stroke-width="2" filter="url(#shadow)"/>
+  <text x="600" y="242" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="25" font-weight="bold" fill="#ffffff">API REST · ASP.NET Core</text>
+  <text x="600" y="270" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#EAF3FB">Controllers · Policies por rol activo · Middleware ProblemDetails · Swagger</text>
+
+  <line x1="600" y1="296" x2="600" y2="336" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- Application -->
+  <rect x="250" y="340" width="700" height="88" rx="14" fill="#EEF6FD" stroke="#0067C0" stroke-width="2" filter="url(#shadow)"/>
+  <text x="600" y="376" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="bold" fill="#0B3B66">Application · MediatR (CQRS)</text>
+  <text x="600" y="402" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#333333">Casos de uso · Validadores FluentValidation · Interfaces de servicios</text>
+
+  <line x1="600" y1="428" x2="600" y2="466" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- Domain -->
+  <rect x="250" y="470" width="700" height="88" rx="14" fill="#ECF8EF" stroke="#0F7B0F" stroke-width="2" filter="url(#shadow)"/>
+  <text x="600" y="506" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="bold" fill="#0F5C20">Domain</text>
+  <text x="600" y="532" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#333333">Entidades · Excepciones · Reglas de negocio</text>
+
+  <line x1="600" y1="558" x2="600" y2="596" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- Infrastructure -->
+  <rect x="250" y="600" width="700" height="88" rx="14" fill="#F3F3F3" stroke="#555555" stroke-width="2" filter="url(#shadow)"/>
+  <text x="600" y="636" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="bold" fill="#222222">Infrastructure</text>
+  <text x="600" y="662" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#333333">EF Core 9 + SQL · JWT/BCrypt · QuestPDF/QRCoder · Almacenamiento</text>
+
+  <line x1="600" y1="688" x2="600" y2="716" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- Base de datos -->
+  <rect x="370" y="720" width="460" height="64" rx="14" fill="#FFF4E0" stroke="#B26A00" stroke-width="2" filter="url(#shadow)"/>
+  <text x="600" y="749" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="bold" fill="#7A4700">Base de datos SQL</text>
+  <text x="600" y="771" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="15" fill="#5A3600">gestion_academica · 14 tablas · database/schema.sql</text>
+</svg>

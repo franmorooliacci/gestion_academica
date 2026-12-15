@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="500" viewBox="0 0 1240 500">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#4a5568"/>
+    </marker>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#000000" flood-opacity="0.10"/>
+    </filter>
+  </defs>
+
+  <rect width="1240" height="500" fill="#ffffff"/>
+
+  <!-- Fila 1, paso 1 -->
+  <rect x="40" y="35" width="260" height="150" rx="14" fill="#F8FAFC" stroke="#0067C0" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="40" y="35" width="8" height="150" rx="4" fill="#0067C0"/>
+  <text x="64" y="62" font-family="DejaVu Sans, sans-serif" font-size="13.5" font-weight="bold" fill="#0067C0">ADMINISTRATIVO</text>
+  <text x="64" y="96" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#1a202c">Inscripción a carrera</text>
+  <text x="64" y="123" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#333333">Alta del expediente del alumno</text>
+  <text x="64" y="154" font-family="DejaVu Sans Mono, monospace" font-size="13" fill="#555555">inscripciones_carrera</text>
+
+  <!-- Fila 1, paso 2 -->
+  <rect x="340" y="35" width="260" height="150" rx="14" fill="#F8FAFC" stroke="#0F7B0F" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="340" y="35" width="8" height="150" rx="4" fill="#0F7B0F"/>
+  <text x="364" y="62" font-family="DejaVu Sans, sans-serif" font-size="13.5" font-weight="bold" fill="#0F7B0F">ALUMNO</text>
+  <text x="364" y="96" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#1a202c">Reinscripción anual</text>
+  <text x="364" y="123" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#333333">Habilita el año académico</text>
+  <text x="364" y="154" font-family="DejaVu Sans Mono, monospace" font-size="13" fill="#555555">inscripciones_carrera</text>
+
+  <!-- Fila 1, paso 3 -->
+  <rect x="640" y="35" width="260" height="150" rx="14" fill="#F8FAFC" stroke="#0F7B0F" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="640" y="35" width="8" height="150" rx="4" fill="#0F7B0F"/>
+  <text x="664" y="62" font-family="DejaVu Sans, sans-serif" font-size="13.5" font-weight="bold" fill="#0F7B0F">ALUMNO</text>
+  <text x="664" y="96" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#1a202c">Inscripción a cursada</text>
+  <text x="664" y="123" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#333333">Ventana, correlativas y cupo</text>
+  <text x="664" y="154" font-family="DejaVu Sans Mono, monospace" font-size="13" fill="#555555">inscripciones_comision</text>
+
+  <!-- Fila 1, paso 4 -->
+  <rect x="940" y="35" width="260" height="150" rx="14" fill="#F8FAFC" stroke="#B26A00" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="940" y="35" width="8" height="150" rx="4" fill="#B26A00"/>
+  <text x="964" y="62" font-family="DejaVu Sans, sans-serif" font-size="13.5" font-weight="bold" fill="#B26A00">PROFESOR</text>
+  <text x="964" y="96" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#1a202c">Condición de cursada</text>
+  <text x="964" y="123" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#333333">Carga regular o libre</text>
+  <text x="964" y="154" font-family="DejaVu Sans Mono, monospace" font-size="13" fill="#555555">inscripciones_comision</text>
+
+  <!-- Flechas fila 1 -->
+  <line x1="300" y1="110" x2="336" y2="110" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="600" y1="110" x2="636" y2="110" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="900" y1="110" x2="936" y2="110" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- Retorno fila 1 -> fila 2 -->
+  <polyline points="1070,185 1070,262 170,262 170,310" fill="none" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <rect x="525" y="249" width="190" height="26" fill="#ffffff"/>
+  <text x="620" y="267" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="14.5" fill="#555555">continúa con el final</text>
+
+  <!-- Fila 2, paso 5 -->
+  <rect x="40" y="315" width="260" height="150" rx="14" fill="#F8FAFC" stroke="#0F7B0F" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="40" y="315" width="8" height="150" rx="4" fill="#0F7B0F"/>
+  <text x="64" y="342" font-family="DejaVu Sans, sans-serif" font-size="13.5" font-weight="bold" fill="#0F7B0F">ALUMNO</text>
+  <text x="64" y="376" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#1a202c">Inscripción a final</text>
+  <text x="64" y="403" font-family="DejaVu Sans, sans-serif" font-size="13" fill="#333333">Mesa activa y ventana abierta</text>
+  <text x="64" y="434" font-family="DejaVu Sans Mono, monospace" font-size="13" fill="#555555">inscripciones_examen</text>
+
+  <!-- Fila 2, paso 6 -->
+  <rect x="340" y="315" width="260" height="150" rx="14" fill="#F8FAFC" stroke="#B26A00" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="340" y="315" width="8" height="150" rx="4" fill="#B26A00"/>
+  <text x="364" y="342" font-family="DejaVu Sans, sans-serif" font-size="13.5" font-weight="bold" fill="#B26A00">PROFESOR</text>
+  <text x="364" y="376" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#1a202c">Cierre de acta</text>
+  <text x="364" y="403" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#333333">Presente/ausente y nota 1–10</text>
+  <text x="364" y="434" font-family="DejaVu Sans Mono, monospace" font-size="13" fill="#555555">inscripciones_examen</text>
+
+  <!-- Fila 2, paso 7 -->
+  <rect x="640" y="315" width="260" height="150" rx="14" fill="#F8FAFC" stroke="#6B46C1" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="640" y="315" width="8" height="150" rx="4" fill="#6B46C1"/>
+  <text x="664" y="342" font-family="DejaVu Sans, sans-serif" font-size="13.5" font-weight="bold" fill="#6B46C1">ALUMNO · PÚBLICO</text>
+  <text x="664" y="376" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="bold" fill="#1a202c">Certificado + QR</text>
+  <text x="664" y="403" font-family="DejaVu Sans, sans-serif" font-size="14" fill="#333333">Emisión y validación pública</text>
+  <text x="664" y="434" font-family="DejaVu Sans Mono, monospace" font-size="13" fill="#555555">certificados</text>
+
+  <!-- Flechas fila 2 -->
+  <line x1="300" y1="390" x2="336" y2="390" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <line x1="600" y1="390" x2="636" y2="390" stroke="#4a5568" stroke-width="2.5" marker-end="url(#arrow)"/>
+</svg>
