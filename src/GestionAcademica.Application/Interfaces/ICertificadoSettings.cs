@@ -6,6 +6,6 @@ namespace GestionAcademica.Application.Interfaces;
 /// </summary>
 public interface ICertificadoSettings
 {
-    /// <summary>URL base pública usada para armar el enlace de validación impreso en el QR.</summary>
-    string UrlPublicaBase { get; }
+    /// <summary>URL base pública del portal web usada para armar el enlace de validación impreso en el QR.</summary>
+    string WebPublicaBase { get; }
 }

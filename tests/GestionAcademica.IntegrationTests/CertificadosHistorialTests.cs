@@ -136,6 +136,6 @@ public sealed class CertificadosHistorialTests
 
     private sealed class TestCertificadoSettings : ICertificadoSettings
     {
-        public string UrlPublicaBase => "http://localhost:5125";
+        public string WebPublicaBase => "http://localhost:5180";
     }
 }

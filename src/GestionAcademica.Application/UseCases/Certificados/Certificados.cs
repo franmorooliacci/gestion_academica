@@ -222,7 +222,7 @@ public sealed class GenerarCertificadoCommandHandler
         var modelo = new CertificadoPdfModel(
             req.Tipo,
             codigo,
-            $"{_settings.UrlPublicaBase.TrimEnd('/')}/api/certificados/validar/{codigo}",
+            $"{_settings.WebPublicaBase.TrimEnd('/')}/validar/{codigo}",
             inscripcion.Persona.NombreCompleto,
             inscripcion.Persona.Dni,
             inscripcion.Persona.Email,

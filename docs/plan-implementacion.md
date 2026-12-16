@@ -420,7 +420,7 @@ dotnet run --project src/GestionAcademica.Web --launch-profile http
 - Base: `gestion_academica`, usuario `root`, contraseña `1234` (solo entorno local de desarrollo).
 - Connection string (en `appsettings.Development.json`): `Server=localhost;Port=3306;Database=gestion_academica;Uid=root;Pwd=1234;`
 - JWT: secret de desarrollo en `appsettings.Development.json` (`Jwt:Secret`); issuer/audience/expiración en `appsettings.json`.
-- Certificados: `Certificados:DirectorioBase` (por defecto `storage/certificados`, relativa al directorio de la API) y `Certificados:UrlPublicaBase` (por defecto `http://localhost:5125`, usada en el QR). En producción usar una ruta absoluta protegida y la URL pública real.
+- Certificados: `Certificados:DirectorioBase` (por defecto `storage/certificados`, relativa al directorio de la API) y `Certificados:WebPublicaBase` (por defecto `http://localhost:5180`, usada en el QR). En producción usar una ruta absoluta protegida y la URL pública real.
 - Tests de integración: base `gestion_academica_test` (se recrea y se le aplica `database/schema.sql` en cada corrida); conexión por `GESTIONACADEMICA_TEST_CONNECTION` o `appsettings.Development.json`.
 - Usuario administrativo (lo crea `DbSeeder` al arrancar la API en Development): `administrativo` / `Administrativo1234!` (rol `administrativo`).
 - Usuarios de demo del seed SQL (docentes y alumnos): contraseña `Demo1234!`. El escritorio solo permite el rol `administrativo`; estos usuarios quedan preparados para la futura web.
