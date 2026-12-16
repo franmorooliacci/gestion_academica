@@ -137,9 +137,18 @@ public sealed class GetMiAvanceQueryHandler
                 .Where(EstadoAcademicoService.EstaRegularizada)
                 .Select(c => c.Comision.IdMateria)
                 .ToHashSet();
+            // Cursando: inscripto y el profesor todavía no cargó la condición.
+            // En espera no cuenta: la materia todavía no se está cursando.
             var enCurso = cursadas
-                .Where(c => c.Estado is EstadoInscripcionComision.Inscripto
-                            or EstadoInscripcionComision.EnEspera)
+                .Where(c => c.Estado == EstadoInscripcionComision.Inscripto
+                            && c.Condicion is null)
+                .Select(c => c.Comision.IdMateria)
+                .ToHashSet();
+
+            // Libre: cursada cerrada sin regularizar la materia.
+            var libres = cursadas
+                .Where(c => c.Estado == EstadoInscripcionComision.Inscripto
+                            && c.Condicion == CondicionCursada.Libre)
                 .Select(c => c.Comision.IdMateria)
                 .ToHashSet();
 
@@ -148,7 +157,8 @@ public sealed class GetMiAvanceQueryHandler
             {
                 var tieneHistorial = aprobadas.Contains(materia.IdMateria)
                     || regularizadas.Contains(materia.IdMateria)
-                    || enCurso.Contains(materia.IdMateria);
+                    || enCurso.Contains(materia.IdMateria)
+                    || libres.Contains(materia.IdMateria);
 
                 if (!materia.Activa && !tieneHistorial)
                     continue;
@@ -158,7 +168,7 @@ public sealed class GetMiAvanceQueryHandler
                     .ToList();
 
                 var (estado, _) = AvanceMateriaService.Clasificar(
-                    materia.IdMateria, aprobadas, regularizadas, enCurso, requisitosMateria);
+                    materia.IdMateria, aprobadas, regularizadas, enCurso, libres, requisitosMateria);
 
                 var correlatividades = requisitosMateria
                     .Select(r => new CorrelatividadEstadoDto(

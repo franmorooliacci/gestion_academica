@@ -19,6 +19,7 @@ public static class AvanceMateriaService
         IReadOnlySet<int> materiasAprobadas,
         IReadOnlySet<int> materiasRegularizadas,
         IReadOnlySet<int> materiasEnCurso,
+        IReadOnlySet<int> materiasLibres,
         IReadOnlyCollection<Correlatividad> requisitosDeLaMateria)
     {
         if (materiasAprobadas.Contains(idMateria))
@@ -29,6 +30,9 @@ public static class AvanceMateriaService
 
         if (materiasEnCurso.Contains(idMateria))
             return (EstadoMateria.Cursando, Array.Empty<Correlatividad>());
+
+        if (materiasLibres.Contains(idMateria))
+            return (EstadoMateria.Libre, Array.Empty<Correlatividad>());
 
         var pendientes = CorrelatividadService.RequisitosIncumplidos(
             requisitosDeLaMateria, materiasAprobadas);
