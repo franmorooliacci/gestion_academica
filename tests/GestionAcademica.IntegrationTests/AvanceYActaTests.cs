@@ -119,6 +119,77 @@ public sealed class AvanceYActaTests
     }
 
     [Fact]
+    public async Task El_avance_distingue_cursando_libre_y_en_espera()
+    {
+        await using var db = _fixture.CreateContext();
+        var sufijo = NuevoSufijo();
+
+        var materia = await NuevaMateriaAsync(db, $"L{sufijo[..5]}", "Materia estado cursada");
+
+        var comision = new Comision
+        {
+            IdMateria = materia.IdMateria,
+            IdPeriodo = _fixture.IdPeriodo,
+            Codigo = $"L{sufijo[..5]}",
+            Turno = Turno.Maniana,
+            ModalidadDictado = ModalidadDictado.Presencial,
+            Activo = true,
+        };
+        db.Comisiones.Add(comision);
+        await db.SaveChangesAsync();
+
+        var cursando = await NuevaInscripcionConPersonaAsync(db, $"{sufijo}1");
+        var libre = await NuevaInscripcionConPersonaAsync(db, $"{sufijo}2");
+        var enEspera = await NuevaInscripcionConPersonaAsync(db, $"{sufijo}3");
+
+        db.InscripcionesComision.AddRange(
+            new InscripcionComision
+            {
+                IdInscripcionCarrera = cursando.IdInscripcionCarrera,
+                IdComision = comision.IdComision,
+                Estado = EstadoInscripcionComision.Inscripto,
+                Condicion = null,
+                FechaInscripcion = DateTime.UtcNow,
+            },
+            new InscripcionComision
+            {
+                IdInscripcionCarrera = libre.IdInscripcionCarrera,
+                IdComision = comision.IdComision,
+                Estado = EstadoInscripcionComision.Inscripto,
+                Condicion = CondicionCursada.Libre,
+                FechaInscripcion = DateTime.UtcNow,
+            },
+            new InscripcionComision
+            {
+                IdInscripcionCarrera = enEspera.IdInscripcionCarrera,
+                IdComision = comision.IdComision,
+                Estado = EstadoInscripcionComision.EnEspera,
+                Condicion = null,
+                FechaInscripcion = DateTime.UtcNow,
+            });
+        await db.SaveChangesAsync();
+
+        var handler = new GetMiAvanceQueryHandler(db);
+
+        async Task<EstadoMateria> EstadoMateriaDeAsync(InscripcionCarrera ic)
+        {
+            var avance = await handler.Handle(
+                new GetMiAvanceQuery(new Solicitante(ic.IdPersona, AppRoles.Alumno)),
+                CancellationToken.None);
+            return avance.SelectMany(a => a.Materias)
+                .Single(m => m.IdMateria == materia.IdMateria)
+                .Estado;
+        }
+
+        // Inscripto sin condición: cursando.
+        Assert.Equal(EstadoMateria.Cursando, await EstadoMateriaDeAsync(cursando));
+        // Inscripto con condición libre: libre.
+        Assert.Equal(EstadoMateria.Libre, await EstadoMateriaDeAsync(libre));
+        // En lista de espera todavía no cursa: queda habilitada según correlativas.
+        Assert.Equal(EstadoMateria.Habilitada, await EstadoMateriaDeAsync(enEspera));
+    }
+
+    [Fact]
     public async Task El_avance_incluye_materias_inactivas_con_historial()
     {
         await using var db = _fixture.CreateContext();

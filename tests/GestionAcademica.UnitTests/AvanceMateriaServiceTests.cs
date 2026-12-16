@@ -20,8 +20,10 @@ public sealed class AvanceMateriaServiceTests
         IReadOnlySet<int> aprobadas,
         IReadOnlySet<int> regularizadas,
         IReadOnlySet<int> enCurso,
-        IReadOnlyCollection<Correlatividad> requisitos)
-        => AvanceMateriaService.Clasificar(Materia, aprobadas, regularizadas, enCurso, requisitos);
+        IReadOnlyCollection<Correlatividad> requisitos,
+        IReadOnlySet<int>? libres = null)
+        => AvanceMateriaService.Clasificar(
+            Materia, aprobadas, regularizadas, enCurso, libres ?? Vacio(), requisitos);
 
     private static HashSet<int> Set(params int[] ids) => [.. ids];
     private static HashSet<int> Vacio() => [];
@@ -53,6 +55,36 @@ public sealed class AvanceMateriaServiceTests
             Vacio(), Vacio(), Set(Materia), [RequisitoDe()]);
 
         Assert.Equal(EstadoMateria.Cursando, estado);
+        Assert.Empty(pendientes);
+    }
+
+    [Fact]
+    public void La_materia_cursada_como_libre_se_marca_libre()
+    {
+        var (estado, pendientes) = Clasificar(
+            Vacio(), Vacio(), Vacio(), [RequisitoDe()], Set(Materia));
+
+        Assert.Equal(EstadoMateria.Libre, estado);
+        Assert.Empty(pendientes);
+    }
+
+    [Fact]
+    public void La_cursada_en_curso_prevalece_sobre_una_libre_anterior()
+    {
+        var (estado, pendientes) = Clasificar(
+            Vacio(), Vacio(), Set(Materia), [RequisitoDe()], Set(Materia));
+
+        Assert.Equal(EstadoMateria.Cursando, estado);
+        Assert.Empty(pendientes);
+    }
+
+    [Fact]
+    public void La_materia_regular_prevalece_sobre_una_libre()
+    {
+        var (estado, pendientes) = Clasificar(
+            Vacio(), Set(Materia), Vacio(), [RequisitoDe()], Set(Materia));
+
+        Assert.Equal(EstadoMateria.Regular, estado);
         Assert.Empty(pendientes);
     }
 
