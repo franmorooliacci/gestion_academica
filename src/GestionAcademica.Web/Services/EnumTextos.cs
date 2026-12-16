@@ -68,6 +68,7 @@ public static class EnumTextos
         EstadoMateria.Aprobada => "Aprobada",
         EstadoMateria.Regular => "Regular",
         EstadoMateria.Cursando => "Cursando",
+        EstadoMateria.Libre => "Libre",
         EstadoMateria.Habilitada => "Puede cursar",
         EstadoMateria.NoHabilitada => "Faltan correlativas",
 

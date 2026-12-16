@@ -67,6 +67,7 @@ public static class UiFormat
         EstadoMateria.Aprobada => "ga-badge ga-badge-success",
         EstadoMateria.Regular => "ga-badge ga-badge-accent",
         EstadoMateria.Cursando => "ga-badge ga-badge-warning",
+        EstadoMateria.Libre => "ga-badge ga-badge-danger",
         EstadoMateria.Habilitada => "ga-badge ga-badge-neutral",
         EstadoMateria.NoHabilitada => "ga-badge ga-badge-danger",
 
