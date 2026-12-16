@@ -1,0 +1,111 @@
+@page "/validar/{Codigo}"
+@layout LoginLayout
+@inject IValidacionCertificadosApi ValidacionApi
+
+<PageTitle>Validación de certificados · Gestión Académica</PageTitle>
+
+<div class="ga-validacion">
+  <section class="ga-validacion-hero">
+    <FluentIcon Value="@(new Icons.Regular.Size20.Certificate())"
+                Width="64" Height="64" Color="Color.Accent" />
+    <h1>Validación de certificados</h1>
+    <p>Verificá la autenticidad de un documento emitido por la institución.</p>
+  </section>
+
+  <FluentCard Class="ga-validacion-card">
+    @if (_busy)
+    {
+      <div class="ga-loading"><FluentProgressRing /></div>
+    }
+    else if (!string.IsNullOrWhiteSpace(_error))
+    {
+      <FluentMessageBar Intent="MessageIntent.Error"
+                        Title="No se pudo verificar el certificado"
+                        AllowDismiss="false">
+        @_error
+      </FluentMessageBar>
+      <FluentButton Appearance="Appearance.Accent"
+                    OnClick="CargarAsync"
+                    Class="ga-button-block">
+        Reintentar
+      </FluentButton>
+    }
+    else if (_resultado is not null && _resultado.Valido)
+    {
+      <div class="ga-validacion-estado">
+        <span class="ga-badge ga-badge-success">Certificado válido</span>
+        <h2>Documento auténtico</h2>
+        <p class="ga-caption">Los datos coinciden con un certificado emitido por la institución.</p>
+      </div>
+
+      <dl class="ga-detail-list">
+        <div>
+          <dt>Estudiante</dt>
+          <dd>@_resultado.PersonaNombre</dd>
+        </div>
+        <div>
+          <dt>Carrera</dt>
+          <dd>@_resultado.CarreraNombre</dd>
+        </div>
+        <div>
+          <dt>Tipo</dt>
+          <dd>@EnumTextos.De(_resultado.Tipo)</dd>
+        </div>
+        <div>
+          <dt>Fecha de emisión</dt>
+          <dd>@(_resultado.FechaGeneracion is { } fecha ? UiFormat.FechaHora(fecha) : "—")</dd>
+        </div>
+      </dl>
+
+      <div class="ga-validacion-codigo">
+        <span>@_resultado.Codigo</span>
+      </div>
+
+      <p class="ga-caption ga-validacion-footer">
+        Verificado el @UiFormat.FechaHora(DateTime.Now)
+      </p>
+    }
+    else if (_resultado is not null)
+    {
+      <div class="ga-validacion-estado">
+        <span class="ga-badge ga-badge-danger">Certificado no encontrado</span>
+        <h2>No pudimos validar el documento</h2>
+        <p class="ga-caption">El código consultado no está registrado como certificado emitido por la institución.</p>
+      </div>
+
+      <div class="ga-validacion-codigo">
+        <span>@_resultado.Codigo</span>
+      </div>
+    }
+  </FluentCard>
+</div>
+
+@code {
+    [Parameter] public string Codigo { get; set; } = string.Empty;
+
+    private ValidacionCertificadoDto? _resultado;
+    private string? _error;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _busy = true;
+        _error = null;
+        _resultado = null;
+
+        try
+        {
+            _resultado = await ValidacionApi.ValidarAsync(Codigo, CancellationToken.None);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

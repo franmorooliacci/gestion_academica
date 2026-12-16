@@ -846,6 +846,81 @@ a {
   margin: var(--ga-space-12) 0;
 }
 
+/* Validación pública de certificados (QR): pantalla anónima con un único
+   contenedor angosto, pensada para leerse bien desde el celular. */
+.ga-validacion {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ga-space-16);
+  width: min(640px, 100%);
+  margin: 0 auto;
+}
+
+.ga-validacion-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ga-space-8);
+  text-align: center;
+}
+
+.ga-validacion-hero h1 {
+  font-size: 32px;
+  line-height: 40px;
+}
+
+.ga-validacion-hero p {
+  max-width: 480px;
+  color: var(--ga-text-soft);
+}
+
+.ga-validacion-card {
+  width: 100%;
+  padding: var(--ga-space-24);
+}
+
+.ga-validacion-card fluent-message-bar {
+  margin: var(--ga-space-12) 0;
+}
+
+.ga-validacion-estado {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ga-space-8);
+  text-align: center;
+  margin-bottom: var(--ga-space-16);
+}
+
+.ga-validacion-estado h2 {
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.ga-validacion-codigo {
+  margin-top: var(--ga-space-16);
+  padding: var(--ga-space-12);
+  border: 1px dashed var(--ga-stroke);
+  border-radius: var(--ga-radius-control);
+  background: var(--ga-layer-alt);
+  text-align: center;
+}
+
+.ga-validacion-codigo span {
+  font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+  font-size: 13px;
+  letter-spacing: 1px;
+  word-break: break-all;
+  color: var(--ga-text-soft);
+}
+
+.ga-validacion-footer {
+  display: block;
+  margin-top: var(--ga-space-12);
+  text-align: center;
+}
+
 .ga-detail-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

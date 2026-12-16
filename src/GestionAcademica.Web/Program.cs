@@ -27,6 +27,10 @@ builder.Services.AddTransient<ITokenRefreshService, TokenRefreshService>();
 
 builder.Services.AddHttpClient<IAuthApi, AuthApi>(client => client.BaseAddress = apiUri);
 
+// Validación pública de certificados: sin token, igual que el endpoint de la API.
+builder.Services.AddHttpClient<IValidacionCertificadosApi, ValidacionCertificadosApi>(
+    client => client.BaseAddress = apiUri);
+
 AddAuthenticatedApi<ISessionApi, SessionApi>(builder.Services, apiUri);
 AddAuthenticatedApi<ICuentaApi, CuentaApi>(builder.Services, apiUri);
 AddAuthenticatedApi<IMateriasApi, MateriasApi>(builder.Services, apiUri);
