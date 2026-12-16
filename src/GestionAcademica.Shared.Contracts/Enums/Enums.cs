@@ -120,6 +120,7 @@ public enum EstadoMateria
     [EnumMember(Value = "aprobada")] Aprobada,
     [EnumMember(Value = "regular")] Regular,
     [EnumMember(Value = "cursando")] Cursando,
+    [EnumMember(Value = "libre")] Libre,
     [EnumMember(Value = "habilitada")] Habilitada,
     [EnumMember(Value = "no_habilitada")] NoHabilitada,
 }
