@@ -112,10 +112,10 @@ public sealed class ValidatorsTests
     [Fact]
     public void Mi_perfil_valida_los_datos_personales_y_la_identidad()
     {
-        var request = new ActualizarPersonaRequest(
+        var request = new ActualizarPerfilRequest(
             "Ana", "Pérez", "30111222", Sexo.Femenino,
-            new DateOnly(1990, 5, 1), null, null,
-            "ana@test.local", "aperez", IdsRoles: null, Activo: null);
+            new DateOnly(1990, 5, 1), "1145678901", "Av. Siempre Viva 742",
+            "ana@test.local");
 
         var validator = new UpdateMiPersonaCommandValidator();
 
@@ -127,6 +127,87 @@ public sealed class ValidatorsTests
             new UpdateMiPersonaCommand(
                 new Solicitante(1, AppRoles.Alumno),
                 request with { Email = "no-es-un-email" })).IsValid);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("1145678901", null)]
+    [InlineData(null, "Av. Siempre Viva 742")]
+    public void Los_datos_personales_exigen_telefono_y_domicilio(string? telefono, string? domicilio)
+    {
+        var request = new ActualizarPerfilRequest(
+            "Ana", "Pérez", "30111222", Sexo.Femenino,
+            new DateOnly(1990, 5, 1), telefono, domicilio, "ana@test.local");
+
+        var validator = new UpdateMiPersonaCommandValidator();
+
+        Assert.False(validator.Validate(
+            new UpdateMiPersonaCommand(new Solicitante(1, AppRoles.Alumno), request)).IsValid);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("1145678901", null)]
+    [InlineData(null, "Av. Siempre Viva 742")]
+    public void El_alta_administrativa_exige_telefono_y_domicilio(string? telefono, string? domicilio)
+    {
+        var request = new CrearPersonaRequest(
+            "Ana", "Pérez", "30111222", Sexo.Femenino,
+            new DateOnly(1990, 5, 1), telefono, domicilio,
+            "ana@test.local", "aperez", "Clave1234", null);
+
+        Assert.False(new CreatePersonaCommandValidator()
+            .Validate(new CreatePersonaCommand(request)).IsValid);
+    }
+
+    [Fact]
+    public void La_edicion_administrativa_valida_formato_de_dni_telefono_y_email()
+    {
+        var valido = new ActualizarPersonaRequest(
+            "Ana", "Pérez", "30111222", Sexo.Femenino,
+            new DateOnly(1990, 5, 1), "1145678901", "Av. Siempre Viva 742",
+            "ana@test.local", "aperez", null);
+
+        var validator = new UpdatePersonaCommandValidator();
+
+        Assert.True(validator.Validate(new UpdatePersonaCommand(1, valido)).IsValid);
+        Assert.True(validator.Validate(
+            new UpdatePersonaCommand(1, valido with { Dni = "30.111.222" })).IsValid);
+        Assert.True(validator.Validate(
+            new UpdatePersonaCommand(1, valido with { Dni = " 30 111 222 " })).IsValid);
+        Assert.False(validator.Validate(
+            new UpdatePersonaCommand(1, valido with { Dni = "00000000" })).IsValid);
+        Assert.False(validator.Validate(
+            new UpdatePersonaCommand(1, valido with { Dni = "123456789" })).IsValid);
+        Assert.False(validator.Validate(
+            new UpdatePersonaCommand(1, valido with { Dni = "30-111-222" })).IsValid);
+        Assert.False(validator.Validate(
+            new UpdatePersonaCommand(1, valido with { Telefono = "11-ABC" })).IsValid);
+        Assert.False(validator.Validate(
+            new UpdatePersonaCommand(1, valido with { Email = "ana@sin-dominio" })).IsValid);
+    }
+
+    [Theory]
+    [InlineData("123", "1145678901", "ana@test.local")]
+    [InlineData("30111222", "telefono", "ana@test.local")]
+    [InlineData("30111222", "114567890", "ana@test.local")]
+    [InlineData("30111222", "0114567890", "ana@test.local")]
+    [InlineData("30111222", "11 4567890", "ana@test.local")]
+    [InlineData("30111222", "11456789012", "ana@test.local")]
+    [InlineData("30111222", " 1145678901", "ana@test.local")]
+    [InlineData("30111222", "+5411456789", "ana@test.local")]
+    [InlineData("30111222", "1145678901", "ana-sin-arroba")]
+    public void Los_datos_personales_validan_dni_telefono_y_email(
+        string dni, string telefono, string email)
+    {
+        var request = new ActualizarPerfilRequest(
+            "Ana", "Pérez", dni, Sexo.Femenino,
+            new DateOnly(1990, 5, 1), telefono, "Av. Siempre Viva 742", email);
+
+        var validator = new UpdateMiPersonaCommandValidator();
+
+        Assert.False(validator.Validate(
+            new UpdateMiPersonaCommand(new Solicitante(1, AppRoles.Alumno), request)).IsValid);
     }
 
     [Fact]

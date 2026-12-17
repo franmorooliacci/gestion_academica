@@ -140,6 +140,7 @@ public sealed class CuentaYPerfilTests
 
         Assert.Equal(persona.IdPersona, perfil.Persona.Id);
         Assert.Single(perfil.InscripcionesCarrera);
+        Assert.Equal(persona.Dni, perfil.InscripcionesCarrera[0].PersonaDni);
         Assert.Single(perfil.Cursadas);
         Assert.Single(perfil.Notas);
         Assert.Equal(8m, perfil.Notas[0].Nota);
@@ -149,6 +150,7 @@ public sealed class CuentaYPerfilTests
         Assert.Equal(persona.Dni, perfil.Cursadas[0].PersonaDni);
         Assert.Equal(_fixture.IdMateria, perfil.Notas[0].IdMateria);
         Assert.Single(perfil.AsignacionesDocentes);
+        Assert.Equal(persona.Dni, perfil.AsignacionesDocentes[0].PersonaDni);
 
         Assert.Equal(1, perfil.Resumen.InscripcionesActivas);
         Assert.Equal(1, perfil.Resumen.MateriasRegularizadas);
@@ -174,26 +176,27 @@ public sealed class CuentaYPerfilTests
         });
         await db.SaveChangesAsync();
 
+        var numeroDni = (BitConverter.ToUInt32(Guid.NewGuid().ToByteArray(), 0) % 90_000_000 + 10_000_000).ToString();
+        var dniConPuntos = $"{numeroDni[..2]}.{numeroDni[2..5]}.{numeroDni[5..]}";
+
         var handler = new UpdateMiPersonaCommandHandler(db);
         var dto = await handler.Handle(
             new UpdateMiPersonaCommand(
                 new Solicitante(persona.IdPersona, AppRoles.Alumno),
-                new ActualizarPersonaRequest(
+                new ActualizarPerfilRequest(
                     "Nombre editado",
                     "Apellido editado",
-                    persona.Dni,
+                    dniConPuntos,
                     persona.Sexo,
                     persona.FechaNacimiento,
-                    persona.Telefono,
-                    persona.Domicilio,
-                    persona.Email,
-                    persona.Username,
-                    IdsRoles: Array.Empty<int>(),
-                    Activo: false)),
+                    "1145678901",
+                    "Av. Siempre Viva 742",
+                    persona.Email)),
             CancellationToken.None);
 
         Assert.True(dto.Activo);
         Assert.Contains(dto.Roles, r => r.Nombre == AppRoles.Alumno);
+        Assert.Equal(persona.Username, dto.Username);
 
         var actualizada = await db.Personas.IgnoreQueryFilters()
             .Include(p => p.PersonaRoles)
@@ -202,6 +205,11 @@ public sealed class CuentaYPerfilTests
         Assert.True(actualizada.Activo);
         Assert.Contains(actualizada.PersonaRoles, pr => pr.IdRol == rolAlumno.IdRol && pr.Activo);
         Assert.Equal("Nombre editado", actualizada.Nombre);
+        Assert.Equal(numeroDni, dto.Dni);
+        Assert.Equal(numeroDni, actualizada.Dni);
+        Assert.Equal(persona.Username, actualizada.Username);
+        Assert.Equal("1145678901", actualizada.Telefono);
+        Assert.Equal("Av. Siempre Viva 742", actualizada.Domicilio);
     }
 
     [Fact]
@@ -312,6 +320,8 @@ public sealed class CuentaYPerfilTests
             Dni = $"C{sufijo}",
             Sexo = Sexo.PrefieroNoDecir,
             FechaNacimiento = new DateOnly(2000, 1, 1),
+            Telefono = "1145678901",
+            Domicilio = "Av. Siempre Viva 742",
             Email = $"c{sufijo}@test.local",
             Username = $"c{sufijo}",
             PasswordHash = new PasswordHasher().Hash(password),
