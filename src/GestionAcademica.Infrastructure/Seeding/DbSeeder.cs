@@ -51,9 +51,11 @@ public sealed class DbSeeder
             {
                 Nombre = "Administrativo",
                 Apellido = "Sistema",
-                Dni = "00000000",
+                Dni = "30000001",
                 Sexo = Sexo.PrefieroNoDecir,
                 FechaNacimiento = new DateOnly(1970, 1, 1),
+                Telefono = "1145678901",
+                Domicilio = "Sede Central",
                 Email = "administrativo@gestionacademica.local",
                 Username = AdministrativoUsername,
                 PasswordHash = _hasher.Hash(AdministrativoPassword),

@@ -6,6 +6,7 @@ using GestionAcademica.Domain.Services;
 using GestionAcademica.Shared.Contracts.Constants;
 using GestionAcademica.Shared.Contracts.DTOs;
 using GestionAcademica.Shared.Contracts.Enums;
+using GestionAcademica.Shared.Contracts.Validation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -44,8 +45,14 @@ internal static class PersonaReglas
     public static async Task EnsureUniquenessAsync(
         IApplicationDbContext db, string dni, string email, string username, int? excludeId, CancellationToken ct)
     {
-        if (await db.Personas.IgnoreQueryFilters().AnyAsync(p => p.Dni == dni && (excludeId == null || p.IdPersona != excludeId), ct))
-            throw new ReglaDeNegocioException($"Ya existe una persona con DNI '{dni}'.");
+        var dniNormalizado = PersonaValidation.NormalizarDni(dni);
+
+        // También detecta registros históricos guardados con puntos o espacios.
+        if (await db.Personas.IgnoreQueryFilters().AnyAsync(
+                p => (p.Dni == dniNormalizado
+                      || p.Dni.Replace(".", "").Replace(" ", "") == dniNormalizado)
+                     && (excludeId == null || p.IdPersona != excludeId), ct))
+            throw new ReglaDeNegocioException($"Ya existe una persona con DNI '{dniNormalizado}'.");
         if (await db.Personas.IgnoreQueryFilters().AnyAsync(p => p.Email == email && (excludeId == null || p.IdPersona != excludeId), ct))
             throw new ReglaDeNegocioException($"Ya existe una persona con email '{email}'.");
         if (await db.Personas.IgnoreQueryFilters().AnyAsync(p => p.Username == username && (excludeId == null || p.IdPersona != excludeId), ct))
@@ -94,17 +101,25 @@ internal static class PersonaReglas
                 RoleAssignmentPolicy.ValidarBaja(esAdministrativoActivo, hayOtroAdministrativoActivo);
         }
 
-        await EnsureUniquenessAsync(db, req.Dni, req.Email, req.Username, idPersona, ct);
+        var nombre = req.Nombre.Trim();
+        var apellido = req.Apellido.Trim();
+        var dni = PersonaValidation.NormalizarDni(req.Dni);
+        var telefono = req.Telefono?.Trim();
+        var domicilio = req.Domicilio?.Trim();
+        var email = req.Email.Trim();
+        var username = req.Username.Trim();
 
-        persona.Nombre = req.Nombre;
-        persona.Apellido = req.Apellido;
-        persona.Dni = req.Dni;
+        await EnsureUniquenessAsync(db, dni, email, username, idPersona, ct);
+
+        persona.Nombre = nombre;
+        persona.Apellido = apellido;
+        persona.Dni = dni;
         persona.Sexo = req.Sexo;
         persona.FechaNacimiento = req.FechaNacimiento;
-        persona.Telefono = req.Telefono;
-        persona.Domicilio = req.Domicilio;
-        persona.Email = req.Email;
-        persona.Username = req.Username;
+        persona.Telefono = telefono;
+        persona.Domicilio = domicilio;
+        persona.Email = email;
+        persona.Username = username;
 
         if (req.Activo is bool activo)
             persona.Activo = activo;
@@ -113,6 +128,38 @@ internal static class PersonaReglas
 
         if (req.IdsRoles is not null)
             await SyncRolesAsync(db, persona.IdPersona, req.IdsRoles, ct);
+
+        return await PersonaMapper.LoadDtoAsync(db, persona.IdPersona, ct);
+    }
+
+    /// <summary>
+    /// Actualiza los datos personales propios sin tocar username, roles ni estado.
+    /// El username se conserva siempre del registro almacenado.
+    /// </summary>
+    public static async Task<PersonaDto> ActualizarPerfilAsync(
+        IApplicationDbContext db,
+        int idPersona,
+        ActualizarPerfilRequest req,
+        CancellationToken ct)
+    {
+        var persona = await db.Personas.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(p => p.IdPersona == idPersona, ct)
+            ?? throw new NotFoundException($"persona {idPersona}");
+
+        var dni = PersonaValidation.NormalizarDni(req.Dni);
+        var email = req.Email.Trim();
+        await EnsureUniquenessAsync(db, dni, email, persona.Username, idPersona, ct);
+
+        persona.Nombre = req.Nombre.Trim();
+        persona.Apellido = req.Apellido.Trim();
+        persona.Dni = dni;
+        persona.Sexo = req.Sexo;
+        persona.FechaNacimiento = req.FechaNacimiento;
+        persona.Telefono = req.Telefono?.Trim();
+        persona.Domicilio = req.Domicilio?.Trim();
+        persona.Email = email;
+
+        await db.SaveChangesAsync(ct);
 
         return await PersonaMapper.LoadDtoAsync(db, persona.IdPersona, ct);
     }
@@ -265,13 +312,19 @@ public sealed class GetPersonaPerfilQueryHandler
             ? Math.Round(finalesAprobados.Average(n => n.Nota!.Value), 2)
             : (decimal?)null;
 
+        var finalesConNota = notas.Where(n => n.Nota is not null).ToList();
+        var promedioGeneral = finalesConNota.Count > 0
+            ? Math.Round(finalesConNota.Average(n => n.Nota!.Value), 2)
+            : (decimal?)null;
+
         var resumen = new PersonaPerfilResumenDto(
             inscripcionesActivas,
             materiasRegularizadas.Count,
             materiasAprobadas,
             finalesAprobados.Count,
             promedioAprobadas,
-            asignaciones.Count(a => a.Activo));
+            asignaciones.Count(a => a.Activo),
+            promedioGeneral);
 
         return new PersonaPerfilDto(
             PersonaMapper.ToDto(persona),
@@ -298,19 +351,27 @@ public sealed class CreatePersonaCommandHandler : IRequestHandler<CreatePersonaC
     public async Task<PersonaDto> Handle(CreatePersonaCommand command, CancellationToken ct)
     {
         var req = command.Request;
-        await PersonaReglas.EnsureUniquenessAsync(_db, req.Dni, req.Email, req.Username, null, ct);
+        var nombre = req.Nombre.Trim();
+        var apellido = req.Apellido.Trim();
+        var dni = PersonaValidation.NormalizarDni(req.Dni);
+        var telefono = req.Telefono?.Trim();
+        var domicilio = req.Domicilio?.Trim();
+        var email = req.Email.Trim();
+        var username = req.Username.Trim();
+
+        await PersonaReglas.EnsureUniquenessAsync(_db, dni, email, username, null, ct);
 
         var persona = new Persona
         {
-            Nombre = req.Nombre,
-            Apellido = req.Apellido,
-            Dni = req.Dni,
+            Nombre = nombre,
+            Apellido = apellido,
+            Dni = dni,
             Sexo = req.Sexo,
             FechaNacimiento = req.FechaNacimiento,
-            Telefono = req.Telefono,
-            Domicilio = req.Domicilio,
-            Email = req.Email,
-            Username = req.Username,
+            Telefono = telefono,
+            Domicilio = domicilio,
+            Email = email,
+            Username = username,
             PasswordHash = _hasher.Hash(req.Password),
             Activo = true,
             FechaRegistro = DateTime.UtcNow,

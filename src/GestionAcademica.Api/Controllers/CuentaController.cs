@@ -23,10 +23,10 @@ public sealed class CuentaController : ApiControllerBase
     public async Task<ActionResult<PersonaDto>> GetPersona(CancellationToken ct)
         => Ok(await _sender.Send(new GetMiPersonaQuery(SolicitanteActual), ct));
 
-    /// <summary>Actualiza los datos personales propios; no permite cambiar roles ni estado.</summary>
+    /// <summary>Actualiza los datos personales propios; no permite cambiar username, roles ni estado.</summary>
     [HttpPut("persona")]
     public async Task<ActionResult<PersonaDto>> UpdatePersona(
-        [FromBody] ActualizarPersonaRequest request, CancellationToken ct)
+        [FromBody] ActualizarPerfilRequest request, CancellationToken ct)
         => Ok(await _sender.Send(new UpdateMiPersonaCommand(SolicitanteActual, request), ct));
 
     [HttpGet("estado-academico")]

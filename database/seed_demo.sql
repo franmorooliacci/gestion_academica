@@ -247,26 +247,26 @@ INSERT INTO personas
     (id_persona, nombre, apellido, dni, sexo, fecha_nacimiento, telefono, domicilio,
      email, username, password_hash, activo, fecha_registro)
 VALUES
-    (501, 'Martín',    'Álvarez',    '30111001', 'masculino', '1978-04-12', '11-4011-1001', 'Av. Corrientes 1234',   'malvarez@demo.local',   'malvarez',   @hash_demo, 1, '2024-02-10 09:00:00'),
-    (502, 'Laura',     'Benítez',    '30222002', 'femenino',  '1982-09-23', '11-4022-2002', 'Av. Santa Fe 2450',     'lbenitez@demo.local',   'lbenitez',   @hash_demo, 1, '2024-02-10 09:05:00'),
-    (503, 'Diego',     'Ferreyra',   '30333003', 'masculino', '1975-01-30', '11-4033-3003', 'Av. Belgrano 890',      'dferreyra@demo.local',  'dferreyra',  @hash_demo, 1, '2024-02-10 09:10:00'),
-    (504, 'Sofía',     'Ríos',       '30444004', 'femenino',  '1986-06-18', '11-4044-4004', 'Av. Callao 1770',       'srios@demo.local',      'srios',      @hash_demo, 1, '2024-02-10 09:15:00'),
-    (505, 'Pablo',     'Sosa',       '30555005', 'masculino', '1980-11-05', '11-4055-5005', 'Av. Rivadavia 3300',    'psosa@demo.local',      'psosa',      @hash_demo, 1, '2024-02-10 09:20:00'),
-    (506, 'Carolina',  'Méndez',     '30666006', 'femenino',  '1990-02-14', '11-4066-6006', 'Av. Díaz Vélez 4500',   'cmendez@demo.local',    'cmendez',    @hash_demo, 1, '2024-02-10 09:25:00'),
-    (507, 'Gustavo',   'Ramírez',    '30777007', 'masculino', '1977-08-02', '11-4077-7007', 'Av. Córdoba 2100',      'gramirez@demo.local',   'gramirez',   @hash_demo, 1, '2024-02-10 09:30:00'),
-    (508, 'Valeria',   'Núñez',      '30888008', 'femenino',  '1984-03-27', '11-4088-8008', 'Av. Juan B. Justo 500', 'vnunez@demo.local',     'vnunez',     @hash_demo, 1, '2024-02-10 09:35:00'),
-    (509, 'Andrés',    'Molina',     '30999009', 'masculino', '1988-10-15', '11-4099-9009', 'Av. Pueyrredón 1800',   'amolina@demo.local',    'amolina',    @hash_demo, 1, '2024-02-10 09:40:00'),
-    (510, 'Julieta',   'Herrera',    '31000110', 'femenino',  '1983-12-01', '11-4100-0110', 'Av. Warnes 900',        'jherrera@demo.local',   'jherrera',   @hash_demo, 1, '2024-02-10 09:45:00'),
-    (511, 'Federico',  'Castro',     '31111211', 'masculino', '1979-05-20', '11-4111-1211', 'Av. Triunvirato 3200',  'fcastro@demo.local',    'fcastro',    @hash_demo, 1, '2024-02-10 09:50:00'),
-    (512, 'Mariana',   'Suárez',     '31222312', 'femenino',  '1987-07-09', '11-4122-2312', 'Av. Forest 600',        'msuarez@demo.local',    'msuarez',    @hash_demo, 1, '2024-02-10 09:55:00'),
-    (513, 'Nicolás',   'Acosta',     '31333413', 'masculino', '1981-09-11', '11-4133-3413', 'Av. Álvarez Thomas 400','nacosta@demo.local',    'nacosta',    @hash_demo, 1, '2024-02-10 10:00:00'),
-    (514, 'Florencia', 'Ponce',      '31444514', 'femenino',  '1991-01-22', '11-4144-4514', 'Av. Cabildo 2100',      'fponce@demo.local',     'fponce',     @hash_demo, 1, '2024-02-10 10:05:00'),
-    (515, 'Rodrigo',   'Medina',     '31555615', 'masculino', '1976-11-28', '11-4155-5615', 'Av. Lacroze 1500',      'rmedina@demo.local',    'rmedina',    @hash_demo, 1, '2024-02-10 10:10:00'),
-    (516, 'Camila',    'Roldán',     '31666716', 'femenino',  '1989-04-03', '11-4166-6716', 'Av. Corrientes 5400',   'croldan@demo.local',    'croldan',    @hash_demo, 1, '2024-02-10 10:15:00'),
-    (517, 'Emiliano',  'Gutiérrez',  '31777817', 'masculino', '1985-06-30', '11-4177-7817', 'Av. San Juan 2900',     'egutierrez@demo.local', 'egutierrez', @hash_demo, 1, '2024-02-10 10:20:00'),
-    (518, 'Agustina',  'Ledesma',    '31888918', 'femenino',  '1992-08-17', '11-4188-8918', 'Av. La Plata 800',      'aledesma@demo.local',   'aledesma',   @hash_demo, 1, '2024-02-10 10:25:00'),
-    (519, 'Leandro',   'Cabrera',    '31999019', 'masculino', '1980-02-25', '11-4199-9019', 'Av. Boedo 1200',        'lcabrera@demo.local',   'lcabrera',   @hash_demo, 1, '2024-02-10 10:30:00'),
-    (520, 'Brenda',    'Villalba',   '32100120', 'femenino',  '1993-10-06', '11-4210-0120', 'Av. Entre Ríos 700',    'bvillalba@demo.local',  'bvillalba',  @hash_demo, 1, '2024-02-10 10:35:00');
+    (501, 'Martín',    'Álvarez',    '30111001', 'masculino', '1978-04-12', '1140111001', 'Av. Corrientes 1234',   'malvarez@demo.local',   'malvarez',   @hash_demo, 1, '2024-02-10 09:00:00'),
+    (502, 'Laura',     'Benítez',    '30222002', 'femenino',  '1982-09-23', '1140222002', 'Av. Santa Fe 2450',     'lbenitez@demo.local',   'lbenitez',   @hash_demo, 1, '2024-02-10 09:05:00'),
+    (503, 'Diego',     'Ferreyra',   '30333003', 'masculino', '1975-01-30', '1140333003', 'Av. Belgrano 890',      'dferreyra@demo.local',  'dferreyra',  @hash_demo, 1, '2024-02-10 09:10:00'),
+    (504, 'Sofía',     'Ríos',       '30444004', 'femenino',  '1986-06-18', '1140444004', 'Av. Callao 1770',       'srios@demo.local',      'srios',      @hash_demo, 1, '2024-02-10 09:15:00'),
+    (505, 'Pablo',     'Sosa',       '30555005', 'masculino', '1980-11-05', '1140555005', 'Av. Rivadavia 3300',    'psosa@demo.local',      'psosa',      @hash_demo, 1, '2024-02-10 09:20:00'),
+    (506, 'Carolina',  'Méndez',     '30666006', 'femenino',  '1990-02-14', '1140666006', 'Av. Díaz Vélez 4500',   'cmendez@demo.local',    'cmendez',    @hash_demo, 1, '2024-02-10 09:25:00'),
+    (507, 'Gustavo',   'Ramírez',    '30777007', 'masculino', '1977-08-02', '1140777007', 'Av. Córdoba 2100',      'gramirez@demo.local',   'gramirez',   @hash_demo, 1, '2024-02-10 09:30:00'),
+    (508, 'Valeria',   'Núñez',      '30888008', 'femenino',  '1984-03-27', '1140888008', 'Av. Juan B. Justo 500', 'vnunez@demo.local',     'vnunez',     @hash_demo, 1, '2024-02-10 09:35:00'),
+    (509, 'Andrés',    'Molina',     '30999009', 'masculino', '1988-10-15', '1140999009', 'Av. Pueyrredón 1800',   'amolina@demo.local',    'amolina',    @hash_demo, 1, '2024-02-10 09:40:00'),
+    (510, 'Julieta',   'Herrera',    '31000110', 'femenino',  '1983-12-01', '1141000110', 'Av. Warnes 900',        'jherrera@demo.local',   'jherrera',   @hash_demo, 1, '2024-02-10 09:45:00'),
+    (511, 'Federico',  'Castro',     '31111211', 'masculino', '1979-05-20', '1141111211', 'Av. Triunvirato 3200',  'fcastro@demo.local',    'fcastro',    @hash_demo, 1, '2024-02-10 09:50:00'),
+    (512, 'Mariana',   'Suárez',     '31222312', 'femenino',  '1987-07-09', '1141222312', 'Av. Forest 600',        'msuarez@demo.local',    'msuarez',    @hash_demo, 1, '2024-02-10 09:55:00'),
+    (513, 'Nicolás',   'Acosta',     '31333413', 'masculino', '1981-09-11', '1141333413', 'Av. Álvarez Thomas 400','nacosta@demo.local',    'nacosta',    @hash_demo, 1, '2024-02-10 10:00:00'),
+    (514, 'Florencia', 'Ponce',      '31444514', 'femenino',  '1991-01-22', '1141444514', 'Av. Cabildo 2100',      'fponce@demo.local',     'fponce',     @hash_demo, 1, '2024-02-10 10:05:00'),
+    (515, 'Rodrigo',   'Medina',     '31555615', 'masculino', '1976-11-28', '1141555615', 'Av. Lacroze 1500',      'rmedina@demo.local',    'rmedina',    @hash_demo, 1, '2024-02-10 10:10:00'),
+    (516, 'Camila',    'Roldán',     '31666716', 'femenino',  '1989-04-03', '1141666716', 'Av. Corrientes 5400',   'croldan@demo.local',    'croldan',    @hash_demo, 1, '2024-02-10 10:15:00'),
+    (517, 'Emiliano',  'Gutiérrez',  '31777817', 'masculino', '1985-06-30', '1141777817', 'Av. San Juan 2900',     'egutierrez@demo.local', 'egutierrez', @hash_demo, 1, '2024-02-10 10:20:00'),
+    (518, 'Agustina',  'Ledesma',    '31888918', 'femenino',  '1992-08-17', '1141888918', 'Av. La Plata 800',      'aledesma@demo.local',   'aledesma',   @hash_demo, 1, '2024-02-10 10:25:00'),
+    (519, 'Leandro',   'Cabrera',    '31999019', 'masculino', '1980-02-25', '1141999019', 'Av. Boedo 1200',        'lcabrera@demo.local',   'lcabrera',   @hash_demo, 1, '2024-02-10 10:30:00'),
+    (520, 'Brenda',    'Villalba',   '32100120', 'femenino',  '1993-10-06', '1142100120', 'Av. Entre Ríos 700',    'bvillalba@demo.local',  'bvillalba',  @hash_demo, 1, '2024-02-10 10:35:00');
 
 -- ---------------------------------------------------------------------------
 -- Personas: alumnos (generados por cohorte)
@@ -300,7 +300,7 @@ SELECT
     LPAD(40000000 + (600 + seq.n) * 97, 8, '0'),
     IF(seq.n % 2 = 0, 'masculino', 'femenino'),
     DATE_ADD('1999-01-01', INTERVAL ((seq.n * 71) % 3000) DAY),
-    CONCAT('11-', LPAD(44000000 + (600 + seq.n) * 13, 8, '0')),
+    CONCAT('11', LPAD(44000000 + (600 + seq.n) * 13, 8, '0')),
     CONCAT('Calle Falsa ', seq.n, ' Nº ', seq.n * 7),
     CONCAT('alumno', 600 + seq.n, '@demo.local'),
     CONCAT('alumno', 600 + seq.n),
@@ -319,7 +319,7 @@ SELECT
     LPAD(40000000 + (660 + seq.n) * 97, 8, '0'),
     IF(seq.n % 2 = 1, 'masculino', 'femenino'),
     DATE_ADD('1998-01-01', INTERVAL ((seq.n * 53) % 3000) DAY),
-    CONCAT('11-', LPAD(44000000 + (660 + seq.n) * 13, 8, '0')),
+    CONCAT('11', LPAD(44000000 + (660 + seq.n) * 13, 8, '0')),
     CONCAT('Av. Rivadavia ', seq.n * 5, ' Nº ', seq.n * 3),
     CONCAT('alumno', 660 + seq.n, '@demo.local'),
     CONCAT('alumno', 660 + seq.n),
@@ -338,7 +338,7 @@ SELECT
     LPAD(40000000 + (730 + seq.n) * 97, 8, '0'),
     IF(seq.n % 2 = 0, 'masculino', 'femenino'),
     DATE_ADD('2000-01-01', INTERVAL ((seq.n * 43) % 3000) DAY),
-    CONCAT('11-', LPAD(44000000 + (730 + seq.n) * 13, 8, '0')),
+    CONCAT('11', LPAD(44000000 + (730 + seq.n) * 13, 8, '0')),
     CONCAT('Av. San Martín ', seq.n * 3, ' Nº ', seq.n * 9),
     CONCAT('alumno', 730 + seq.n, '@demo.local'),
     CONCAT('alumno', 730 + seq.n),
@@ -450,6 +450,12 @@ SELECT
     3,
     CASE WHEN seq.n <= 18 THEN 1 WHEN seq.n <= 32 THEN 2 ELSE 3 END
 FROM seq;
+
+-- Alumno de demo con inscripción en dos carreras (TUDES y Licenciatura en Sistemas).
+INSERT INTO inscripciones_carrera
+    (id_inscripcion_carrera, id_persona, id_carrera, fecha_inscripcion, `año_ultima_reinscripcion`, estado)
+VALUES
+    (4001, 601, 2, '2025-03-01 09:00:00', 2026, 'activa');
 
 -- ---------------------------------------------------------------------------
 -- Comisiones

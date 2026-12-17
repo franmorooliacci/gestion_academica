@@ -55,7 +55,8 @@ public sealed class GetAsignacionesDocentesQueryHandler : IRequestHandler<GetAsi
         new(a.IdAsignacion, a.IdMateria, a.Materia?.Nombre ?? string.Empty,
             a.IdPersona, a.Persona is null ? string.Empty : a.Persona.NombreCompleto,
             a.IdComision, a.Comision?.Codigo, a.Cargo, a.FechaDesde, a.FechaHasta, a.Activo,
-            a.Materia?.IdCarrera ?? 0, a.Materia?.Carrera?.Nombre ?? string.Empty);
+            a.Materia?.IdCarrera ?? 0, a.Materia?.Carrera?.Nombre ?? string.Empty,
+            a.Persona?.Dni ?? string.Empty);
 }
 
 public sealed record CreateAsignacionDocenteCommand(CrearAsignacionDocenteRequest Request) : IRequest<AsignacionDocenteDto>;

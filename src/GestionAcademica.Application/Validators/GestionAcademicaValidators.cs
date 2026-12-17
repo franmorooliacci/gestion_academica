@@ -1,6 +1,7 @@
 using FluentValidation;
 using GestionAcademica.Application.UseCases.Auth;
 using GestionAcademica.Application.UseCases.GestionAcademica;
+using GestionAcademica.Shared.Contracts.Validation;
 
 namespace GestionAcademica.Application.Validators;
 
@@ -114,11 +115,20 @@ public sealed class CreatePersonaCommandValidator : AbstractValidator<CreatePers
 {
     public CreatePersonaCommandValidator()
     {
-        RuleFor(x => x.Request.Nombre).NotEmpty().MaximumLength(80);
-        RuleFor(x => x.Request.Apellido).NotEmpty().MaximumLength(80);
-        RuleFor(x => x.Request.Dni).NotEmpty().MaximumLength(15);
-        RuleFor(x => x.Request.Email).NotEmpty().EmailAddress().MaximumLength(120);
-        RuleFor(x => x.Request.Username).NotEmpty().MaximumLength(60);
+        RuleFor(x => x.Request.Nombre).NotEmpty().WithMessage(PersonaValidation.NombreRequerido)
+            .MaximumLength(PersonaValidation.NombreMaxLength);
+        RuleFor(x => x.Request.Apellido).NotEmpty().WithMessage(PersonaValidation.ApellidoRequerido)
+            .MaximumLength(PersonaValidation.ApellidoMaxLength);
+        RuleFor(x => x.Request.Dni).NotEmpty().WithMessage(PersonaValidation.DniRequerido)
+            .Must(PersonaValidation.EsDniValido).WithMessage(PersonaValidation.DniFormato);
+        RuleFor(x => x.Request.Telefono).NotEmpty().WithMessage(PersonaValidation.TelefonoRequerido)
+            .Must(PersonaValidation.EsTelefonoValido).WithMessage(PersonaValidation.TelefonoFormato);
+        RuleFor(x => x.Request.Domicilio).NotEmpty().WithMessage(PersonaValidation.DomicilioRequerido)
+            .Must(PersonaValidation.EsDomicilioValido)
+            .WithMessage($"El domicilio no puede superar los {PersonaValidation.DomicilioMaxLength} caracteres.");
+        RuleFor(x => x.Request.Email).NotEmpty().WithMessage(PersonaValidation.EmailRequerido)
+            .Must(PersonaValidation.EsEmailValido).WithMessage(PersonaValidation.EmailFormato);
+        RuleFor(x => x.Request.Username).NotEmpty().MaximumLength(PersonaValidation.UsernameMaxLength);
         RuleFor(x => x.Request.Password).NotEmpty().MinimumLength(8);
         RuleFor(x => x.Request.FechaNacimiento).LessThan(DateOnly.FromDateTime(DateTime.Today));
     }
@@ -128,11 +138,20 @@ public sealed class UpdatePersonaCommandValidator : AbstractValidator<UpdatePers
 {
     public UpdatePersonaCommandValidator()
     {
-        RuleFor(x => x.Request.Nombre).NotEmpty().MaximumLength(80);
-        RuleFor(x => x.Request.Apellido).NotEmpty().MaximumLength(80);
-        RuleFor(x => x.Request.Dni).NotEmpty().MaximumLength(15);
-        RuleFor(x => x.Request.Email).NotEmpty().EmailAddress().MaximumLength(120);
-        RuleFor(x => x.Request.Username).NotEmpty().MaximumLength(60);
+        RuleFor(x => x.Request.Nombre).NotEmpty().WithMessage(PersonaValidation.NombreRequerido)
+            .MaximumLength(PersonaValidation.NombreMaxLength);
+        RuleFor(x => x.Request.Apellido).NotEmpty().WithMessage(PersonaValidation.ApellidoRequerido)
+            .MaximumLength(PersonaValidation.ApellidoMaxLength);
+        RuleFor(x => x.Request.Dni).NotEmpty().WithMessage(PersonaValidation.DniRequerido)
+            .Must(PersonaValidation.EsDniValido).WithMessage(PersonaValidation.DniFormato);
+        RuleFor(x => x.Request.Telefono).NotEmpty().WithMessage(PersonaValidation.TelefonoRequerido)
+            .Must(PersonaValidation.EsTelefonoValido).WithMessage(PersonaValidation.TelefonoFormato);
+        RuleFor(x => x.Request.Domicilio).NotEmpty().WithMessage(PersonaValidation.DomicilioRequerido)
+            .Must(PersonaValidation.EsDomicilioValido)
+            .WithMessage($"El domicilio no puede superar los {PersonaValidation.DomicilioMaxLength} caracteres.");
+        RuleFor(x => x.Request.Email).NotEmpty().WithMessage(PersonaValidation.EmailRequerido)
+            .Must(PersonaValidation.EsEmailValido).WithMessage(PersonaValidation.EmailFormato);
+        RuleFor(x => x.Request.Username).NotEmpty().MaximumLength(PersonaValidation.UsernameMaxLength);
         RuleFor(x => x.Request.FechaNacimiento).LessThan(DateOnly.FromDateTime(DateTime.Today));
     }
 }
@@ -142,11 +161,19 @@ public sealed class UpdateMiPersonaCommandValidator : AbstractValidator<UpdateMi
     public UpdateMiPersonaCommandValidator()
     {
         RuleFor(x => x.Solicitante.IdPersona).GreaterThan(0);
-        RuleFor(x => x.Request.Nombre).NotEmpty().MaximumLength(80);
-        RuleFor(x => x.Request.Apellido).NotEmpty().MaximumLength(80);
-        RuleFor(x => x.Request.Dni).NotEmpty().MaximumLength(15);
-        RuleFor(x => x.Request.Email).NotEmpty().EmailAddress().MaximumLength(120);
-        RuleFor(x => x.Request.Username).NotEmpty().MaximumLength(60);
+        RuleFor(x => x.Request.Nombre).NotEmpty().WithMessage(PersonaValidation.NombreRequerido)
+            .MaximumLength(PersonaValidation.NombreMaxLength);
+        RuleFor(x => x.Request.Apellido).NotEmpty().WithMessage(PersonaValidation.ApellidoRequerido)
+            .MaximumLength(PersonaValidation.ApellidoMaxLength);
+        RuleFor(x => x.Request.Dni).NotEmpty().WithMessage(PersonaValidation.DniRequerido)
+            .Must(PersonaValidation.EsDniValido).WithMessage(PersonaValidation.DniFormato);
+        RuleFor(x => x.Request.Telefono).NotEmpty().WithMessage(PersonaValidation.TelefonoRequerido)
+            .Must(PersonaValidation.EsTelefonoValido).WithMessage(PersonaValidation.TelefonoFormato);
+        RuleFor(x => x.Request.Domicilio).NotEmpty().WithMessage(PersonaValidation.DomicilioRequerido)
+            .Must(PersonaValidation.EsDomicilioValido)
+            .WithMessage($"El domicilio no puede superar los {PersonaValidation.DomicilioMaxLength} caracteres.");
+        RuleFor(x => x.Request.Email).NotEmpty().WithMessage(PersonaValidation.EmailRequerido)
+            .Must(PersonaValidation.EsEmailValido).WithMessage(PersonaValidation.EmailFormato);
         RuleFor(x => x.Request.FechaNacimiento).LessThan(DateOnly.FromDateTime(DateTime.Today));
     }
 }
@@ -244,6 +271,20 @@ public sealed class UpdateCondicionInscripcionComisionCommandValidator
     public UpdateCondicionInscripcionComisionCommandValidator()
     {
         RuleFor(x => x.Request.Condicion).IsInEnum();
+    }
+}
+
+public sealed class ActualizarCondicionesInscripcionComisionCommandValidator
+    : AbstractValidator<ActualizarCondicionesInscripcionComisionCommand>
+{
+    public ActualizarCondicionesInscripcionComisionCommandValidator()
+    {
+        RuleFor(x => x.Request.Items).NotNull().NotEmpty();
+        RuleForEach(x => x.Request.Items).ChildRules(item =>
+        {
+            item.RuleFor(x => x.IdInscripcionComision).GreaterThan(0);
+            item.RuleFor(x => x.Condicion).IsInEnum();
+        });
     }
 }
 

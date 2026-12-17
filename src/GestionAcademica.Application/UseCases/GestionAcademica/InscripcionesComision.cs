@@ -82,23 +82,30 @@ public sealed class GetInscripcionesComisionQueryHandler : IRequestHandler<GetIn
         return items.Select(ToDto).ToList();
     }
 
-    internal static InscripcionComisionDto ToDto(InscripcionComision i) => new(
-        i.IdInscripcionComision,
-        i.IdInscripcionCarrera,
-        i.IdComision,
-        i.Comision?.Codigo ?? string.Empty,
-        i.Comision?.Materia?.Nombre ?? string.Empty,
-        i.InscripcionCarrera?.Persona is null ? string.Empty : i.InscripcionCarrera.Persona.NombreCompleto,
-        i.Estado,
-        i.Condicion,
-        i.FechaInscripcion,
-        i.Comision?.Materia?.IdMateria ?? 0,
-        i.Comision?.Materia?.IdCarrera ?? 0,
-        i.Comision?.Materia?.Carrera?.Nombre ?? string.Empty,
-        i.InscripcionCarrera?.Persona?.Dni ?? string.Empty,
-        i.Comision?.IdPeriodo ?? 0,
-        i.Comision?.Periodo?.Anio,
-        i.Comision?.Periodo?.Tipo);
+    internal static InscripcionComisionDto ToDto(InscripcionComision i)
+    {
+        var hoy = DateOnly.FromDateTime(DateTime.Today);
+        var periodo = i.Comision?.Periodo;
+
+        return new InscripcionComisionDto(
+            i.IdInscripcionComision,
+            i.IdInscripcionCarrera,
+            i.IdComision,
+            i.Comision?.Codigo ?? string.Empty,
+            i.Comision?.Materia?.Nombre ?? string.Empty,
+            i.InscripcionCarrera?.Persona is null ? string.Empty : i.InscripcionCarrera.Persona.NombreCompleto,
+            i.Estado,
+            i.Condicion,
+            i.FechaInscripcion,
+            i.Comision?.Materia?.IdMateria ?? 0,
+            i.Comision?.Materia?.IdCarrera ?? 0,
+            i.Comision?.Materia?.Carrera?.Nombre ?? string.Empty,
+            i.InscripcionCarrera?.Persona?.Dni ?? string.Empty,
+            i.Comision?.IdPeriodo ?? 0,
+            periodo?.Anio,
+            periodo?.Tipo,
+            periodo is not null && PlazoEdicionService.PlazoVigente(hoy, periodo.FechaFin));
+    }
 }
 
 public sealed record CreateInscripcionComisionCommand(CrearInscripcionComisionRequest Request, Solicitante Solicitante)
@@ -206,7 +213,9 @@ public sealed class CreateInscripcionComisionCommandHandler : IRequestHandler<Cr
             inscripcionCarrera.Persona.Dni,
             comision.IdPeriodo,
             comision.Periodo.Anio,
-            comision.Periodo.Tipo);
+            comision.Periodo.Tipo,
+            PlazoEdicionService.PlazoVigente(
+                DateOnly.FromDateTime(DateTime.Today), comision.Periodo.FechaFin));
     }
 
     private async Task ValidarCorrelatividadesAsync(int idMateria, InscripcionCarrera inscripcionCarrera, CancellationToken ct)
@@ -300,7 +309,14 @@ public sealed class UpdateCondicionInscripcionComisionCommandHandler
     : IRequestHandler<UpdateCondicionInscripcionComisionCommand, InscripcionComisionDto>
 {
     private readonly IApplicationDbContext _db;
-    public UpdateCondicionInscripcionComisionCommandHandler(IApplicationDbContext db) => _db = db;
+    private readonly TimeProvider _tiempo;
+
+    public UpdateCondicionInscripcionComisionCommandHandler(
+        IApplicationDbContext db, TimeProvider? timeProvider = null)
+    {
+        _db = db;
+        _tiempo = timeProvider ?? TimeProvider.System;
+    }
 
     public async Task<InscripcionComisionDto> Handle(UpdateCondicionInscripcionComisionCommand command, CancellationToken ct)
     {
@@ -325,9 +341,109 @@ public sealed class UpdateCondicionInscripcionComisionCommandHandler
         if (!asignado)
             throw new AccesoDenegadoException("No está asignado a la comisión.");
 
+        var hoy = DateOnly.FromDateTime(_tiempo.GetLocalNow().DateTime);
+        var comision = inscripcion.Comision;
+        if (comision.Periodo is null)
+            throw new NotFoundException($"período de la comisión {comision.IdComision}");
+        if (!PlazoEdicionService.PlazoVigente(hoy, comision.Periodo.FechaFin))
+            throw new ReglaDeNegocioException(
+                $"El plazo para cargar la condición de cursada venció el {comision.Periodo.FechaFin:dd/MM/yyyy}.");
+
         inscripcion.Condicion = command.Request.Condicion;
         await _db.SaveChangesAsync(ct);
 
         return GetInscripcionesComisionQueryHandler.ToDto(inscripcion);
+    }
+}
+
+public sealed record ActualizarCondicionesInscripcionComisionCommand(
+    ActualizarCondicionesRequest Request,
+    Solicitante Solicitante) : IRequest<IReadOnlyList<InscripcionComisionDto>>;
+
+/// <summary>
+/// Guarda en una única transacción las condiciones modificadas de una comisión.
+/// Valida todas las filas antes de modificar para no dejar cambios parciales.
+/// </summary>
+public sealed class ActualizarCondicionesInscripcionComisionCommandHandler
+    : IRequestHandler<ActualizarCondicionesInscripcionComisionCommand, IReadOnlyList<InscripcionComisionDto>>
+{
+    private readonly IApplicationDbContext _db;
+    private readonly TimeProvider _tiempo;
+
+    public ActualizarCondicionesInscripcionComisionCommandHandler(
+        IApplicationDbContext db, TimeProvider? timeProvider = null)
+    {
+        _db = db;
+        _tiempo = timeProvider ?? TimeProvider.System;
+    }
+
+    public async Task<IReadOnlyList<InscripcionComisionDto>> Handle(
+        ActualizarCondicionesInscripcionComisionCommand command, CancellationToken ct)
+    {
+        var items = command.Request.Items;
+        if (items.Count == 0)
+            return [];
+
+        var ids = items.Select(i => i.IdInscripcionComision).ToList();
+        if (ids.Distinct().Count() != ids.Count)
+            throw new ReglaDeNegocioException("La misma inscripción aparece más de una vez.");
+
+        var inscripciones = await _db.InscripcionesComision
+            .Include(i => i.Comision).ThenInclude(c => c.Materia).ThenInclude(m => m.Carrera)
+            .Include(i => i.Comision).ThenInclude(c => c.Periodo)
+            .Include(i => i.InscripcionCarrera).ThenInclude(ic => ic.Persona)
+            .Where(i => ids.Contains(i.IdInscripcionComision))
+            .ToListAsync(ct);
+
+        if (inscripciones.Count != ids.Count)
+            throw new NotFoundException("alguna de las inscripciones a comisión indicadas");
+
+        var asignaciones = await _db.AsignacionesDocentes
+            .VigentesDe(command.Solicitante.IdPersona)
+            .Select(a => new { a.IdMateria, a.IdComision })
+            .ToListAsync(ct);
+
+        var materiasAsignadas = asignaciones
+            .Where(a => a.IdComision == null)
+            .Select(a => a.IdMateria)
+            .ToHashSet();
+        var comisionesAsignadas = asignaciones
+            .Where(a => a.IdComision != null)
+            .Select(a => a.IdComision!.Value)
+            .ToHashSet();
+
+        var hoy = DateOnly.FromDateTime(_tiempo.GetLocalNow().DateTime);
+        var porId = inscripciones.ToDictionary(i => i.IdInscripcionComision);
+
+        foreach (var item in items)
+        {
+            var inscripcion = porId[item.IdInscripcionComision];
+            var comision = inscripcion.Comision
+                ?? throw new NotFoundException($"comisión de la inscripción {inscripcion.IdInscripcionComision}");
+
+            if (inscripcion.Estado != EstadoInscripcionComision.Inscripto)
+                throw new ReglaDeNegocioException("Solo se puede cargar la condición de alumnos inscriptos.");
+
+            var asignado = materiasAsignadas.Contains(comision.IdMateria)
+                || comisionesAsignadas.Contains(comision.IdComision);
+            if (!asignado)
+                throw new AccesoDenegadoException("No está asignado a la comisión.");
+
+            if (comision.Periodo is null)
+                throw new NotFoundException($"período de la comisión {comision.IdComision}");
+            if (!PlazoEdicionService.PlazoVigente(hoy, comision.Periodo.FechaFin))
+                throw new ReglaDeNegocioException(
+                    $"El plazo para cargar la condición de cursada venció el {comision.Periodo.FechaFin:dd/MM/yyyy}.");
+        }
+
+        // Recién después de validar todo se aplican los cambios y se guardan juntos.
+        foreach (var item in items)
+            porId[item.IdInscripcionComision].Condicion = item.Condicion;
+
+        await _db.SaveChangesAsync(ct);
+
+        return items
+            .Select(item => GetInscripcionesComisionQueryHandler.ToDto(porId[item.IdInscripcionComision]))
+            .ToList();
     }
 }

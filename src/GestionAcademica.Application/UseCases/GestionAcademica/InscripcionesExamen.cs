@@ -294,7 +294,13 @@ public sealed record CerrarActaExamenCommand(
 public sealed class CerrarActaExamenCommandHandler : IRequestHandler<CerrarActaExamenCommand, List<InscripcionExamenDto>>
 {
     private readonly IApplicationDbContext _db;
-    public CerrarActaExamenCommandHandler(IApplicationDbContext db) => _db = db;
+    private readonly TimeProvider _tiempo;
+
+    public CerrarActaExamenCommandHandler(IApplicationDbContext db, TimeProvider? timeProvider = null)
+    {
+        _db = db;
+        _tiempo = timeProvider ?? TimeProvider.System;
+    }
 
     public async Task<List<InscripcionExamenDto>> Handle(CerrarActaExamenCommand command, CancellationToken ct)
     {
@@ -308,6 +314,11 @@ public sealed class CerrarActaExamenCommandHandler : IRequestHandler<CerrarActaE
 
         if (!asignado)
             throw new AccesoDenegadoException("No está asignado a la materia del examen.");
+
+        var hoy = DateOnly.FromDateTime(_tiempo.GetLocalNow().DateTime);
+        if (!PlazoEdicionService.ActaEditable(hoy, examen.Fecha))
+            throw new ReglaDeNegocioException(
+                $"El plazo para modificar el acta del examen venció el {examen.Fecha:dd/MM/yyyy}.");
 
         var items = command.Request.Items;
         if (items.Count == 0)

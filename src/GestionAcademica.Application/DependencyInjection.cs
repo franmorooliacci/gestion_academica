@@ -17,6 +17,7 @@ public static class DependencyInjection
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 
         services.AddScoped<IUserProfileService, UserProfileService>();
+        services.AddSingleton<TimeProvider>(TimeProvider.System);
 
         return services;
     }

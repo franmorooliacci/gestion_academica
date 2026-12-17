@@ -41,4 +41,12 @@ public sealed class InscripcionesComisionController : ApiControllerBase
         int id, [FromBody] ActualizarCondicionRequest request, CancellationToken ct)
         => Ok(await _sender.Send(
             new UpdateCondicionInscripcionComisionCommand(id, request, SolicitanteActual), ct));
+
+    /// <summary>Guardado atómico de las condiciones modificadas de una comisión.</summary>
+    [HttpPatch("condiciones")]
+    [Authorize(Policy = Policies.Profesor)]
+    public async Task<ActionResult<IReadOnlyList<InscripcionComisionDto>>> UpdateCondiciones(
+        [FromBody] ActualizarCondicionesRequest request, CancellationToken ct)
+        => Ok(await _sender.Send(
+            new ActualizarCondicionesInscripcionComisionCommand(request, SolicitanteActual), ct));
 }

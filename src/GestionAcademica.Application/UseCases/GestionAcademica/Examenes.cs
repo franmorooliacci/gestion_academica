@@ -1,6 +1,7 @@
 using GestionAcademica.Application.Interfaces;
 using GestionAcademica.Domain.Entities;
 using GestionAcademica.Domain.Exceptions;
+using GestionAcademica.Domain.Services;
 using GestionAcademica.Shared.Contracts.DTOs;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -44,7 +45,8 @@ public sealed class GetExamenesQueryHandler : IRequestHandler<GetExamenesQuery, 
         e.Periodo?.Tipo,
         e.Periodo?.InscripcionFinalesAbierta ?? false,
         e.Fecha,
-        e.Aula);
+        e.Aula,
+        PlazoEdicionService.ActaEditable(DateOnly.FromDateTime(DateTime.Today), e.Fecha));
 }
 
 public sealed record GetExamenByIdQuery(int Id) : IRequest<ExamenDto>;

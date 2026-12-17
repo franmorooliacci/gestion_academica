@@ -57,7 +57,8 @@ public sealed class GetInscripcionesCarreraQueryHandler : IRequestHandler<GetIns
         ic.Carrera?.Nombre ?? string.Empty,
         ic.FechaInscripcion,
         ic.AnioUltimaReinscripcion,
-        ic.Estado);
+        ic.Estado,
+        ic.Persona?.Dni ?? string.Empty);
 }
 
 public sealed record CreateInscripcionCarreraCommand(CrearInscripcionCarreraRequest Request) : IRequest<InscripcionCarreraDto>;
