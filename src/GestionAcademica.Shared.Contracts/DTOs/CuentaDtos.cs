@@ -10,7 +10,14 @@ public sealed record EstadoAcademicoDto(
     EstadoAcademicoResumenDto Resumen,
     IReadOnlyList<InscripcionCarreraDto> InscripcionesCarrera,
     IReadOnlyList<InscripcionComisionDto> Cursadas,
-    IReadOnlyList<NotaFinalDto> Notas);
+    IReadOnlyList<NotaFinalDto> Notas)
+{
+    /// <summary>
+    /// Estadísticas por inscripción a carrera. Es una propiedad con valor por defecto
+    /// para tolerar respuestas de una API previa mientras se actualiza el backend.
+    /// </summary>
+    public IReadOnlyList<EstadisticaCarreraDto> EstadisticasCarrera { get; init; } = [];
+}
 
 /// <summary>
 /// Resumen académico calculado en el backend con las mismas reglas de dominio que el
@@ -21,7 +28,25 @@ public sealed record EstadoAcademicoResumenDto(
     int MateriasRegularizadas,
     int MateriasAprobadas,
     int FinalesAprobados,
-    decimal? PromedioAprobadas);
+    decimal? PromedioAprobadas,
+    decimal? PromedioGeneral = null);
+
+/// <summary>
+/// Estadísticas de una inscripción a carrera concreta. Los conteos de materias salen de
+/// la clasificación del plan con las mismas reglas que el avance; "Puede cursar" y
+/// "Faltan correlativas" solo aplican a inscripciones activas.
+/// </summary>
+public sealed record EstadisticaCarreraDto(
+    int IdInscripcionCarrera,
+    int IdCarrera,
+    string CarreraNombre,
+    int MateriasAprobadas,
+    int MateriasRegularizadas,
+    int MateriasEnCurso,
+    int MateriasLibres,
+    int? PuedeCursar,
+    int? FaltanCorrelativas,
+    decimal? PromedioGeneral);
 
 /// <summary>
 /// Avance del alumno sobre el plan de una carrera: una fila por materia con su estado

@@ -13,7 +13,8 @@ public sealed record ExamenDto(
     TipoPeriodo? PeriodoTipo,
     bool InscripcionFinalesAbierta,
     DateTime Fecha,
-    string? Aula);
+    string? Aula,
+    bool PuedeEditarActa = false);
 
 public sealed record CrearExamenRequest(
     int IdMateria,

@@ -15,7 +15,10 @@ public sealed record PersonaDto(
     string Username,
     bool Activo,
     IReadOnlyList<RolDto> Roles,
-    IReadOnlyList<CarreraActivaDto> Carreras);
+    IReadOnlyList<CarreraActivaDto> Carreras)
+{
+    public string NombreCompleto => $"{Apellido}, {Nombre}";
+}
 
 public sealed record CrearPersonaRequest(
     string Nombre,
@@ -44,6 +47,20 @@ public sealed record ActualizarPersonaRequest(
     bool? Activo = null);
 
 /// <summary>
+/// Edición de los datos personales propios. No incluye username ni roles/estado:
+/// el servidor conserva el nombre de usuario almacenado.
+/// </summary>
+public sealed record ActualizarPerfilRequest(
+    string Nombre,
+    string Apellido,
+    string Dni,
+    Sexo Sexo,
+    DateOnly FechaNacimiento,
+    string? Telefono,
+    string? Domicilio,
+    string Email);
+
+/// <summary>
 /// Expediente completo de una persona: datos, resumen académico/laboral, inscripciones
 /// a carrera, cursadas, notas de examen y asignaciones docentes. Se arma en el backend
 /// para que el cliente no tenga que correlacionar varias colecciones ni recalcular reglas.
@@ -66,7 +83,8 @@ public sealed record PersonaPerfilResumenDto(
     int MateriasAprobadas,
     int FinalesAprobados,
     decimal? PromedioAprobadas,
-    int AsignacionesActivas);
+    int AsignacionesActivas,
+    decimal? PromedioGeneral = null);
 
 /// <summary>Nota de un final rendido: materia, fecha del examen, estado y nota.</summary>
 public sealed record NotaFinalDto(

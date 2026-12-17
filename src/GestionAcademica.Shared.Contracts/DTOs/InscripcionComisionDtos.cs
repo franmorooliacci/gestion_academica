@@ -18,9 +18,15 @@ public sealed record InscripcionComisionDto(
     string PersonaDni,
     int IdPeriodo,
     short? PeriodoAnio,
-    TipoPeriodo? PeriodoTipo);
+    TipoPeriodo? PeriodoTipo,
+    bool PuedeEditarCondicion = false);
 
 public sealed record CrearInscripcionComisionRequest(int IdInscripcionCarrera, int IdComision);
 
 /// <summary>Carga de condición de cursada por parte del profesor.</summary>
 public sealed record ActualizarCondicionRequest(CondicionCursada Condicion);
+
+/// <summary>Guardado atómico de las condiciones modificadas de una comisión.</summary>
+public sealed record ActualizarCondicionesRequest(IReadOnlyList<ActualizarCondicionItem> Items);
+
+public sealed record ActualizarCondicionItem(int IdInscripcionComision, CondicionCursada Condicion);
