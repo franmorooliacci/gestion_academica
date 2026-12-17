@@ -21,15 +21,18 @@ builder.Services.AddAuthorizationCore();
 // vean el mismo JWT que la UI.
 builder.Services.AddSingleton<SessionService>();
 builder.Services.AddScoped<AuthenticationStateProvider, AuthStateProvider>();
+builder.Services.AddTransient<NetworkExceptionHandler>();
 builder.Services.AddTransient<AuthHeaderHandler>();
 builder.Services.AddTransient<TokenRefreshHandler>();
 builder.Services.AddTransient<ITokenRefreshService, TokenRefreshService>();
 
-builder.Services.AddHttpClient<IAuthApi, AuthApi>(client => client.BaseAddress = apiUri);
+builder.Services.AddHttpClient<IAuthApi, AuthApi>(client => client.BaseAddress = apiUri)
+    .AddHttpMessageHandler<NetworkExceptionHandler>();
 
 // Validación pública de certificados: sin token, igual que el endpoint de la API.
 builder.Services.AddHttpClient<IValidacionCertificadosApi, ValidacionCertificadosApi>(
-    client => client.BaseAddress = apiUri);
+        client => client.BaseAddress = apiUri)
+    .AddHttpMessageHandler<NetworkExceptionHandler>();
 
 AddAuthenticatedApi<ISessionApi, SessionApi>(builder.Services, apiUri);
 AddAuthenticatedApi<ICuentaApi, CuentaApi>(builder.Services, apiUri);
@@ -51,6 +54,7 @@ static void AddAuthenticatedApi<TClient, TImplementation>(
 {
     services
         .AddHttpClient<TClient, TImplementation>(client => client.BaseAddress = apiUri)
+        .AddHttpMessageHandler<NetworkExceptionHandler>()
         .AddHttpMessageHandler<TokenRefreshHandler>()
         .AddHttpMessageHandler<AuthHeaderHandler>();
 }

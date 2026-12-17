@@ -45,6 +45,7 @@ else if (_persona is not null)
         <div class="ga-field">
           <label for="perfil-dni">DNI</label>
           <FluentTextField id="perfil-dni" @bind-Value="_dni" />
+          <span class="ga-caption">7 u 8 números. Se quitan espacios y puntos al guardar.</span>
         </div>
         <div class="ga-field">
           <label for="perfil-nacimiento">Fecha de nacimiento</label>
@@ -63,6 +64,7 @@ else if (_persona is not null)
         <div class="ga-field">
           <label for="perfil-telefono">Teléfono</label>
           <FluentTextField id="perfil-telefono" @bind-Value="_telefono" />
+          <span class="ga-caption">Exactamente 10 números, sin empezar por 0.</span>
         </div>
         <div class="ga-field ga-span-2">
           <label for="perfil-domicilio">Domicilio</label>
@@ -74,7 +76,8 @@ else if (_persona is not null)
         </div>
         <div class="ga-field">
           <label for="perfil-usuario">Usuario</label>
-          <FluentTextField id="perfil-usuario" @bind-Value="_username" />
+          <input id="perfil-usuario" class="ga-control" value="@_username" readonly aria-readonly="true" />
+          <span class="ga-caption">El nombre de usuario solo lo puede modificar la institución.</span>
         </div>
       </div>
 
@@ -242,18 +245,15 @@ else if (_persona is not null)
 
         try
         {
-            var request = new ActualizarPersonaRequest(
+            var request = new ActualizarPerfilRequest(
                 _nombre.Trim(),
                 _apellido.Trim(),
-                _dni.Trim(),
+                PersonaValidation.NormalizarDni(_dni),
                 _sexo,
                 DateOnly.FromDateTime(_fechaNacimiento),
                 NullIfEmpty(_telefono),
                 NullIfEmpty(_domicilio),
-                _email.Trim(),
-                _username.Trim(),
-                IdsRoles: null,
-                Activo: null);
+                _email.Trim());
 
             var persona = await CuentaApi.UpdatePersonaAsync(request, _cts.Token);
             Aplicar(persona);
@@ -327,14 +327,27 @@ else if (_persona is not null)
 
     private string? ValidarDatos()
     {
-        if (string.IsNullOrWhiteSpace(_nombre) || string.IsNullOrWhiteSpace(_apellido))
-            return "El nombre y el apellido son obligatorios.";
-        if (string.IsNullOrWhiteSpace(_dni))
-            return "El DNI es obligatorio.";
-        if (string.IsNullOrWhiteSpace(_email) || !_email.Contains("@", StringComparison.Ordinal))
-            return "Ingresá un email válido.";
-        if (string.IsNullOrWhiteSpace(_username))
-            return "El usuario es obligatorio.";
+        if (!PersonaValidation.TieneTexto(_nombre, PersonaValidation.NombreMaxLength))
+            return PersonaValidation.NombreRequerido;
+        if (!PersonaValidation.TieneTexto(_apellido, PersonaValidation.ApellidoMaxLength))
+            return PersonaValidation.ApellidoRequerido;
+        var dni = PersonaValidation.NormalizarDni(_dni);
+        if (dni.Length == 0)
+            return PersonaValidation.DniRequerido;
+        if (!PersonaValidation.EsDniValido(dni))
+            return PersonaValidation.DniFormato;
+        if (string.IsNullOrWhiteSpace(_telefono))
+            return PersonaValidation.TelefonoRequerido;
+        if (!PersonaValidation.EsTelefonoValido(_telefono))
+            return PersonaValidation.TelefonoFormato;
+        if (string.IsNullOrWhiteSpace(_domicilio))
+            return PersonaValidation.DomicilioRequerido;
+        if (!PersonaValidation.EsDomicilioValido(_domicilio))
+            return $"El domicilio no puede superar los {PersonaValidation.DomicilioMaxLength} caracteres.";
+        if (string.IsNullOrWhiteSpace(_email))
+            return PersonaValidation.EmailRequerido;
+        if (!PersonaValidation.EsEmailValido(_email))
+            return PersonaValidation.EmailFormato;
         if (_fechaNacimiento.Date >= DateTime.Today)
             return "La fecha de nacimiento debe ser anterior a hoy.";
 

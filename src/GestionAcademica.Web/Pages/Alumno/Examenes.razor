@@ -53,11 +53,13 @@ else
               <div class="ga-field ga-field-search">
                 <label for="filtro-examenes">Buscar</label>
                 <input id="filtro-examenes" class="ga-control" placeholder="Materia"
-                       @bind="_textoDisponibles" @bind:event="oninput" />
+                       @bind="_textoDisponibles" @bind:event="oninput"
+                       @bind:after="() => _pagerDisponibles.Page = 1" />
               </div>
               <div class="ga-field">
                 <label for="filtro-materia-examenes">Materia</label>
-                <select id="filtro-materia-examenes" @bind="_materiaFiltroDisponibles" @bind:after="AjustarAnioMateria">
+                <select id="filtro-materia-examenes" @bind="_materiaFiltroDisponibles"
+                        @bind:after="OnMateriaDisponiblesChanged">
                   <option value="0">Todas</option>
                   @foreach (var materia in MateriasDisponibles)
                   {
@@ -67,7 +69,8 @@ else
               </div>
               <div class="ga-field">
                 <label for="filtro-anio-examenes">Año</label>
-                <select id="filtro-anio-examenes" @bind="_anioFiltroDisponibles">
+                <select id="filtro-anio-examenes" @bind="_anioFiltroDisponibles"
+                        @bind:after="() => OnFiltroDisponiblesChanged(FiltroDisponibles.Anio)">
                   <option value="0">Todos</option>
                   @foreach (var anio in AniosDisponibles)
                   {
@@ -83,7 +86,7 @@ else
             <div class="ga-empty">
               <h3>Sin mesas para inscribirte</h3>
               <p>No hay mesas abiertas para las materias que podés rendir con los filtros seleccionados.</p>
-              <FluentAnchor Href="/alumno/carrera" Appearance="Appearance.Accent">Ver mi avance</FluentAnchor>
+              <FluentAnchor Href="/alumno/avance" Appearance="Appearance.Accent">Ver mi avance</FluentAnchor>
             </div>
           }
           else
@@ -123,11 +126,13 @@ else
               <div class="ga-field ga-field-search">
                 <label for="filtro-mis-examenes">Buscar</label>
                 <input id="filtro-mis-examenes" class="ga-control" placeholder="Materia"
-                       @bind="_textoMis" @bind:event="oninput" />
+                       @bind="_textoMis" @bind:event="oninput"
+                       @bind:after="() => _pagerMis.Page = 1" />
               </div>
               <div class="ga-field">
                 <label for="filtro-materia-mis-examenes">Materia</label>
-                <select id="filtro-materia-mis-examenes" @bind="_materiaFiltroMis">
+                <select id="filtro-materia-mis-examenes" @bind="_materiaFiltroMis"
+                        @bind:after="() => OnFiltroMisChanged(FiltroMis.Materia)">
                   <option value="0">Todas</option>
                   @foreach (var materia in MateriasMisExamenes)
                   {
@@ -137,9 +142,10 @@ else
               </div>
               <div class="ga-field">
                 <label for="filtro-estado-mis-examenes">Estado</label>
-                <select id="filtro-estado-mis-examenes" @bind="_estadoFiltroMis">
+                <select id="filtro-estado-mis-examenes" @bind="_estadoFiltroMis"
+                        @bind:after="() => OnFiltroMisChanged(FiltroMis.Estado)">
                   <option value="">Todos</option>
-                  @foreach (var estado in Enum.GetValues<EstadoInscripcionExamen>())
+                  @foreach (var estado in EstadosMisDisponibles)
                   {
                     <option value="@estado">@EnumTextos.De(estado)</option>
                   }
@@ -248,72 +254,96 @@ else
         }
     }
 
-    private IReadOnlyList<MateriaOpcion> MateriasDisponibles => _materias
-        .Where(m => _inscripcionesCarrera.Any(ic => ic.IdCarrera == m.IdCarrera))
-        .OrderBy(m => m.Nombre)
-        .Select(m => new MateriaOpcion(m.Id, m.Nombre))
-        .ToList();
-
-    private IReadOnlyList<short> AniosDisponibles
+    private IEnumerable<ExamenDto> AplicarDisponibles(
+        IEnumerable<ExamenDto> origen,
+        bool materia = true,
+        bool anio = true,
+        bool texto = true)
     {
-        get
+        var consulta = origen.Where(PuedeInscribirse);
+        if (materia && _materiaFiltroDisponibles != 0)
+            consulta = consulta.Where(e => e.IdMateria == _materiaFiltroDisponibles);
+        if (anio && _anioFiltroDisponibles != 0)
+            consulta = consulta.Where(e =>
+                _materiasPorId.TryGetValue(e.IdMateria, out var m)
+                && m.AnioEnCarrera == _anioFiltroDisponibles);
+        if (texto && !string.IsNullOrWhiteSpace(_textoDisponibles))
         {
-            // Con una materia elegida, el año queda determinado por esa materia.
-            if (_materiaFiltroDisponibles != 0)
-            {
-                var materia = _materiasPorId.GetValueOrDefault(_materiaFiltroDisponibles);
-                return materia is null ? [] : [materia.AnioEnCarrera];
-            }
-
-            return _materias
-                .Where(m => _inscripcionesCarrera.Any(ic => ic.IdCarrera == m.IdCarrera))
-                .Select(m => m.AnioEnCarrera)
-                .Distinct()
-                .OrderBy(a => a)
-                .ToList();
+            var termino = _textoDisponibles.Trim();
+            consulta = consulta.Where(e =>
+                e.MateriaNombre.Contains(termino, StringComparison.OrdinalIgnoreCase));
         }
+
+        return consulta;
     }
 
-    private IReadOnlyList<MateriaOpcion> MateriasMisExamenes => _misExamenes
+    private IEnumerable<NotaFinalDto> AplicarMis(
+        IEnumerable<NotaFinalDto> origen,
+        bool materia = true,
+        bool estado = true,
+        bool texto = true)
+    {
+        var consulta = origen;
+        if (materia && _materiaFiltroMis != 0)
+            consulta = consulta.Where(n => n.IdMateria == _materiaFiltroMis);
+        if (estado && !string.IsNullOrEmpty(_estadoFiltroMis))
+            consulta = consulta.Where(n => n.Estado.ToString() == _estadoFiltroMis);
+        if (texto && !string.IsNullOrWhiteSpace(_textoMis))
+        {
+            var termino = _textoMis.Trim();
+            consulta = consulta.Where(n =>
+                n.MateriaNombre.Contains(termino, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return consulta;
+    }
+
+    private IReadOnlyList<MateriaOpcion> MateriasDisponibles => AplicarDisponibles(
+            _examenes, materia: false)
+        .Select(e => new MateriaOpcion(e.IdMateria, e.MateriaNombre))
+        .DistinctBy(m => m.Id)
+        .OrderBy(m => m.Nombre)
+        .ToList();
+
+    private IReadOnlyList<short> AniosDisponibles => AplicarDisponibles(_examenes, anio: false)
+        .Select(e => _materiasPorId.TryGetValue(e.IdMateria, out var m) ? m.AnioEnCarrera : (short)0)
+        .Where(a => a > 0)
+        .Distinct()
+        .OrderBy(a => a)
+        .ToList();
+
+    private IReadOnlyList<MateriaOpcion> MateriasMisExamenes => AplicarMis(
+            _misExamenes, materia: false)
         .Select(n => new MateriaOpcion(n.IdMateria, n.MateriaNombre))
         .DistinctBy(m => m.Id)
         .OrderBy(m => m.Nombre)
         .ToList();
 
-    private IReadOnlyList<ExamenDto> FiltradasDisponibles
-    {
-        get
-        {
-            var texto = (_textoDisponibles ?? string.Empty).Trim();
+    private IReadOnlyList<EstadoInscripcionExamen> EstadosMisDisponibles => AplicarMis(
+            _misExamenes, estado: false)
+        .Select(n => n.Estado)
+        .Distinct()
+        .OrderBy(e => e)
+        .ToList();
 
-            return _examenes
-                .Where(PuedeInscribirse)
-                .Where(e => _materiaFiltroDisponibles == 0 || e.IdMateria == _materiaFiltroDisponibles)
-                .Where(e => _anioFiltroDisponibles == 0
-                            || (_materiasPorId.TryGetValue(e.IdMateria, out var materia)
-                                && materia.AnioEnCarrera == _anioFiltroDisponibles))
-                .Where(e => texto.Length == 0
-                            || e.MateriaNombre.Contains(texto, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(e => e.Fecha)
-                .ToList();
-        }
+    private IReadOnlyList<ExamenDto> FiltradasDisponibles => AplicarDisponibles(_examenes)
+        .OrderBy(e => e.Fecha)
+        .ToList();
+
+    private IReadOnlyList<NotaFinalDto> FiltradasMis => AplicarMis(_misExamenes)
+        .OrderByDescending(n => n.FechaExamen)
+        .ToList();
+
+    private enum FiltroDisponibles
+    {
+        Materia,
+        Anio,
     }
 
-    private IReadOnlyList<NotaFinalDto> FiltradasMis
+    private enum FiltroMis
     {
-        get
-        {
-            var texto = (_textoMis ?? string.Empty).Trim();
-
-            return _misExamenes
-                .Where(n => _materiaFiltroMis == 0 || n.IdMateria == _materiaFiltroMis)
-                .Where(n => string.IsNullOrEmpty(_estadoFiltroMis)
-                            || n.Estado.ToString() == _estadoFiltroMis)
-                .Where(n => texto.Length == 0
-                            || n.MateriaNombre.Contains(texto, StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(n => n.FechaExamen)
-                .ToList();
-        }
+        Materia,
+        Estado,
     }
 
     protected override void OnParametersSet()
@@ -400,6 +430,55 @@ else
         var materia = _materiasPorId.GetValueOrDefault(_materiaFiltroDisponibles);
         if (materia is not null)
             _anioFiltroDisponibles = materia.AnioEnCarrera;
+    }
+
+    private void OnMateriaDisponiblesChanged()
+    {
+        AjustarAnioMateria();
+        OnFiltroDisponiblesChanged(FiltroDisponibles.Materia);
+    }
+
+    private void OnFiltroDisponiblesChanged(FiltroDisponibles cambiado)
+    {
+        for (var vuelta = 0; vuelta < 3; vuelta++)
+        {
+            var cambio = false;
+
+            if (cambiado != FiltroDisponibles.Materia && _materiaFiltroDisponibles != 0
+                && MateriasDisponibles.All(m => m.Id != _materiaFiltroDisponibles))
+            {
+                _materiaFiltroDisponibles = 0;
+                cambio = true;
+            }
+            if (cambiado != FiltroDisponibles.Anio && _anioFiltroDisponibles != 0
+                && !AniosDisponibles.Contains((short)_anioFiltroDisponibles))
+            {
+                _anioFiltroDisponibles = 0;
+                cambio = true;
+            }
+
+            if (!cambio)
+                break;
+        }
+
+        _pagerDisponibles.Page = 1;
+    }
+
+    private void OnFiltroMisChanged(FiltroMis cambiado)
+    {
+        if (cambiado != FiltroMis.Materia && _materiaFiltroMis != 0
+            && MateriasMisExamenes.All(m => m.Id != _materiaFiltroMis))
+        {
+            _materiaFiltroMis = 0;
+        }
+
+        if (cambiado != FiltroMis.Estado && !string.IsNullOrEmpty(_estadoFiltroMis)
+            && EstadosMisDisponibles.All(e => e.ToString() != _estadoFiltroMis))
+        {
+            _estadoFiltroMis = string.Empty;
+        }
+
+        _pagerMis.Page = 1;
     }
 
     private InscripcionCarreraDto? InscripcionCarreraPara(ExamenDto examen)

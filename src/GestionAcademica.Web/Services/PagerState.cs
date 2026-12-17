@@ -6,6 +6,7 @@ public sealed class PagerState
     private static readonly int[] DefaultPageSizes = [10, 25, 50];
 
     public int Page { get; set; } = 1;
+    public void Reset() => Page = 1;
     public int PageSize { get; set; } = 10;
     public IReadOnlyList<int> PageSizes => DefaultPageSizes;
 

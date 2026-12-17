@@ -4,11 +4,12 @@
       <div class="ga-field ga-field-search">
         <label for="filtro-cursadas">Buscar</label>
         <input id="filtro-cursadas" class="ga-control" placeholder="Materia o comisión"
-               @bind="_texto" @bind:event="oninput" />
+               @bind="_texto" @bind:event="oninput" @bind:after="OnTextoChanged" />
       </div>
       <div class="ga-field">
         <label for="filtro-carrera-cursadas">Carrera</label>
-        <select id="filtro-carrera-cursadas" @bind="_carreraFiltro">
+        <select id="filtro-carrera-cursadas" @bind="_carreraFiltro"
+                @bind:after="() => OnFiltroChanged(FiltroCampo.Carrera)">
           <option value="0">Todas</option>
           @foreach (var carrera in CarrerasDisponibles)
           {
@@ -18,7 +19,8 @@
       </div>
       <div class="ga-field">
         <label for="filtro-materia-cursadas">Materia</label>
-        <select id="filtro-materia-cursadas" @bind="_materiaFiltro" @bind:after="AjustarAnioMateria">
+        <select id="filtro-materia-cursadas" @bind="_materiaFiltro"
+                @bind:after="OnMateriaChanged">
           <option value="0">Todas</option>
           @foreach (var materia in MateriasDisponibles)
           {
@@ -28,7 +30,8 @@
       </div>
       <div class="ga-field">
         <label for="filtro-anio-cursadas">Año</label>
-        <select id="filtro-anio-cursadas" @bind="_anioFiltro">
+        <select id="filtro-anio-cursadas" @bind="_anioFiltro"
+                @bind:after="() => OnFiltroChanged(FiltroCampo.Anio)">
           <option value="0">Todos</option>
           @foreach (var anio in AniosDisponibles)
           {
@@ -38,7 +41,8 @@
       </div>
       <div class="ga-field">
         <label for="filtro-periodo-cursadas">Período</label>
-        <select id="filtro-periodo-cursadas" @bind="_periodoFiltro">
+        <select id="filtro-periodo-cursadas" @bind="_periodoFiltro"
+                @bind:after="() => OnFiltroChanged(FiltroCampo.Periodo)">
           <option value="0">Todos</option>
           @foreach (var periodo in PeriodosDisponibles)
           {
@@ -54,7 +58,7 @@
     <div class="ga-empty">
       <h3>Sin comisiones para inscribirte</h3>
       <p>No hay comisiones abiertas para las materias que podés cursar con los filtros seleccionados.</p>
-      <FluentAnchor Href="/alumno/carrera" Appearance="Appearance.Accent">Ver mi avance</FluentAnchor>
+      <FluentAnchor Href="/alumno/avance" Appearance="Appearance.Accent">Ver mi avance</FluentAnchor>
     </div>
   }
   else
@@ -98,42 +102,64 @@
     [Parameter] public int? InscribiendoId { get; set; }
     [Parameter] public EventCallback<CursadaOferta> OnInscribir { get; set; }
 
-    private IReadOnlyList<CarreraOpcion> CarrerasDisponibles => Ofertas
+    private IEnumerable<CursadaOferta> Aplicar(
+        IEnumerable<CursadaOferta> origen,
+        bool carrera = true,
+        bool materia = true,
+        bool anio = true,
+        bool periodo = true,
+        bool texto = true)
+    {
+        var consulta = origen;
+        if (carrera && _carreraFiltro != 0)
+            consulta = consulta.Where(o => o.IdCarrera == _carreraFiltro);
+        if (materia && _materiaFiltro != 0)
+            consulta = consulta.Where(o => o.IdMateria == _materiaFiltro);
+        if (anio && _anioFiltro != 0)
+            consulta = consulta.Where(o => o.AnioEnCarrera == _anioFiltro);
+        if (periodo && _periodoFiltro != 0)
+            consulta = consulta.Where(o => o.IdPeriodo == _periodoFiltro);
+        if (texto && !string.IsNullOrWhiteSpace(_texto))
+        {
+            var termino = _texto.Trim();
+            consulta = consulta.Where(o =>
+                o.MateriaNombre.Contains(termino, StringComparison.OrdinalIgnoreCase)
+                || o.ComisionCodigo.Contains(termino, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return consulta;
+    }
+
+    private IReadOnlyList<CarreraOpcion> CarrerasDisponibles => Aplicar(Ofertas, carrera: false)
         .Select(o => new CarreraOpcion(o.IdCarrera, o.CarreraNombre))
         .DistinctBy(c => c.Id)
         .OrderBy(c => c.Nombre)
         .ToList();
 
-    private IReadOnlyList<PeriodoOpcion> PeriodosDisponibles => Ofertas
+    private IReadOnlyList<PeriodoOpcion> PeriodosDisponibles => Aplicar(Ofertas, periodo: false)
         .Select(o => new PeriodoOpcion(o.IdPeriodo, o.PeriodoNombre))
         .DistinctBy(p => p.Id)
         .OrderByDescending(p => p.Nombre)
         .ToList();
 
-    private IReadOnlyList<MateriaOpcion> MateriasDisponibles => Ofertas
+    private IReadOnlyList<MateriaOpcion> MateriasDisponibles => Aplicar(Ofertas, materia: false)
         .Select(o => new MateriaOpcion(o.IdMateria, o.MateriaNombre, o.AnioEnCarrera))
         .DistinctBy(m => m.Id)
         .OrderBy(m => m.Nombre)
         .ToList();
 
-    private IReadOnlyList<short> AniosDisponibles
-    {
-        get
-        {
-            // Con una materia elegida, el año queda determinado por esa materia.
-            if (_materiaFiltro != 0)
-            {
-                var materia = Ofertas.FirstOrDefault(o => o.IdMateria == _materiaFiltro);
-                return materia is null ? [] : [materia.AnioEnCarrera];
-            }
+    private IReadOnlyList<short> AniosDisponibles => Aplicar(Ofertas, anio: false)
+        .Select(o => o.AnioEnCarrera)
+        .Distinct()
+        .OrderBy(a => a)
+        .ToList();
 
-            return Ofertas
-                .Where(o => _carreraFiltro == 0 || o.IdCarrera == _carreraFiltro)
-                .Select(o => o.AnioEnCarrera)
-                .Distinct()
-                .OrderBy(a => a)
-                .ToList();
-        }
+    private void OnTextoChanged() => _pager.Page = 1;
+
+    private void OnMateriaChanged()
+    {
+        AjustarAnioMateria();
+        OnFiltroChanged(FiltroCampo.Materia);
     }
 
     private void AjustarAnioMateria()
@@ -149,27 +175,61 @@
             _anioFiltro = materia.AnioEnCarrera;
     }
 
-    private IReadOnlyList<CursadaOferta> Filtradas
+    private void OnFiltroChanged(FiltroCampo cambiado)
     {
-        get
+        // Se conserva el filtro recién elegido y se descartan las selecciones que
+        // quedaron fuera de las opciones disponibles con el resto de filtros.
+        for (var vuelta = 0; vuelta < 4; vuelta++)
         {
-            var texto = (_texto ?? string.Empty).Trim();
-            return Ofertas
-                .Where(o => _carreraFiltro == 0 || o.IdCarrera == _carreraFiltro)
-                .Where(o => _materiaFiltro == 0 || o.IdMateria == _materiaFiltro)
-                .Where(o => _anioFiltro == 0 || o.AnioEnCarrera == _anioFiltro)
-                .Where(o => _periodoFiltro == 0 || o.IdPeriodo == _periodoFiltro)
-                .Where(o => texto.Length == 0
-                            || o.MateriaNombre.Contains(texto, StringComparison.OrdinalIgnoreCase)
-                            || o.ComisionCodigo.Contains(texto, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(o => o.CarreraNombre)
-                .ThenBy(o => o.MateriaNombre)
-                .ThenBy(o => o.ComisionCodigo)
-                .ToList();
+            var cambio = false;
+
+            if (cambiado != FiltroCampo.Carrera && _carreraFiltro != 0
+                && CarrerasDisponibles.All(c => c.Id != _carreraFiltro))
+            {
+                _carreraFiltro = 0;
+                cambio = true;
+            }
+            if (cambiado != FiltroCampo.Materia && _materiaFiltro != 0
+                && MateriasDisponibles.All(m => m.Id != _materiaFiltro))
+            {
+                _materiaFiltro = 0;
+                cambio = true;
+            }
+            if (cambiado != FiltroCampo.Anio && _anioFiltro != 0
+                && !AniosDisponibles.Contains((short)_anioFiltro))
+            {
+                _anioFiltro = 0;
+                cambio = true;
+            }
+            if (cambiado != FiltroCampo.Periodo && _periodoFiltro != 0
+                && PeriodosDisponibles.All(p => p.Id != _periodoFiltro))
+            {
+                _periodoFiltro = 0;
+                cambio = true;
+            }
+
+            if (!cambio)
+                break;
         }
+
+        _pager.Page = 1;
     }
 
+    private IReadOnlyList<CursadaOferta> Filtradas => Aplicar(Ofertas)
+        .OrderBy(o => o.CarreraNombre)
+        .ThenBy(o => o.MateriaNombre)
+        .ThenBy(o => o.ComisionCodigo)
+        .ToList();
+
     private Task Inscribir(CursadaOferta oferta) => OnInscribir.InvokeAsync(oferta);
+
+    private enum FiltroCampo
+    {
+        Carrera,
+        Materia,
+        Anio,
+        Periodo,
+    }
 
     private sealed record PeriodoOpcion(int Id, string Nombre);
 

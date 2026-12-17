@@ -4,11 +4,12 @@
       <div class="ga-field ga-field-search">
         <label for="filtro-mis-cursadas">Buscar</label>
         <input id="filtro-mis-cursadas" class="ga-control" placeholder="Materia o comisión"
-               @bind="_texto" @bind:event="oninput" />
+               @bind="_texto" @bind:event="oninput" @bind:after="OnTextoChanged" />
       </div>
       <div class="ga-field">
         <label for="filtro-materia-mis-cursadas">Materia</label>
-        <select id="filtro-materia-mis-cursadas" @bind="_materiaFiltro" @bind:after="AjustarAnioMateria">
+        <select id="filtro-materia-mis-cursadas" @bind="_materiaFiltro"
+                @bind:after="OnMateriaChanged">
           <option value="0">Todas</option>
           @foreach (var materia in MateriasDisponibles)
           {
@@ -18,7 +19,8 @@
       </div>
       <div class="ga-field">
         <label for="filtro-anio-mis-cursadas">Año</label>
-        <select id="filtro-anio-mis-cursadas" @bind="_anioFiltro">
+        <select id="filtro-anio-mis-cursadas" @bind="_anioFiltro"
+                @bind:after="() => OnFiltroChanged(FiltroCampo.Anio)">
           <option value="0">Todos</option>
           @foreach (var anio in AniosDisponibles)
           {
@@ -28,7 +30,8 @@
       </div>
       <div class="ga-field">
         <label for="filtro-periodo-mis-cursadas">Período</label>
-        <select id="filtro-periodo-mis-cursadas" @bind="_periodoFiltro">
+        <select id="filtro-periodo-mis-cursadas" @bind="_periodoFiltro"
+                @bind:after="() => OnFiltroChanged(FiltroCampo.Periodo)">
           <option value="0">Todos</option>
           @foreach (var periodo in PeriodosDisponibles)
           {
@@ -38,13 +41,13 @@
       </div>
       <div class="ga-field">
         <label for="filtro-estado-cursadas">Estado de cursada</label>
-        <select id="filtro-estado-cursadas" @bind="_estadoFiltro">
+        <select id="filtro-estado-cursadas" @bind="_estadoFiltro"
+                @bind:after="() => OnFiltroChanged(FiltroCampo.Estado)">
           <option value="">Todos</option>
-          <option value="Aprobada">Aprobada</option>
-          <option value="Regular">Regular</option>
-          <option value="Libre">Libre</option>
-          <option value="Cursando">Cursando</option>
-          <option value="En espera">En espera</option>
+          @foreach (var estado in EstadosDisponibles)
+          {
+            <option value="@estado">@estado</option>
+          }
         </select>
       </div>
     </div>
@@ -131,43 +134,70 @@
     [Parameter] public EventCallback<InscripcionComisionDto> OnBaja { get; set; }
     [Parameter] public EventCallback OnIrADisponibles { get; set; }
 
-    private IReadOnlyList<MateriaOpcion> MateriasDisponibles => Cursadas
-        .Where(c => c.Estado != EstadoInscripcionComision.Baja)
+    private IEnumerable<InscripcionComisionDto> Aplicar(
+        IEnumerable<InscripcionComisionDto> origen,
+        bool materia = true,
+        bool anio = true,
+        bool periodo = true,
+        bool estado = true,
+        bool texto = true)
+    {
+        var consulta = origen.Where(c => c.Estado != EstadoInscripcionComision.Baja);
+        if (materia && _materiaFiltro != 0)
+            consulta = consulta.Where(c => c.IdMateria == _materiaFiltro);
+        if (anio && _anioFiltro != 0)
+            consulta = consulta.Where(c => AniosPorMateria.GetValueOrDefault(c.IdMateria) == _anioFiltro);
+        if (periodo && _periodoFiltro != 0)
+            consulta = consulta.Where(c => c.IdPeriodo == _periodoFiltro);
+        if (estado && !string.IsNullOrEmpty(_estadoFiltro))
+            consulta = consulta.Where(c => UiFormat.EstadoCursada(c, MateriasAprobadas) == _estadoFiltro);
+        if (texto && !string.IsNullOrWhiteSpace(_texto))
+        {
+            var termino = _texto.Trim();
+            consulta = consulta.Where(c =>
+                c.MateriaNombre.Contains(termino, StringComparison.OrdinalIgnoreCase)
+                || c.ComisionCodigo.Contains(termino, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return consulta;
+    }
+
+    private IReadOnlyList<MateriaOpcion> MateriasDisponibles => Aplicar(Cursadas, materia: false)
         .Select(c => new MateriaOpcion(c.IdMateria, c.MateriaNombre))
         .DistinctBy(m => m.Id)
         .OrderBy(m => m.Nombre)
         .ToList();
 
-    private IReadOnlyList<short> AniosDisponibles
-    {
-        get
-        {
-            // Con una materia elegida, el año queda determinado por esa materia.
-            if (_materiaFiltro != 0)
-            {
-                var anio = AniosPorMateria.GetValueOrDefault(_materiaFiltro);
-                return anio > 0 ? [anio] : [];
-            }
+    private IReadOnlyList<short> AniosDisponibles => Aplicar(Cursadas, anio: false)
+        .Select(c => AniosPorMateria.GetValueOrDefault(c.IdMateria))
+        .Where(a => a > 0)
+        .Distinct()
+        .OrderBy(a => a)
+        .ToList();
 
-            return Cursadas
-                .Where(c => c.Estado != EstadoInscripcionComision.Baja)
-                .Select(c => AniosPorMateria.GetValueOrDefault(c.IdMateria))
-                .Where(a => a > 0)
-                .Distinct()
-                .OrderBy(a => a)
-                .ToList();
-        }
-    }
-
-    private IReadOnlyList<PeriodoOpcion> PeriodosDisponibles => Cursadas
+    private IReadOnlyList<PeriodoOpcion> PeriodosDisponibles => Aplicar(Cursadas, periodo: false)
         .Where(c => c.PeriodoAnio is not null)
         .Select(c => new PeriodoOpcion(c.IdPeriodo, PeriodoTexto(c)))
         .DistinctBy(p => p.Id)
         .OrderByDescending(p => p.Nombre)
         .ToList();
 
+    private IReadOnlyList<string> EstadosDisponibles => Aplicar(Cursadas, estado: false)
+        .Select(c => UiFormat.EstadoCursada(c, MateriasAprobadas))
+        .Distinct()
+        .OrderBy(e => e)
+        .ToList();
+
     private static string PeriodoTexto(InscripcionComisionDto c)
         => c.PeriodoAnio is null ? "—" : $"{c.PeriodoAnio} · {EnumTextos.De(c.PeriodoTipo)}";
+
+    private void OnTextoChanged() => _pager.Page = 1;
+
+    private void OnMateriaChanged()
+    {
+        AjustarAnioMateria();
+        OnFiltroChanged(FiltroCampo.Materia);
+    }
 
     private void AjustarAnioMateria()
     {
@@ -182,26 +212,54 @@
             _anioFiltro = anio;
     }
 
-    private IReadOnlyList<InscripcionComisionDto> Filtradas
+    private void OnFiltroChanged(FiltroCampo cambiado)
     {
-        get
+        for (var vuelta = 0; vuelta < 4; vuelta++)
         {
-            var texto = (_texto ?? string.Empty).Trim();
+            var cambio = false;
 
-            return Cursadas
-                .Where(c => c.Estado != EstadoInscripcionComision.Baja)
-                .Where(c => _materiaFiltro == 0 || c.IdMateria == _materiaFiltro)
-                .Where(c => _anioFiltro == 0
-                            || AniosPorMateria.GetValueOrDefault(c.IdMateria) == _anioFiltro)
-                .Where(c => _periodoFiltro == 0 || c.IdPeriodo == _periodoFiltro)
-                .Where(c => string.IsNullOrEmpty(_estadoFiltro)
-                            || UiFormat.EstadoCursada(c, MateriasAprobadas) == _estadoFiltro)
-                .Where(c => texto.Length == 0
-                            || c.MateriaNombre.Contains(texto, StringComparison.OrdinalIgnoreCase)
-                            || c.ComisionCodigo.Contains(texto, StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(c => c.FechaInscripcion)
-                .ToList();
+            if (cambiado != FiltroCampo.Materia && _materiaFiltro != 0
+                && MateriasDisponibles.All(m => m.Id != _materiaFiltro))
+            {
+                _materiaFiltro = 0;
+                cambio = true;
+            }
+            if (cambiado != FiltroCampo.Anio && _anioFiltro != 0
+                && !AniosDisponibles.Contains((short)_anioFiltro))
+            {
+                _anioFiltro = 0;
+                cambio = true;
+            }
+            if (cambiado != FiltroCampo.Periodo && _periodoFiltro != 0
+                && PeriodosDisponibles.All(p => p.Id != _periodoFiltro))
+            {
+                _periodoFiltro = 0;
+                cambio = true;
+            }
+            if (cambiado != FiltroCampo.Estado && !string.IsNullOrEmpty(_estadoFiltro)
+                && !EstadosDisponibles.Contains(_estadoFiltro))
+            {
+                _estadoFiltro = string.Empty;
+                cambio = true;
+            }
+
+            if (!cambio)
+                break;
         }
+
+        _pager.Page = 1;
+    }
+
+    private IReadOnlyList<InscripcionComisionDto> Filtradas => Aplicar(Cursadas)
+        .OrderByDescending(c => c.FechaInscripcion)
+        .ToList();
+
+    private enum FiltroCampo
+    {
+        Materia,
+        Anio,
+        Periodo,
+        Estado,
     }
 
     private bool PuedeDarBaja(InscripcionComisionDto inscripcion)

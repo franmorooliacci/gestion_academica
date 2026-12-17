@@ -11,7 +11,7 @@
 <PageTitle>Comisiones · Gestión Académica</PageTitle>
 
 <PageHeader Title="Comisiones"
-            Subtitle="Comisiones a tu cargo: consultá los inscriptos e imprimí la lista de la que necesites." />
+            Subtitle="Comisiones a tu cargo: consultá los inscriptos y cargá su condición de cursada." />
 
 @if (!string.IsNullOrWhiteSpace(_error))
 {
@@ -33,17 +33,18 @@
 }
 else
 {
-  <div class="ga-grid-wrap ga-no-print">
+  <div class="ga-grid-wrap">
     <div class="ga-grid-toolbar">
       <div class="ga-filters">
         <div class="ga-field ga-field-search">
           <label for="filtro-comisiones">Buscar</label>
           <input id="filtro-comisiones" class="ga-control" placeholder="Materia o comisión"
-                 @bind="_texto" @bind:event="oninput" />
+                 @bind="_texto" @bind:event="oninput" @bind:after="OnTextoChanged" />
         </div>
         <div class="ga-field">
           <label for="filtro-materia-comisiones">Materia</label>
-          <select id="filtro-materia-comisiones" @bind="_materiaFiltro" @bind:after="AjustarAnioMateria">
+          <select id="filtro-materia-comisiones" @bind="_materiaFiltro"
+                  @bind:after="OnMateriaChanged">
             <option value="0">Todas</option>
             @foreach (var materia in MateriasDisponibles)
             {
@@ -53,7 +54,8 @@ else
         </div>
         <div class="ga-field">
           <label for="filtro-anio-comisiones">Año</label>
-          <select id="filtro-anio-comisiones" @bind="_anioFiltro">
+          <select id="filtro-anio-comisiones" @bind="_anioFiltro"
+                  @bind:after="OnAnioChanged">
             <option value="0">Todos</option>
             @foreach (var anio in AniosDisponibles)
             {
@@ -96,16 +98,10 @@ else
           @InscriptosTexto(context)
         </TemplateColumn>
         <TemplateColumn Title="Acción">
-          <div class="ga-actions-cell">
-            <FluentButton Appearance="Appearance.Neutral"
-                          OnClick="() => ImprimirAsync(context)">
-              Imprimir
-            </FluentButton>
-            <FluentButton Appearance="Appearance.Accent"
-                          OnClick="() => AbrirDetalle(context)">
-              Ver inscriptos
-            </FluentButton>
-          </div>
+          <FluentButton Appearance="Appearance.Accent"
+                        OnClick="() => AbrirDetalle(context)">
+            Ver inscriptos
+          </FluentButton>
         </TemplateColumn>
       </FluentDataGrid>
       <Pager Total="@Filtradas.Count"
@@ -121,15 +117,15 @@ else
              Title="@(_seleccionada is null ? string.Empty : $"{_seleccionada.MateriaNombre} · Comisión {_seleccionada.Codigo}")"
              Subtitle="@SubtitleDetalle"
              Width="820px"
-             OnClose="CerrarDetalle">
+             OnClose="CerrarDetalleAsync">
     @if (_seleccionada is not null)
     {
       <div class="ga-toolbar-actions ga-section">
         <span class="ga-caption">@ResumenDetalle</span>
-        <FluentButton Appearance="Appearance.Neutral"
-                      OnClick="ImprimirSeleccionadaAsync">
-          Imprimir
-        </FluentButton>
+        @if (TieneInscriptos && !PuedeEditarDetalle)
+        {
+          <span class="ga-badge ga-badge-warning">Plazo vencido</span>
+        }
       </div>
 
       @if (InscriptosDetalle.Count == 0)
@@ -150,12 +146,12 @@ else
               <span class="@UiFormat.BadgeClass(context.Estado)">@EnumTextos.De(context.Estado)</span>
             </TemplateColumn>
             <TemplateColumn Title="Condición">
-              @if (context.Estado == EstadoInscripcionComision.Inscripto)
+              @if (context.Estado == EstadoInscripcionComision.Inscripto && context.PuedeEditarCondicion)
               {
                 <select class="ga-control" aria-label="Condición de cursada"
-                        value="@(context.Condicion?.ToString() ?? string.Empty)"
-                        disabled="@_busy"
-                        @onchange="e => GuardarCondicionAsync(context, e)">
+                        value="@(BorradorDe(context)?.ToString() ?? string.Empty)"
+                        disabled="@(_busy || _guardando)"
+                        @onchange="e => CambiarCondicion(context, e)">
                   <option value="">Sin asignar</option>
                   <option value="@CondicionCursada.Regular">Regular</option>
                   <option value="@CondicionCursada.Libre">Libre</option>
@@ -173,45 +169,16 @@ else
           </FluentDataGrid>
         </div>
       }
+
+      <div class="ga-form-actions">
+        <FluentButton Appearance="Appearance.Accent"
+                      Disabled="@(_busy || _guardando || CondicionesPendientes.Count == 0)"
+                      OnClick="ConfirmarCondicionesAsync">
+          @(_guardando ? "Guardando..." : "Confirmar")
+        </FluentButton>
+      </div>
     }
   </SidePanel>
-}
-
-@if (_imprimiendo is not null)
-{
-  <div class="ga-print-only">
-    <h2>Lista de comisión</h2>
-    <p class="ga-print-subtitle">@_imprimiendo.MateriaNombre — Comisión @_imprimiendo.Codigo</p>
-    <p class="ga-print-meta">
-      @PeriodoTexto(_imprimiendo.PeriodoAnio, _imprimiendo.PeriodoTipo) ·
-      Turno @EnumTextos.De(_imprimiendo.Turno) ·
-      @EnumTextos.De(_imprimiendo.Modalidad)
-    </p>
-    <p class="ga-print-count">
-      @Cantidad(InscriptosImprimir.Count, "inscripto", "inscriptos")
-      @if (EnEsperaImprimir.Count > 0)
-      {
-        <span> · @Cantidad(EnEsperaImprimir.Count, "en espera", "en espera")</span>
-      }
-    </p>
-    <table class="ga-print-table">
-      <thead>
-        <tr>
-          <th>Alumno</th>
-          <th>DNI</th>
-        </tr>
-      </thead>
-      <tbody>
-        @foreach (var alumno in InscriptosImprimir)
-        {
-          <tr>
-            <td>@alumno.PersonaNombre</td>
-            <td>@alumno.PersonaDni</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </div>
 }
 
 @code {
@@ -226,39 +193,60 @@ else
     private Dictionary<int, short> _aniosPorMateria = new();
     private List<ComisionVista> _filas = [];
     private ComisionVista? _seleccionada;
-    private ComisionVista? _imprimiendo;
+    private readonly Dictionary<int, CondicionCursada> _borradores = [];
     private string? _texto;
     private int _materiaFiltro;
     private int _anioFiltro;
     private bool _busy;
+    private bool _guardando;
     private bool _cargado;
     private string? _error;
     private string? _ok;
 
-    private IReadOnlyList<MateriaOpcion> MateriasDisponibles => _filas
+    private IEnumerable<ComisionVista> Aplicar(
+        IEnumerable<ComisionVista> origen,
+        bool materia = true,
+        bool anio = true,
+        bool texto = true)
+    {
+        var consulta = origen;
+        if (materia && _materiaFiltro != 0)
+            consulta = consulta.Where(f => f.IdMateria == _materiaFiltro);
+        if (anio && _anioFiltro != 0)
+            consulta = consulta.Where(f => f.AnioEnCarrera == _anioFiltro);
+        if (texto && !string.IsNullOrWhiteSpace(_texto))
+        {
+            var termino = _texto.Trim();
+            consulta = consulta.Where(f =>
+                f.MateriaNombre.Contains(termino, StringComparison.OrdinalIgnoreCase)
+                || f.Codigo.Contains(termino, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return consulta;
+    }
+
+    private IReadOnlyList<MateriaOpcion> MateriasDisponibles => Aplicar(_filas, materia: false)
         .Select(f => new MateriaOpcion(f.IdMateria, f.MateriaNombre))
         .DistinctBy(m => m.Id)
         .OrderBy(m => m.Nombre)
         .ToList();
 
-    private IReadOnlyList<short> AniosDisponibles
-    {
-        get
-        {
-            if (_materiaFiltro != 0)
-            {
-                var anio = _aniosPorMateria.GetValueOrDefault(_materiaFiltro);
-                return anio > 0 ? [anio] : [];
-            }
+    private IReadOnlyList<short> AniosDisponibles => Aplicar(_filas, anio: false)
+        .Select(f => f.AnioEnCarrera)
+        .Where(a => a > 0)
+        .Distinct()
+        .OrderBy(a => a)
+        .ToList();
 
-            return _filas
-                .Select(f => f.AnioEnCarrera)
-                .Where(a => a > 0)
-                .Distinct()
-                .OrderBy(a => a)
-                .ToList();
-        }
+    private void OnTextoChanged() => _pager.Page = 1;
+
+    private void OnMateriaChanged()
+    {
+        AjustarAnioMateria();
+        NormalizarFiltros(conservarMateria: true);
     }
+
+    private void OnAnioChanged() => NormalizarFiltros();
 
     private void AjustarAnioMateria()
     {
@@ -273,21 +261,28 @@ else
             _anioFiltro = anio;
     }
 
-    private IReadOnlyList<ComisionVista> Filtradas
+    private void NormalizarFiltros(bool conservarMateria = false)
     {
-        get
+        if (!conservarMateria && _materiaFiltro != 0
+            && MateriasDisponibles.All(m => m.Id != _materiaFiltro))
         {
-            var texto = (_texto ?? string.Empty).Trim();
-
-            return _filas
-                .Where(f => _materiaFiltro == 0 || f.IdMateria == _materiaFiltro)
-                .Where(f => _anioFiltro == 0 || f.AnioEnCarrera == _anioFiltro)
-                .Where(f => texto.Length == 0
-                            || f.MateriaNombre.Contains(texto, StringComparison.OrdinalIgnoreCase)
-                            || f.Codigo.Contains(texto, StringComparison.OrdinalIgnoreCase))
-                .ToList();
+            _materiaFiltro = 0;
         }
+
+        if ((!conservarMateria || _anioFiltro != 0) && _anioFiltro != 0
+            && !AniosDisponibles.Contains((short)_anioFiltro))
+        {
+            _anioFiltro = 0;
+        }
+
+        // Al cambiar el año, la materia debe seguir existiendo con ese año.
+        if (_materiaFiltro != 0 && MateriasDisponibles.All(m => m.Id != _materiaFiltro))
+            _materiaFiltro = 0;
+
+        _pager.Page = 1;
     }
+
+    private IReadOnlyList<ComisionVista> Filtradas => Aplicar(_filas).ToList();
 
     private IReadOnlyList<InscripcionComisionDto> InscriptosDetalle => _seleccionada is null
         ? []
@@ -297,21 +292,38 @@ else
             .OrderBy(c => c.PersonaNombre)
             .ToList();
 
-    private IReadOnlyList<InscripcionComisionDto> InscriptosImprimir => _imprimiendo is null
-        ? []
-        : _inscripciones
-            .Where(c => c.IdComision == _imprimiendo.IdComision
-                        && c.Estado == EstadoInscripcionComision.Inscripto)
-            .OrderBy(c => c.PersonaNombre)
-            .ToList();
+    private bool TieneInscriptos => InscriptosDetalle.Any(i => i.Estado == EstadoInscripcionComision.Inscripto);
 
-    private IReadOnlyList<InscripcionComisionDto> EnEsperaImprimir => _imprimiendo is null
-        ? []
-        : _inscripciones
-            .Where(c => c.IdComision == _imprimiendo.IdComision
-                        && c.Estado == EstadoInscripcionComision.EnEspera)
-            .OrderBy(c => c.PersonaNombre)
-            .ToList();
+    private bool PuedeEditarDetalle => InscriptosDetalle.Any(i =>
+        i.Estado == EstadoInscripcionComision.Inscripto && i.PuedeEditarCondicion);
+
+    private CondicionCursada? BorradorDe(InscripcionComisionDto inscripcion)
+        => _borradores.TryGetValue(inscripcion.Id, out var condicion)
+            ? condicion
+            : inscripcion.Condicion;
+
+    private IReadOnlyList<ActualizarCondicionItem> CondicionesPendientes
+    {
+        get
+        {
+            if (_seleccionada is null)
+                return [];
+
+            var items = new List<ActualizarCondicionItem>();
+            foreach (var inscripcion in InscriptosDetalle)
+            {
+                if (inscripcion.Estado != EstadoInscripcionComision.Inscripto
+                    || !inscripcion.PuedeEditarCondicion)
+                    continue;
+
+                var borrador = BorradorDe(inscripcion);
+                if (borrador is not null && borrador != inscripcion.Condicion)
+                    items.Add(new ActualizarCondicionItem(inscripcion.Id, borrador.Value));
+            }
+
+            return items;
+        }
+    }
 
     private string? SubtitleDetalle => _seleccionada is null
         ? null
@@ -367,6 +379,7 @@ else
             _aniosPorMateria = _materias.ToDictionary(m => m.Id, m => m.AnioEnCarrera);
 
             ConstruirFilas();
+            InicializarBorradores();
         }
         catch (OperationCanceledException)
         {
@@ -442,47 +455,59 @@ else
     private void AbrirDetalle(ComisionVista comision)
     {
         _seleccionada = comision;
+        _borradores.Clear();
         _error = null;
         _ok = null;
     }
 
-    private void CerrarDetalle() => _seleccionada = null;
+    private void InicializarBorradores() => _borradores.Clear();
 
-    private async Task ImprimirSeleccionadaAsync()
+    private async Task CerrarDetalleAsync()
     {
-        if (_seleccionada is null)
-            return;
+        if (CondicionesPendientes.Count > 0)
+        {
+            var descartar = await Js.InvokeAsync<bool>(
+                "confirm", "Hay cambios sin confirmar. ¿Querés descartarlos?");
+            if (!descartar)
+                return;
+        }
 
-        await ImprimirAsync(_seleccionada);
+        _seleccionada = null;
+        _borradores.Clear();
     }
 
-    private async Task ImprimirAsync(ComisionVista comision)
-    {
-        _imprimiendo = comision;
-        await Task.Delay(50);
-        await Js.InvokeVoidAsync("gaPrint.page");
-    }
-
-    private async Task GuardarCondicionAsync(InscripcionComisionDto inscripcion, ChangeEventArgs args)
+    private void CambiarCondicion(
+        InscripcionComisionDto inscripcion, ChangeEventArgs args)
     {
         if (!Enum.TryParse<CondicionCursada>(args.Value?.ToString(), out var condicion))
             return;
-        if (inscripcion.Condicion == condicion)
+
+        _error = null;
+        _ok = null;
+        _borradores[inscripcion.Id] = condicion;
+    }
+
+    private async Task ConfirmarCondicionesAsync()
+    {
+        var items = CondicionesPendientes;
+        if (items.Count == 0)
             return;
 
-        _busy = true;
+        _guardando = true;
         _error = null;
         _ok = null;
 
         try
         {
-            await InscripcionesApi.UpdateCondicionAsync(
-                inscripcion.Id,
-                new ActualizarCondicionRequest(condicion),
+            await InscripcionesApi.UpdateCondicionesAsync(
+                new ActualizarCondicionesRequest(items),
                 _cts.Token);
 
-            _ok = $"Se cargó la condición {EnumTextos.De(condicion).ToLowerInvariant()} para {inscripcion.PersonaNombre}.";
+            _borradores.Clear();
             await CargarAsync();
+            _ok = items.Count == 1
+                ? "La condición de cursada se confirmó correctamente."
+                : $"Se confirmaron {items.Count} condiciones de cursada.";
         }
         catch (OperationCanceledException)
         {
@@ -493,7 +518,7 @@ else
         }
         finally
         {
-            _busy = false;
+            _guardando = false;
         }
     }
 

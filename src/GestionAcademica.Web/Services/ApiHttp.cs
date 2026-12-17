@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace GestionAcademica.Web.Services;
 
@@ -13,8 +14,17 @@ internal static class ApiHttp
 
     public static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken ct)
     {
-        return await response.Content.ReadFromJsonAsync<T>(ApiJson.Options, ct)
-            ?? throw new ApiException("La operación no devolvió datos. Intentá nuevamente.", response.StatusCode);
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<T>(ApiJson.Options, ct)
+                ?? throw new ApiException("La operación no devolvió datos. Intentá nuevamente.", response.StatusCode);
+        }
+        catch (JsonException)
+        {
+            throw new ApiException(
+                "La API devolvió una respuesta inválida. Verificá que la API y el portal estén actualizados.",
+                response.StatusCode);
+        }
     }
 
     public static string Query(params (string Name, object? Value)[] parameters)

@@ -9,7 +9,7 @@
 <PageTitle>Mesas de examen · Gestión Académica</PageTitle>
 
 <PageHeader Title="Mesas de examen"
-            Subtitle="Actas de tus materias: cargá presentes, ausentes y notas para cerrar el acta." />
+            Subtitle="Actas de tus materias: cargá presentes, ausentes y notas, y descargá el acta." />
 
 @if (!string.IsNullOrWhiteSpace(_error))
 {
@@ -37,11 +37,11 @@ else
         <div class="ga-field ga-field-search">
           <label for="filtro-mesas">Buscar</label>
           <input id="filtro-mesas" class="ga-control" placeholder="Materia"
-                 @bind="_texto" @bind:event="oninput" />
+                 @bind="_texto" @bind:event="oninput" @bind:after="OnTextoChanged" />
         </div>
         <div class="ga-field">
           <label for="filtro-materia-mesas">Materia</label>
-          <select id="filtro-materia-mesas" @bind="_materiaFiltro" @bind:after="AjustarAnioMateria">
+          <select id="filtro-materia-mesas" @bind="_materiaFiltro" @bind:after="OnMateriaChanged">
             <option value="0">Todas</option>
             @foreach (var materia in MateriasDisponibles)
             {
@@ -51,7 +51,7 @@ else
         </div>
         <div class="ga-field">
           <label for="filtro-anio-mesas">Año</label>
-          <select id="filtro-anio-mesas" @bind="_anioFiltro">
+          <select id="filtro-anio-mesas" @bind="_anioFiltro" @bind:after="OnAnioChanged">
             <option value="0">Todos</option>
             @foreach (var anio in AniosDisponibles)
             {
@@ -98,19 +98,23 @@ else
              Title="@(_seleccionado is null ? string.Empty : $"Acta · {_seleccionado.MateriaNombre}")"
              Subtitle="@SubtitleActa"
              Width="900px"
-             OnClose="CerrarActa">
+             OnClose="CerrarActaAsync">
     @if (_seleccionado is not null)
     {
       <div class="ga-toolbar-actions ga-section">
-        @if (ActaCerrada)
+        @if (!PuedeEditarActa)
         {
-          <span class="ga-badge ga-badge-neutral">Acta cerrada</span>
+          <span class="ga-badge ga-badge-warning">Plazo vencido</span>
+        }
+        else if (ActaCargada)
+        {
+          <span class="ga-badge ga-badge-neutral">Acta cargada</span>
         }
         else
         {
           <span class="ga-badge ga-badge-warning">Acta abierta</span>
         }
-        @if (!ActaCerrada && _acta.Count > 0)
+        @if (PuedeEditarActa && _acta.Count > 0)
         {
           <FluentButton Appearance="Appearance.Neutral" OnClick="MarcarTodosPresentes">
             Todos presentes
@@ -142,20 +146,34 @@ else
               </span>
             </TemplateColumn>
             <TemplateColumn Title="Estado">
-              <select @bind="context.Estado" @bind:after="() => AjustarEstado(context)"
-                      aria-label="Estado del alumno">
-                <option value="@EstadoInscripcionExamen.Presente">Presente</option>
-                <option value="@EstadoInscripcionExamen.Ausente">Ausente</option>
-              </select>
+              @if (PuedeEditarActa)
+              {
+                <select @bind="context.Estado" @bind:after="() => AjustarEstado(context)"
+                        aria-label="Estado del alumno" disabled="@_guardando">
+                  <option value="@EstadoInscripcionExamen.Presente">Presente</option>
+                  <option value="@EstadoInscripcionExamen.Ausente">Ausente</option>
+                </select>
+              }
+              else
+              {
+                <span>@(context.Inscripcion.Estado == EstadoInscripcionExamen.Inscripto ? "Sin cargar" : EnumTextos.De(context.Inscripcion.Estado))</span>
+              }
             </TemplateColumn>
             <TemplateColumn Title="Nota">
-              <input type="number"
-                     min="1"
-                     max="10"
-                     step="0.01"
-                     class="ga-control"
-                     disabled="@(context.Estado == EstadoInscripcionExamen.Ausente)"
-                     @bind="context.Nota" />
+              @if (PuedeEditarActa)
+              {
+                <input type="number"
+                       min="1"
+                       max="10"
+                       step="0.01"
+                       class="ga-control"
+                       disabled="@(context.Estado == EstadoInscripcionExamen.Ausente || _guardando)"
+                       @bind="context.Nota" />
+              }
+              else
+              {
+                <span>@(context.Inscripcion.Nota is null ? "—" : UiFormat.Nota(context.Inscripcion.Nota))</span>
+              }
             </TemplateColumn>
             <PropertyColumn Title="Inscripción" Property="@(x => UiFormat.Fecha(x.Inscripcion.FechaInscripcion))" />
           </FluentDataGrid>
@@ -165,14 +183,14 @@ else
           <FluentButton Appearance="Appearance.Neutral"
                         Disabled="@(_descargando || _guardando)"
                         OnClick="DescargarActaAsync">
-            @(_descargando ? "Generando..." : "Imprimir")
+            @(_descargando ? "Descargando..." : "Descargar")
           </FluentButton>
-          @if (!ActaCerrada)
+          @if (PuedeEditarActa)
           {
             <FluentButton Appearance="Appearance.Accent"
-                          Disabled="_guardando"
+                          Disabled="@(_guardando || !HayCambiosActa)"
                           OnClick="GuardarActaAsync">
-              @(_guardando ? "Guardando..." : "Cerrar acta")
+              @(_guardando ? "Guardando..." : "Confirmar")
             </FluentButton>
           }
         </div>
@@ -202,31 +220,51 @@ else
     private string? _error;
     private string? _ok;
 
-    private IReadOnlyList<MateriaOpcion> MateriasDisponibles => _asignaciones
-        .Select(a => new MateriaOpcion(a.IdMateria, a.MateriaNombre))
+    private IEnumerable<ExamenDto> Aplicar(
+        IEnumerable<ExamenDto> origen,
+        bool materia = true,
+        bool anio = true,
+        bool texto = true)
+    {
+        var materias = _asignaciones.Select(a => a.IdMateria).ToHashSet();
+        var consulta = origen.Where(e => materias.Contains(e.IdMateria));
+        if (materia && _materiaFiltro != 0)
+            consulta = consulta.Where(e => e.IdMateria == _materiaFiltro);
+        if (anio && _anioFiltro != 0)
+            consulta = consulta.Where(e =>
+                _aniosPorMateria.GetValueOrDefault(e.IdMateria) == _anioFiltro);
+        if (texto && !string.IsNullOrWhiteSpace(_texto))
+        {
+            var termino = _texto.Trim();
+            consulta = consulta.Where(e =>
+                e.MateriaNombre.Contains(termino, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return consulta;
+    }
+
+    private IReadOnlyList<MateriaOpcion> MateriasDisponibles => Aplicar(_examenes, materia: false)
+        .Select(e => new MateriaOpcion(e.IdMateria, e.MateriaNombre))
         .DistinctBy(m => m.Id)
         .OrderBy(m => m.Nombre)
         .ToList();
 
-    private IReadOnlyList<short> AniosDisponibles
-    {
-        get
-        {
-            // Con una materia elegida, el año queda determinado por esa materia.
-            if (_materiaFiltro != 0)
-            {
-                var anio = _aniosPorMateria.GetValueOrDefault(_materiaFiltro);
-                return anio > 0 ? [anio] : [];
-            }
+    private IReadOnlyList<short> AniosDisponibles => Aplicar(_examenes, anio: false)
+        .Select(e => _aniosPorMateria.GetValueOrDefault(e.IdMateria))
+        .Where(a => a > 0)
+        .Distinct()
+        .OrderBy(a => a)
+        .ToList();
 
-            return _asignaciones
-                .Select(a => _aniosPorMateria.GetValueOrDefault(a.IdMateria))
-                .Where(a => a > 0)
-                .Distinct()
-                .OrderBy(a => a)
-                .ToList();
-        }
+    private void OnTextoChanged() => _pager.Page = 1;
+
+    private void OnMateriaChanged()
+    {
+        AjustarAnioMateria();
+        NormalizarFiltros(conservarMateria: true);
     }
+
+    private void OnAnioChanged() => NormalizarFiltros();
 
     private void AjustarAnioMateria()
     {
@@ -241,27 +279,34 @@ else
             _anioFiltro = anio;
     }
 
-    private IReadOnlyList<ExamenDto> Filtradas
+    private void NormalizarFiltros(bool conservarMateria = false)
     {
-        get
+        if (!conservarMateria && _materiaFiltro != 0
+            && MateriasDisponibles.All(m => m.Id != _materiaFiltro))
         {
-            var texto = (_texto ?? string.Empty).Trim();
-            var materias = _asignaciones.Select(a => a.IdMateria).ToHashSet();
-
-            return _examenes
-                .Where(e => materias.Contains(e.IdMateria))
-                .Where(e => _materiaFiltro == 0 || e.IdMateria == _materiaFiltro)
-                .Where(e => _anioFiltro == 0
-                            || _aniosPorMateria.GetValueOrDefault(e.IdMateria) == _anioFiltro)
-                .Where(e => texto.Length == 0
-                            || e.MateriaNombre.Contains(texto, StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(e => e.Fecha)
-                .ToList();
+            _materiaFiltro = 0;
         }
+
+        if (_anioFiltro != 0 && !AniosDisponibles.Contains((short)_anioFiltro))
+            _anioFiltro = 0;
+
+        if (_materiaFiltro != 0 && MateriasDisponibles.All(m => m.Id != _materiaFiltro))
+            _materiaFiltro = 0;
+
+        _pager.Page = 1;
     }
 
-    private bool ActaCerrada => _acta.Count > 0
-        && _acta.All(i => i.Inscripcion.Estado != EstadoInscripcionExamen.Inscripto);
+    private IReadOnlyList<ExamenDto> Filtradas => Aplicar(_examenes)
+        .OrderByDescending(e => e.Fecha)
+        .ToList();
+
+    private bool ActaCargada => _acta.Count > 0
+        && _acta.All(i => i.EstadoOriginal != EstadoInscripcionExamen.Inscripto);
+
+    private bool PuedeEditarActa => _seleccionado?.PuedeEditarActa == true;
+
+    private bool HayCambiosActa => PuedeEditarActa && _acta.Any(i =>
+        i.Estado != i.EstadoOriginal || i.Nota != i.NotaOriginal);
 
     private string? SubtitleActa => _seleccionado is null
         ? null
@@ -315,6 +360,8 @@ else
             _acta = inscripciones.Select(i => new ActaItemEdicion
             {
                 Inscripcion = i,
+                EstadoOriginal = i.Estado,
+                NotaOriginal = i.Nota,
                 Estado = i.Estado == EstadoInscripcionExamen.Inscripto
                     ? EstadoInscripcionExamen.Presente
                     : i.Estado,
@@ -334,8 +381,12 @@ else
         }
     }
 
-    private void CerrarActa()
+    private async Task CerrarActaAsync()
     {
+        if (HayCambiosActa && !await Js.InvokeAsync<bool>(
+                "confirm", "Hay cambios sin confirmar. ¿Querés descartarlos?"))
+            return;
+
         _seleccionado = null;
         _acta = [];
     }
@@ -371,7 +422,7 @@ else
                 archivo.ContentType,
                 base64);
 
-            _ok = "La impresión del acta comenzó.";
+            _ok = "La descarga del acta comenzó.";
         }
         catch (OperationCanceledException)
         {
@@ -392,7 +443,7 @@ else
 
     private async Task GuardarActaAsync()
     {
-        if (_seleccionado is null)
+        if (_seleccionado is null || !PuedeEditarActa || !HayCambiosActa)
             return;
 
         var invalido = _acta.FirstOrDefault(i =>
@@ -423,9 +474,10 @@ else
                 new CerrarActaExamenRequest(items),
                 _cts.Token);
 
-            await VerActaAsync(_seleccionado);
+            var seleccionado = _seleccionado;
+            await VerActaAsync(seleccionado);
             if (string.IsNullOrWhiteSpace(_error))
-                _ok = "El acta se cerró correctamente.";
+                _ok = "Los cambios del acta se confirmaron correctamente.";
         }
         catch (OperationCanceledException)
         {
@@ -449,6 +501,8 @@ else
     private sealed class ActaItemEdicion
     {
         public required InscripcionExamenDto Inscripcion { get; init; }
+        public EstadoInscripcionExamen EstadoOriginal { get; init; }
+        public decimal? NotaOriginal { get; init; }
         public EstadoInscripcionExamen Estado { get; set; }
         public decimal? Nota { get; set; }
     }

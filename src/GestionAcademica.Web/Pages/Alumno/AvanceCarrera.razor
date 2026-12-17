@@ -1,0 +1,299 @@
+@page "/alumno/avance"
+@attribute [Authorize(Roles = AppRoles.Alumno)]
+@implements IDisposable
+@inject ICuentaApi CuentaApi
+
+<PageTitle>Avance en la Carrera · Gestión Académica</PageTitle>
+
+<PageHeader Title="Avance en la Carrera"
+            Subtitle="Estado de las materias, correlatividades y avance sobre el plan de la carrera seleccionada." />
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+  <FluentMessageBar Intent="MessageIntent.Error" Title="No se pudo cargar el avance" AllowDismiss="false">
+    @_error
+  </FluentMessageBar>
+}
+
+@if (_busy && !_cargado)
+{
+  <div class="ga-loading"><FluentProgressRing /></div>
+}
+else if (_vistasAvance.Count == 0)
+{
+  <div class="ga-empty">
+    <h3>Sin plan de carrera</h3>
+    <p>Cuando tengas una inscripción a carrera activa vas a ver acá el plan completo.</p>
+    <FluentAnchor Href="/alumno/carrera" Appearance="Appearance.Accent">Ver mis carreras</FluentAnchor>
+  </div>
+}
+else if (_vistasAvance.Count > 0)
+{
+  @if (_vistasAvance.Count > 1)
+  {
+    <div class="ga-grid-toolbar ga-section">
+      <div class="ga-filters">
+        <div class="ga-field">
+          <label for="selector-carrera-avance">Carrera</label>
+          <select id="selector-carrera-avance"
+                  @bind="_idCarreraSeleccionada"
+                  @bind:after="OnCarreraSeleccionadaChanged">
+            @foreach (var opcion in _vistasAvance)
+            {
+              <option value="@opcion.Avance.IdCarrera">@opcion.Avance.CarreraNombre</option>
+            }
+          </select>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (VistaSeleccionada is { } vista)
+  {
+    var carrera = vista.Avance;
+    var materias = vista.MateriasFiltradas;
+
+    <section class="ga-section">
+      <div class="ga-section-title">
+        <div>
+          <h2>@carrera.CarreraNombre</h2>
+          <span class="ga-caption">
+            @carrera.Resumen.MateriasAprobadas de @carrera.Resumen.TotalMaterias materias aprobadas
+          </span>
+        </div>
+      </div>
+
+      <div class="ga-progress-card">
+        <div class="ga-progress-head">
+          <span>Avance de la carrera</span>
+          <strong>@Porcentaje(carrera.Resumen.PorcentajeAvance) %</strong>
+        </div>
+        <div class="ga-progress-bar">
+          <span style="width:@Porcentaje(carrera.Resumen.PorcentajeAvance)%"></span>
+        </div>
+      </div>
+
+      <div class="ga-grid-wrap">
+        <div class="ga-grid-toolbar">
+          <div class="ga-filters">
+            <div class="ga-field">
+              <label for="filtro-anio-carrera-@carrera.IdCarrera">Año</label>
+              <select id="filtro-anio-carrera-@carrera.IdCarrera"
+                      @bind="vista.AnioFiltro"
+                      @bind:after="() => OnFiltroAvanceChanged(vista, CambioAvance.Anio)">
+                <option value="0">Todos</option>
+                @foreach (var anio in vista.AniosDisponibles)
+                {
+                  <option value="@anio">@($"{anio}º año")</option>
+                }
+              </select>
+            </div>
+            <div class="ga-field">
+              <label for="filtro-estado-carrera-@carrera.IdCarrera">Estado</label>
+              <select id="filtro-estado-carrera-@carrera.IdCarrera"
+                      @bind="vista.EstadoFiltro"
+                      @bind:after="() => OnFiltroAvanceChanged(vista, CambioAvance.Estado)">
+                <option value="">Todos</option>
+                @foreach (var estado in vista.EstadosDisponibles)
+                {
+                  <option value="@estado">@EnumTextos.De(estado)</option>
+                }
+              </select>
+            </div>
+          </div>
+        </div>
+
+        @if (materias.Count == 0)
+        {
+          <div class="ga-empty">
+            <h3>Sin materias para mostrar</h3>
+            <p>Ajustá los filtros para ver el plan de la carrera.</p>
+          </div>
+        }
+        else
+        {
+          <FluentDataGrid Items="@vista.Pager.Of(materias).AsQueryable()"
+                          MultiLine="true"
+                          GridTemplateColumns="0.5fr 0.8fr 1.8fr 0.9fr 1fr 2.2fr">
+            <TemplateColumn Title="Año">
+              @context.AnioEnCarrera
+            </TemplateColumn>
+            <TemplateColumn Title="Cuatrimestre">
+              @(context.Cuatrimestre is null ? "Anual" : EnumTextos.De(context.Cuatrimestre))
+            </TemplateColumn>
+            <TemplateColumn Title="Materia">
+              <span>@context.Codigo · @context.Nombre</span>
+              @if (!context.Activa)
+              {
+                <span class="ga-caption"> · dada de baja</span>
+              }
+            </TemplateColumn>
+            <TemplateColumn Title="Régimen">
+              @EnumTextos.De(context.RegimenCursada)
+            </TemplateColumn>
+            <TemplateColumn Title="Estado">
+              <span class="@UiFormat.BadgeClass(context.Estado)">@EnumTextos.EstadoMateriaTexto(context.Estado, context.Correlatividades.Count(c => !c.Cumple))</span>
+            </TemplateColumn>
+            <TemplateColumn Title="Correlatividades">
+              @if (context.Correlatividades.Count == 0)
+              {
+                <span class="ga-caption">—</span>
+              }
+              else
+              {
+                <ul class="ga-correlativas">
+                  @foreach (var correlativa in context.Correlatividades)
+                  {
+                    <li class="@(correlativa.Cumple ? "ga-correlativa-cumple" : "ga-correlativa-pendiente")">
+                      @(correlativa.Cumple ? "✓ " : "✗ ")@correlativa.MateriaRequisitoNombre
+                    </li>
+                  }
+                </ul>
+              }
+            </TemplateColumn>
+          </FluentDataGrid>
+          <Pager Total="@materias.Count"
+                 Page="@vista.Pager.Page"
+                 PageSize="@vista.Pager.PageSize"
+                 PageSizes="@vista.Pager.PageSizes"
+                 PageChanged="p => vista.Pager.Page = p"
+                 PageSizeChanged="s => vista.Pager.ChangeSize(s)" />
+        }
+      </div>
+    </section>
+  }
+}
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+
+    private List<AvanceVista> _vistasAvance = [];
+    private int _idCarreraSeleccionada;
+    private bool _busy;
+    private bool _cargado;
+    private string? _error;
+
+    private AvanceVista? VistaSeleccionada => _vistasAvance
+        .FirstOrDefault(v => v.Avance.IdCarrera == _idCarreraSeleccionada);
+
+    private static string Porcentaje(decimal valor)
+        => valor.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            var avance = await CuentaApi.GetAvanceAsync(_cts.Token);
+
+            var filtrosPrevios = _vistasAvance.ToDictionary(
+                v => v.Avance.IdCarrera,
+                v => (v.AnioFiltro, v.EstadoFiltro));
+            _vistasAvance = avance
+                .Select(a =>
+                {
+                    var vista = new AvanceVista(a);
+                    if (filtrosPrevios.TryGetValue(a.IdCarrera, out var filtro))
+                    {
+                        vista.AnioFiltro = filtro.AnioFiltro;
+                        vista.EstadoFiltro = filtro.EstadoFiltro;
+                    }
+
+                    return vista;
+                })
+                .ToList();
+
+            if (_vistasAvance.Count > 0
+                && _vistasAvance.All(v => v.Avance.IdCarrera != _idCarreraSeleccionada))
+            {
+                _idCarreraSeleccionada = _vistasAvance[0].Avance.IdCarrera;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            _cargado = true;
+        }
+    }
+
+    private void OnCarreraSeleccionadaChanged()
+    {
+        if (VistaSeleccionada is { } vista)
+            vista.Pager.Reset();
+    }
+
+    private void OnFiltroAvanceChanged(AvanceVista vista, CambioAvance cambiado)
+    {
+        if (cambiado != CambioAvance.Anio && vista.AnioFiltro != 0
+            && !vista.AniosDisponibles.Contains((short)vista.AnioFiltro))
+        {
+            vista.AnioFiltro = 0;
+        }
+
+        if (cambiado != CambioAvance.Estado && !string.IsNullOrEmpty(vista.EstadoFiltro)
+            && vista.EstadosDisponibles.All(e => e.ToString() != vista.EstadoFiltro))
+        {
+            vista.EstadoFiltro = string.Empty;
+        }
+
+        vista.Pager.Reset();
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+
+    private enum CambioAvance
+    {
+        Anio,
+        Estado,
+    }
+
+    private sealed class AvanceVista
+    {
+        public AvanceVista(AvanceCarreraDto avance) => Avance = avance;
+
+        public AvanceCarreraDto Avance { get; }
+        public PagerState Pager { get; } = new() { PageSize = 25 };
+        public int AnioFiltro { get; set; }
+        public string EstadoFiltro { get; set; } = string.Empty;
+
+        public IReadOnlyList<MateriaAvanceDto> MateriasFiltradas => Filtrar().ToList();
+
+        public IReadOnlyList<short> AniosDisponibles => Filtrar(anio: false)
+            .Select(m => m.AnioEnCarrera)
+            .Distinct()
+            .OrderBy(a => a)
+            .ToList();
+
+        public IReadOnlyList<EstadoMateria> EstadosDisponibles => Filtrar(estado: false)
+            .Select(m => m.Estado)
+            .Distinct()
+            .OrderBy(e => e)
+            .ToList();
+
+        private IEnumerable<MateriaAvanceDto> Filtrar(bool anio = true, bool estado = true)
+        {
+            var consulta = Avance.Materias.AsEnumerable();
+            if (anio && AnioFiltro != 0)
+                consulta = consulta.Where(m => m.AnioEnCarrera == AnioFiltro);
+            if (estado && !string.IsNullOrEmpty(EstadoFiltro))
+                consulta = consulta.Where(m => m.Estado.ToString() == EstadoFiltro);
+
+            return consulta;
+        }
+    }
+}

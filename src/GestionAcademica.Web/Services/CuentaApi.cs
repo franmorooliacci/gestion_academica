@@ -6,7 +6,7 @@ namespace GestionAcademica.Web.Services;
 public interface ICuentaApi
 {
     Task<PersonaDto> GetPersonaAsync(CancellationToken ct);
-    Task<PersonaDto> UpdatePersonaAsync(ActualizarPersonaRequest request, CancellationToken ct);
+    Task<PersonaDto> UpdatePersonaAsync(ActualizarPerfilRequest request, CancellationToken ct);
     Task<EstadoAcademicoDto> GetEstadoAcademicoAsync(CancellationToken ct);
     Task<IReadOnlyList<AvanceCarreraDto>> GetAvanceAsync(CancellationToken ct);
     Task CambiarContrasenaAsync(CambiarContrasenaRequest request, CancellationToken ct);
@@ -22,7 +22,7 @@ public sealed class CuentaApi(HttpClient http) : ICuentaApi
     }
 
     public async Task<PersonaDto> UpdatePersonaAsync(
-        ActualizarPersonaRequest request, CancellationToken ct)
+        ActualizarPerfilRequest request, CancellationToken ct)
     {
         using var response = await http.PutAsJsonAsync(
             "api/cuenta/persona", request, ApiJson.Options, ct);

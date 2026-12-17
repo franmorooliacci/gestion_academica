@@ -12,6 +12,8 @@ public interface IInscripcionesComisionApi
     Task<InscripcionComisionDto> DarDeBajaAsync(int id, CancellationToken ct);
     Task<InscripcionComisionDto> UpdateCondicionAsync(
         int id, ActualizarCondicionRequest request, CancellationToken ct);
+    Task<IReadOnlyList<InscripcionComisionDto>> UpdateCondicionesAsync(
+        ActualizarCondicionesRequest request, CancellationToken ct);
 }
 
 public sealed class InscripcionesComisionApi(HttpClient http) : IInscripcionesComisionApi
@@ -49,5 +51,14 @@ public sealed class InscripcionesComisionApi(HttpClient http) : IInscripcionesCo
             $"api/inscripciones-comision/{id}/condicion", request, ApiJson.Options, ct);
         await ApiHttp.EnsureSuccessAsync(response, ct);
         return await ApiHttp.ReadAsync<InscripcionComisionDto>(response, ct);
+    }
+
+    public async Task<IReadOnlyList<InscripcionComisionDto>> UpdateCondicionesAsync(
+        ActualizarCondicionesRequest request, CancellationToken ct)
+    {
+        using var response = await http.PatchAsJsonAsync(
+            "api/inscripciones-comision/condiciones", request, ApiJson.Options, ct);
+        await ApiHttp.EnsureSuccessAsync(response, ct);
+        return await ApiHttp.ReadAsync<List<InscripcionComisionDto>>(response, ct);
     }
 }
