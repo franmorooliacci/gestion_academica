@@ -153,7 +153,7 @@
                     <ui:SymbolIcon Symbol="Search24" />
                   </ui:TextBox.Icon>
                 </ui:TextBox>
-                <ComboBox Width="{StaticResource GA.Size.FilterWidth}" Height="{StaticResource GA.Size.Control}" ItemsSource="{Binding CarrerasFiltro}" SelectedItem="{Binding CarreraFiltroAlumno}" DisplayMemberPath="Texto" Margin="{StaticResource GA.Gap.FilterItem}" />
+                <ComboBox Width="{StaticResource GA.Size.FilterWidth}" Height="{StaticResource GA.Size.Control}" ItemsSource="{Binding CarrerasFiltroAlumno}" SelectedItem="{Binding CarreraFiltroAlumno}" DisplayMemberPath="Texto" Margin="{StaticResource GA.Gap.FilterItem}" />
                 <ComboBox Width="{StaticResource GA.Size.FilterWidth}" Height="{StaticResource GA.Size.Control}" ItemsSource="{Binding EstadosInscripcionFiltro}" SelectedItem="{Binding EstadoInscripcionFiltro}" DisplayMemberPath="Texto" Margin="{StaticResource GA.Gap.FilterItem}" />
               </WrapPanel>
             </Border>
@@ -282,7 +282,7 @@
                     <ui:SymbolIcon Symbol="Search24" />
                   </ui:TextBox.Icon>
                 </ui:TextBox>
-                <ComboBox Width="{StaticResource GA.Size.FilterWidth}" Height="{StaticResource GA.Size.Control}" ItemsSource="{Binding CarrerasFiltro}" SelectedItem="{Binding CarreraFiltroProfesor}" DisplayMemberPath="Texto" Margin="{StaticResource GA.Gap.FilterItem}" />
+                <ComboBox Width="{StaticResource GA.Size.FilterWidth}" Height="{StaticResource GA.Size.Control}" ItemsSource="{Binding CarrerasFiltroProfesor}" SelectedItem="{Binding CarreraFiltroProfesor}" DisplayMemberPath="Texto" Margin="{StaticResource GA.Gap.FilterItem}" />
                 <ComboBox Width="{StaticResource GA.Size.FilterWidth}" Height="{StaticResource GA.Size.Control}" ItemsSource="{Binding CargosFiltro}" SelectedItem="{Binding CargoFiltro}" DisplayMemberPath="Texto" Margin="{StaticResource GA.Gap.FilterItem}" />
                 <CheckBox Content="Solo activas" IsChecked="{Binding SoloActivasProfesor}" VerticalAlignment="Center" Margin="{StaticResource GA.Gap.FilterItem}" />
                 <TextBlock Text="Desde" Style="{StaticResource GA.Text.Caption}" VerticalAlignment="Center" Margin="{StaticResource GA.Gap.Right8}" />

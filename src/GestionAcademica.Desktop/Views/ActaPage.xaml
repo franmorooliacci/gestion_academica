@@ -62,6 +62,8 @@
 
             <DataGridTextColumn Header="Alumno" Binding="{Binding PersonaNombre}" Width="*" ElementStyle="{StaticResource GA.Grid.Text}" />
 
+            <DataGridTextColumn Header="DNI" Binding="{Binding PersonaDni}" Width="110" ElementStyle="{StaticResource GA.Grid.Text}" />
+
             <DataGridTextColumn Header="Condición" Binding="{Binding CondicionTexto}" Width="110" ElementStyle="{StaticResource GA.Grid.Text}" />
 
             <DataGridTemplateColumn Header="Estado" Width="140">

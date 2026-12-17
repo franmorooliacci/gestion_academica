@@ -90,6 +90,8 @@
 
               <DataGridTextColumn Header="Docente" Binding="{Binding DocenteNombre}" Width="*" ElementStyle="{StaticResource GA.Grid.Text}" />
 
+              <DataGridTextColumn Header="DNI" Binding="{Binding PersonaDni}" Width="110" ElementStyle="{StaticResource GA.Grid.Text}" />
+
               <DataGridTextColumn Header="Materia" Binding="{Binding MateriaNombre}" Width="1.3*" ElementStyle="{StaticResource GA.Grid.Text}" />
 
               <DataGridTextColumn Header="Comisión" Binding="{Binding ComisionCodigo, TargetNullValue=—}" Width="90" ElementStyle="{StaticResource GA.Grid.Text}" />

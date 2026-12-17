@@ -22,6 +22,8 @@ public partial class AsignacionesDocentesViewModel : PageViewModelBase
     private List<MateriaDto> _materias = [];
     private List<PersonaDto> _docentes = [];
     private List<ComisionDto> _comisiones = [];
+    private List<CarreraDto> _carreras = [];
+    private bool _actualizandoFiltros;
 
     public AsignacionesDocentesViewModel(
         IAsignacionesDocentesApi api,
@@ -82,42 +84,49 @@ public partial class AsignacionesDocentesViewModel : PageViewModelBase
 
     partial void OnSearchTextChanged(string value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnMateriaFiltroChanged(OpcionSeleccion<MateriaDto?>? value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnDocenteFiltroChanged(OpcionSeleccion<PersonaDto?>? value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnCarreraFiltroChanged(OpcionSeleccion<CarreraDto?>? value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnFechaDesdeFiltroChanged(DateTime? value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnFechaHastaFiltroChanged(DateTime? value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnSoloActivasChanged(bool value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
@@ -225,6 +234,7 @@ public partial class AsignacionesDocentesViewModel : PageViewModelBase
 
         _materias = materias.ToList();
         MateriasPorId = _materias.ToDictionary(materia => materia.Id);
+        _carreras = carreras.ToList();
         _docentes = personas
             .Where(persona => persona.Activo &&
                               persona.Roles.Any(rol => rol.Nombre == AppRoles.Profesor))
@@ -255,7 +265,25 @@ public partial class AsignacionesDocentesViewModel : PageViewModelBase
 
     protected override void Rebuild()
     {
+        if (!_actualizandoFiltros)
+            ReconstruirOpcionesFiltro();
+
         var selectedId = SelectedAsignacion?.Id;
+        var visibles = AplicarFiltros().ToList();
+
+        Paginar(visibles, Asignaciones);
+
+        SelectedAsignacion = Asignaciones.FirstOrDefault(asignacion => asignacion.Id == selectedId);
+    }
+
+    private IEnumerable<AsignacionDocenteDto> AplicarFiltros(
+        bool materia = true,
+        bool docente = true,
+        bool carrera = true,
+        bool fechas = true,
+        bool soloActivas = true,
+        bool texto = true)
+    {
         var term = SearchText.Trim();
         var idMateria = MateriaFiltro?.Valor?.Id;
         var idPersona = DocenteFiltro?.Valor?.Id;
@@ -263,21 +291,83 @@ public partial class AsignacionesDocentesViewModel : PageViewModelBase
         var desde = FechaDesdeFiltro?.Date;
         var hasta = FechaHastaFiltro?.Date;
 
-        var visibles = _todas
-            .Where(asignacion =>
-                (!SoloActivas || asignacion.Activo) &&
-                (idMateria is null || asignacion.IdMateria == idMateria) &&
-                (idPersona is null || asignacion.IdPersona == idPersona) &&
-                PerteneceACarrera(asignacion.IdMateria, idCarrera) &&
-                (desde is null || asignacion.FechaDesde.ToDateTime(TimeOnly.MinValue) >= desde) &&
-                (hasta is null || asignacion.FechaDesde.ToDateTime(TimeOnly.MinValue) <= hasta) &&
-                (term.Length == 0 ||
-                 asignacion.DocenteNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                 asignacion.MateriaNombre.Contains(term, StringComparison.OrdinalIgnoreCase)))
-            .ToList();
+        var consulta = _todas.AsEnumerable();
+        if (soloActivas && SoloActivas)
+            consulta = consulta.Where(a => a.Activo);
+        if (materia && idMateria is not null)
+            consulta = consulta.Where(a => a.IdMateria == idMateria);
+        if (docente && idPersona is not null)
+            consulta = consulta.Where(a => a.IdPersona == idPersona);
+        if (carrera && idCarrera is not null)
+            consulta = consulta.Where(a => PerteneceACarrera(a.IdMateria, idCarrera));
+        if (fechas && desde is { } fechaDesde)
+            consulta = consulta.Where(a => a.FechaDesde.ToDateTime(TimeOnly.MinValue) >= fechaDesde);
+        if (fechas && hasta is { } fechaHasta)
+            consulta = consulta.Where(a => a.FechaDesde.ToDateTime(TimeOnly.MinValue) <= fechaHasta);
+        if (texto && term.Length > 0)
+        {
+            consulta = consulta.Where(a =>
+                a.DocenteNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                a.PersonaDni.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                a.MateriaNombre.Contains(term, StringComparison.OrdinalIgnoreCase));
+        }
 
-        Paginar(visibles, Asignaciones);
+        return consulta;
+    }
 
-        SelectedAsignacion = Asignaciones.FirstOrDefault(asignacion => asignacion.Id == selectedId);
+    private void ReconstruirOpcionesFiltro()
+    {
+        _actualizandoFiltros = true;
+        try
+        {
+            var idMateria = MateriaFiltro?.Valor?.Id;
+            var idDocente = DocenteFiltro?.Valor?.Id;
+            var idCarrera = CarreraFiltro?.Valor?.Id;
+
+            var materiasBase = AplicarFiltros(materia: false).Select(a => a.IdMateria).ToHashSet();
+            var materias = _materias
+                .Where(m => materiasBase.Contains(m.Id))
+                .OrderBy(m => m.Codigo).ThenBy(m => m.Nombre)
+                .ToList();
+            MateriasFiltro.Clear();
+            MateriasFiltro.Add(new OpcionSeleccion<MateriaDto?>(null, "Todas las materias"));
+            foreach (var materia in materias)
+                MateriasFiltro.Add(new OpcionSeleccion<MateriaDto?>(materia, $"{materia.Codigo} · {materia.Nombre}"));
+            MateriaFiltro = Seleccionar(MateriasFiltro, idMateria, o => o.Valor?.Id);
+
+            var docentesBase = AplicarFiltros(docente: false).Select(a => a.IdPersona).ToHashSet();
+            var docentes = _docentes.Where(d => docentesBase.Contains(d.Id)).ToList();
+            DocentesFiltro.Clear();
+            DocentesFiltro.Add(new OpcionSeleccion<PersonaDto?>(null, "Todos los docentes"));
+            foreach (var docente in docentes)
+                DocentesFiltro.Add(new OpcionSeleccion<PersonaDto?>(docente, docente.NombreCompleto));
+            DocenteFiltro = Seleccionar(DocentesFiltro, idDocente, o => o.Valor?.Id);
+
+            var carrerasBase = AplicarFiltros(carrera: false)
+                .Select(a => MateriasPorId.TryGetValue(a.IdMateria, out var m) ? m.IdCarrera : (int?)null)
+                .Where(id => id is not null)
+                .Select(id => id!.Value)
+                .ToHashSet();
+            var carreras = _carreras.Where(c => carrerasBase.Contains(c.Id)).OrderBy(c => c.Nombre).ToList();
+            CarrerasFiltro.Clear();
+            CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(null, "Todas las carreras"));
+            foreach (var carrera in carreras)
+                CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(carrera, carrera.Nombre));
+            CarreraFiltro = Seleccionar(CarrerasFiltro, idCarrera, o => o.Valor?.Id);
+        }
+        finally
+        {
+            _actualizandoFiltros = false;
+        }
+    }
+
+    private static OpcionSeleccion<T?> Seleccionar<T>(
+        IEnumerable<OpcionSeleccion<T?>> opciones, int? id, Func<OpcionSeleccion<T?>, int?> idDe)
+        where T : class
+    {
+        var lista = opciones.ToList();
+        return id is null
+            ? lista[0]
+            : lista.FirstOrDefault(o => idDe(o) == id) ?? lista[0];
     }
 }

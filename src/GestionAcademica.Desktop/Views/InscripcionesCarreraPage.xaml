@@ -86,6 +86,8 @@
 
               <DataGridTextColumn Header="Alumno" Binding="{Binding PersonaNombre}" Width="1.4*" ElementStyle="{StaticResource GA.Grid.Text}" />
 
+              <DataGridTextColumn Header="DNI" Binding="{Binding PersonaDni}" Width="110" ElementStyle="{StaticResource GA.Grid.Text}" />
+
               <DataGridTextColumn Header="Carrera" Binding="{Binding CarreraNombre}" Width="*" ElementStyle="{StaticResource GA.Grid.Text}" />
 
               <DataGridTextColumn Header="Inscripción" Binding="{Binding FechaInscripcion, StringFormat={}{0:dd/MM/yyyy}}" Width="120" ElementStyle="{StaticResource GA.Grid.Text}" />

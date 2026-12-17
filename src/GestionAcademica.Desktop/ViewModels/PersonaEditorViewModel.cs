@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using GestionAcademica.Desktop.ViewModels.Infrastructure;
 using GestionAcademica.Shared.Contracts.DTOs;
 using GestionAcademica.Shared.Contracts.Enums;
+using GestionAcademica.Shared.Contracts.Validation;
 
 namespace GestionAcademica.Desktop.ViewModels;
 
@@ -70,18 +71,18 @@ public partial class PersonaEditorViewModel : EditorViewModelBase
     public IReadOnlyList<Sexo> Sexos { get; } = Enum.GetValues<Sexo>();
 
     [ObservableProperty]
-    [Required(ErrorMessage = "El nombre es obligatorio.")]
-    [MaxLength(100, ErrorMessage = "El nombre no puede superar los 100 caracteres.")]
+    [Required(ErrorMessage = PersonaValidation.NombreRequerido)]
+    [MaxLength(PersonaValidation.NombreMaxLength, ErrorMessage = "El nombre no puede superar los 80 caracteres.")]
     private string _nombre = string.Empty;
 
     [ObservableProperty]
-    [Required(ErrorMessage = "El apellido es obligatorio.")]
-    [MaxLength(100, ErrorMessage = "El apellido no puede superar los 100 caracteres.")]
+    [Required(ErrorMessage = PersonaValidation.ApellidoRequerido)]
+    [MaxLength(PersonaValidation.ApellidoMaxLength, ErrorMessage = "El apellido no puede superar los 80 caracteres.")]
     private string _apellido = string.Empty;
 
     [ObservableProperty]
-    [Required(ErrorMessage = "El DNI es obligatorio.")]
-    [RegularExpression(@"^\d{7,8}$", ErrorMessage = "El DNI debe tener 7 u 8 dígitos.")]
+    [Required(ErrorMessage = PersonaValidation.DniRequerido)]
+    [RegularExpression(PersonaValidation.DniEntradaPattern, ErrorMessage = PersonaValidation.DniFormato)]
     private string _dni = string.Empty;
 
     [ObservableProperty]
@@ -92,21 +93,23 @@ public partial class PersonaEditorViewModel : EditorViewModelBase
     private DateTime? _fechaNacimiento;
 
     [ObservableProperty]
-    [MaxLength(30, ErrorMessage = "El teléfono no puede superar los 30 caracteres.")]
+    [Required(ErrorMessage = PersonaValidation.TelefonoRequerido)]
+    [RegularExpression(PersonaValidation.TelefonoPattern, ErrorMessage = PersonaValidation.TelefonoFormato)]
     private string? _telefono;
 
     [ObservableProperty]
-    [MaxLength(200, ErrorMessage = "El domicilio no puede superar los 200 caracteres.")]
+    [Required(ErrorMessage = PersonaValidation.DomicilioRequerido)]
+    [MaxLength(PersonaValidation.DomicilioMaxLength, ErrorMessage = "El domicilio no puede superar los 200 caracteres.")]
     private string? _domicilio;
 
     [ObservableProperty]
-    [Required(ErrorMessage = "El email es obligatorio.")]
-    [EmailAddress(ErrorMessage = "El email no tiene un formato válido.")]
+    [Required(ErrorMessage = PersonaValidation.EmailRequerido)]
+    [RegularExpression(PersonaValidation.EmailPattern, ErrorMessage = PersonaValidation.EmailFormato)]
     private string _email = string.Empty;
 
     [ObservableProperty]
     [Required(ErrorMessage = "El usuario es obligatorio.")]
-    [MaxLength(50, ErrorMessage = "El usuario no puede superar los 50 caracteres.")]
+    [MaxLength(PersonaValidation.UsernameMaxLength, ErrorMessage = "El usuario no puede superar los 60 caracteres.")]
     private string _username = string.Empty;
 
     [ObservableProperty]
@@ -134,6 +137,15 @@ public partial class PersonaEditorViewModel : EditorViewModelBase
 
     protected override string? ValidateAdicional()
     {
+        if (!PersonaValidation.EsDniValido(Dni))
+            return PersonaValidation.DniFormato;
+        if (!PersonaValidation.EsTelefonoValido(Telefono))
+            return PersonaValidation.TelefonoFormato;
+        if (!PersonaValidation.EsDomicilioValido(Domicilio))
+            return PersonaValidation.DomicilioRequerido;
+        if (FechaNacimiento is { } fecha && fecha.Date >= DateTime.Today)
+            return "La fecha de nacimiento debe ser anterior a hoy.";
+
         if (!EsAlta)
             return null;
 
@@ -146,7 +158,7 @@ public partial class PersonaEditorViewModel : EditorViewModelBase
     public CrearPersonaRequest ToCreateRequest() => new(
         Nombre.Trim(),
         Apellido.Trim(),
-        Dni.Trim(),
+        PersonaValidation.NormalizarDni(Dni),
         Sexo,
         DateOnly.FromDateTime(FechaNacimiento!.Value),
         NullIfEmpty(Telefono),
@@ -159,7 +171,7 @@ public partial class PersonaEditorViewModel : EditorViewModelBase
     public ActualizarPersonaRequest ToUpdateRequest() => new(
         Nombre.Trim(),
         Apellido.Trim(),
-        Dni.Trim(),
+        PersonaValidation.NormalizarDni(Dni),
         Sexo,
         DateOnly.FromDateTime(FechaNacimiento!.Value),
         NullIfEmpty(Telefono),

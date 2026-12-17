@@ -19,6 +19,8 @@ public partial class PersonasViewModel : PageViewModelBase
     private readonly IRolesApi _rolesApi;
     private readonly INavigationService _navigation;
     private readonly List<PersonaDto> _todas = [];
+    private List<RolDto> _roles = [];
+    private bool _actualizandoFiltros;
 
     private CancellationTokenSource? _searchCts;
 
@@ -70,12 +72,14 @@ public partial class PersonasViewModel : PageViewModelBase
 
     partial void OnSoloActivosChanged(bool value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnRolFiltroChanged(OpcionSeleccion<RolDto?>? value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
@@ -173,6 +177,7 @@ public partial class PersonasViewModel : PageViewModelBase
     private Task LoadRolesAsync(CancellationToken ct) => RunGuardedAsync(async token =>
     {
         var roles = await _rolesApi.GetAllAsync(token);
+        _roles = roles.ToList();
 
         RolesDisponibles.Clear();
         foreach (var rol in roles)
@@ -188,6 +193,9 @@ public partial class PersonasViewModel : PageViewModelBase
 
     protected override void Rebuild()
     {
+        if (!_actualizandoFiltros)
+            ReconstruirOpcionesFiltro();
+
         var selectedId = SelectedPersona?.Id;
         var idRol = RolFiltro?.Valor?.Id;
 
@@ -199,5 +207,32 @@ public partial class PersonasViewModel : PageViewModelBase
         Paginar(visibles, Personas);
 
         SelectedPersona = Personas.FirstOrDefault(persona => persona.Id == selectedId);
+    }
+
+    private void ReconstruirOpcionesFiltro()
+    {
+        _actualizandoFiltros = true;
+        try
+        {
+            var idRol = RolFiltro?.Valor?.Id;
+            var rolesBase = _todas
+                .Where(persona => SoloActivos is false || persona.Activo)
+                .SelectMany(persona => persona.Roles)
+                .Select(rol => rol.Id)
+                .ToHashSet();
+
+            RolesFiltro.Clear();
+            RolesFiltro.Add(new OpcionSeleccion<RolDto?>(null, "Todos los roles"));
+            foreach (var rol in _roles.Where(r => rolesBase.Contains(r.Id)).OrderBy(r => r.Nombre))
+                RolesFiltro.Add(new OpcionSeleccion<RolDto?>(rol, rol.Nombre));
+
+            RolFiltro = idRol is null
+                ? RolesFiltro[0]
+                : RolesFiltro.FirstOrDefault(o => o.Valor?.Id == idRol) ?? RolesFiltro[0];
+        }
+        finally
+        {
+            _actualizandoFiltros = false;
+        }
     }
 }

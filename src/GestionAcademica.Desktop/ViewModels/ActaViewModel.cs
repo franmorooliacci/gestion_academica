@@ -13,6 +13,8 @@ public sealed record ActaRow(InscripcionExamenDto Inscripcion)
 {
     public string PersonaNombre => Inscripcion.PersonaNombre;
 
+    public string PersonaDni => Inscripcion.PersonaDni;
+
     public EstadoInscripcionExamen Estado => Inscripcion.Estado;
 
     public string EstadoTexto => EnumTextos.EstadoInscripcionExamen(Estado);

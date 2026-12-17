@@ -38,6 +38,8 @@ public partial class ExamenesViewModel : PageViewModelBase
 
     private List<MateriaDto> _materias = [];
     private List<PeriodoDto> _periodos = [];
+    private List<CarreraDto> _carreras = [];
+    private bool _actualizandoFiltros;
 
     public ExamenesViewModel(
         IExamenesApi api,
@@ -95,36 +97,42 @@ public partial class ExamenesViewModel : PageViewModelBase
 
     partial void OnSearchTextChanged(string value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnMateriaFiltroChanged(OpcionSeleccion<MateriaDto?>? value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnPeriodoFiltroChanged(OpcionSeleccion<PeriodoDto?>? value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnCarreraFiltroChanged(OpcionSeleccion<CarreraDto?>? value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnFechaDesdeFiltroChanged(DateTime? value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnFechaHastaFiltroChanged(DateTime? value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
@@ -240,6 +248,7 @@ public partial class ExamenesViewModel : PageViewModelBase
 
         _materias = materias.ToList();
         _periodos = periodos.ToList();
+        _carreras = carreras.ToList();
         MateriasPorId = _materias.ToDictionary(materia => materia.Id);
 
         MateriasFiltro.Clear();
@@ -268,7 +277,26 @@ public partial class ExamenesViewModel : PageViewModelBase
 
     protected override void Rebuild()
     {
+        if (!_actualizandoFiltros)
+            ReconstruirOpcionesFiltro();
+
         var selectedId = SelectedExamen?.Id;
+        var visibles = AplicarFiltros()
+            .OrderByDescending(row => row.Fecha)
+            .ToList();
+
+        Paginar(visibles, Examenes);
+
+        SelectedExamen = Examenes.FirstOrDefault(examen => examen.Id == selectedId);
+    }
+
+    private IEnumerable<ExamenRow> AplicarFiltros(
+        bool materia = true,
+        bool periodo = true,
+        bool carrera = true,
+        bool fechas = true,
+        bool texto = true)
+    {
         var term = SearchText.Trim();
         var idMateria = MateriaFiltro?.Valor?.Id;
         var idPeriodo = PeriodoFiltro?.Valor?.Id;
@@ -276,20 +304,86 @@ public partial class ExamenesViewModel : PageViewModelBase
         var desde = FechaDesdeFiltro?.Date;
         var hasta = FechaHastaFiltro?.Date;
 
-        var visibles = _todas
-            .Where(row =>
-                (idMateria is null || row.Examen.IdMateria == idMateria) &&
-                (idPeriodo is null || row.Examen.IdPeriodo == idPeriodo) &&
-                PerteneceACarrera(row.Examen.IdMateria, idCarrera) &&
-                (desde is null || row.Fecha.Date >= desde) &&
-                (hasta is null || row.Fecha.Date <= hasta) &&
-                (term.Length == 0 ||
-                 row.MateriaNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                 (row.Aula?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)))
-            .ToList();
+        var consulta = _todas.AsEnumerable();
+        if (materia && idMateria is not null)
+            consulta = consulta.Where(row => row.Examen.IdMateria == idMateria);
+        if (periodo && idPeriodo is not null)
+            consulta = consulta.Where(row => row.Examen.IdPeriodo == idPeriodo);
+        if (carrera && idCarrera is not null)
+            consulta = consulta.Where(row => PerteneceACarrera(row.Examen.IdMateria, idCarrera));
+        if (fechas && desde is not null)
+            consulta = consulta.Where(row => row.Fecha.Date >= desde.Value);
+        if (fechas && hasta is not null)
+            consulta = consulta.Where(row => row.Fecha.Date <= hasta.Value);
+        if (texto && term.Length > 0)
+        {
+            consulta = consulta.Where(row =>
+                row.MateriaNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                (row.Aula?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
 
-        Paginar(visibles, Examenes);
+        return consulta;
+    }
 
-        SelectedExamen = Examenes.FirstOrDefault(examen => examen.Id == selectedId);
+    private void ReconstruirOpcionesFiltro()
+    {
+        _actualizandoFiltros = true;
+        try
+        {
+            var idMateria = MateriaFiltro?.Valor?.Id;
+            var idPeriodo = PeriodoFiltro?.Valor?.Id;
+            var idCarrera = CarreraFiltro?.Valor?.Id;
+
+            var materiasBase = AplicarFiltros(materia: false)
+                .Select(row => row.Examen.IdMateria).ToHashSet();
+            MateriasFiltro.Clear();
+            MateriasFiltro.Add(new OpcionSeleccion<MateriaDto?>(null, "Todas las materias"));
+            foreach (var materia in _materias.Where(m => materiasBase.Contains(m.Id))
+                         .OrderBy(m => m.Codigo).ThenBy(m => m.Nombre))
+            {
+                MateriasFiltro.Add(new OpcionSeleccion<MateriaDto?>(
+                    materia, $"{materia.Codigo} · {materia.Nombre}"));
+            }
+            MateriaFiltro = Seleccionar(MateriasFiltro, idMateria, o => o.Valor?.Id);
+
+            var periodosBase = AplicarFiltros(periodo: false)
+                .Select(row => row.Examen.IdPeriodo)
+                .Where(id => id is not null)
+                .Select(id => id!.Value)
+                .ToHashSet();
+            PeriodosFiltro.Clear();
+            PeriodosFiltro.Add(new OpcionSeleccion<PeriodoDto?>(null, "Todos los períodos"));
+            foreach (var periodo in _periodos.Where(p => periodosBase.Contains(p.Id)))
+            {
+                PeriodosFiltro.Add(new OpcionSeleccion<PeriodoDto?>(
+                    periodo, EnumTextos.Periodo(periodo.Anio, periodo.Tipo)));
+            }
+            PeriodoFiltro = Seleccionar(PeriodosFiltro, idPeriodo, o => o.Valor?.Id);
+
+            var carrerasBase = AplicarFiltros(carrera: false)
+                .Select(row => MateriasPorId.TryGetValue(row.Examen.IdMateria, out var m) ? m.IdCarrera : (int?)null)
+                .Where(id => id is not null)
+                .Select(id => id!.Value)
+                .ToHashSet();
+            CarrerasFiltro.Clear();
+            CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(null, "Todas las carreras"));
+            foreach (var carrera in _carreras.Where(c => carrerasBase.Contains(c.Id)).OrderBy(c => c.Nombre))
+                CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(carrera, carrera.Nombre));
+            CarreraFiltro = Seleccionar(CarrerasFiltro, idCarrera, o => o.Valor?.Id);
+        }
+        finally
+        {
+            _actualizandoFiltros = false;
+        }
+    }
+
+    private static OpcionSeleccion<T?> Seleccionar<T>(
+        IEnumerable<OpcionSeleccion<T?>> opciones, int? id, Func<OpcionSeleccion<T?>, int?> idDe)
+        where T : class
+    {
+        var lista = opciones.ToList();
+        return id is null
+            ? lista[0]
+            : lista.FirstOrDefault(o => idDe(o) == id) ?? lista[0];
     }
 }

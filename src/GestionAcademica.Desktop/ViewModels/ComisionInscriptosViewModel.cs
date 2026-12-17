@@ -13,6 +13,8 @@ public sealed record InscripcionComisionRow(InscripcionComisionDto Inscripcion)
 {
     public string PersonaNombre => Inscripcion.PersonaNombre;
 
+    public string PersonaDni => Inscripcion.PersonaDni;
+
     public string CarreraNombre => Inscripcion.CarreraNombre;
 
     public EstadoInscripcionComision Estado => Inscripcion.Estado;
@@ -41,6 +43,7 @@ public partial class ComisionInscriptosViewModel : PageViewModelBase
     private readonly List<InscripcionComisionRow> _todas = [];
 
     private int? _idComision;
+    private bool _actualizandoFiltros;
 
     public ComisionInscriptosViewModel(
         IInscripcionesComisionApi api,
@@ -58,7 +61,7 @@ public partial class ComisionInscriptosViewModel : PageViewModelBase
 
     public ObservableCollection<InscripcionComisionRow> Inscripciones { get; } = [];
 
-    public IReadOnlyList<OpcionSeleccion<EstadoInscripcionComision?>> EstadosFiltro { get; } =
+    public ObservableCollection<OpcionSeleccion<EstadoInscripcionComision?>> EstadosFiltro { get; } =
     [
         new(null, "Todos los estados"),
         new(EstadoInscripcionComision.Inscripto, "Inscripto"),
@@ -100,12 +103,14 @@ public partial class ComisionInscriptosViewModel : PageViewModelBase
 
     partial void OnSearchTextChanged(string value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnEstadoFiltroChanged(OpcionSeleccion<EstadoInscripcionComision?>? value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
@@ -181,6 +186,9 @@ public partial class ComisionInscriptosViewModel : PageViewModelBase
 
     protected override void Rebuild()
     {
+        if (!_actualizandoFiltros)
+            ReconstruirOpcionesFiltro();
+
         var term = SearchText.Trim();
         var estado = EstadoFiltro?.Valor;
 
@@ -189,9 +197,44 @@ public partial class ComisionInscriptosViewModel : PageViewModelBase
                 (estado is null || row.Estado == estado) &&
                 (term.Length == 0 ||
                  row.PersonaNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                 row.PersonaDni.Contains(term, StringComparison.OrdinalIgnoreCase) ||
                  row.CarreraNombre.Contains(term, StringComparison.OrdinalIgnoreCase)))
             .ToList();
 
         Paginar(visibles, Inscripciones);
+    }
+
+    private void ReconstruirOpcionesFiltro()
+    {
+        _actualizandoFiltros = true;
+        try
+        {
+            var estadoActual = EstadoFiltro?.Valor;
+            var term = SearchText.Trim();
+            var estadosBase = _todas
+                .Where(row => term.Length == 0 ||
+                              row.PersonaNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                              row.PersonaDni.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                              row.CarreraNombre.Contains(term, StringComparison.OrdinalIgnoreCase))
+                .Select(row => row.Estado)
+                .ToHashSet();
+
+            EstadosFiltro.Clear();
+            EstadosFiltro.Add(new OpcionSeleccion<EstadoInscripcionComision?>(null, "Todos los estados"));
+            foreach (var estado in Enum.GetValues<EstadoInscripcionComision>()
+                         .Where(e => e != EstadoInscripcionComision.Baja && estadosBase.Contains(e)))
+            {
+                EstadosFiltro.Add(new OpcionSeleccion<EstadoInscripcionComision?>(
+                    estado, EnumTextos.EstadoInscripcionComision(estado)));
+            }
+
+            EstadoFiltro = estadoActual is null
+                ? EstadosFiltro[0]
+                : EstadosFiltro.FirstOrDefault(o => o.Valor == estadoActual) ?? EstadosFiltro[0];
+        }
+        finally
+        {
+            _actualizandoFiltros = false;
+        }
     }
 }

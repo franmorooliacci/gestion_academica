@@ -41,6 +41,8 @@ public partial class ComisionesViewModel : PageViewModelBase
 
     private List<MateriaDto> _materias = [];
     private List<PeriodoDto> _periodos = [];
+    private List<CarreraDto> _carreras = [];
+    private bool _actualizandoFiltros;
 
     public ComisionesViewModel(
         IComisionesApi api,
@@ -95,30 +97,35 @@ public partial class ComisionesViewModel : PageViewModelBase
 
     partial void OnSearchTextChanged(string value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnMateriaFiltroChanged(OpcionSeleccion<MateriaDto?>? value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnPeriodoFiltroChanged(OpcionSeleccion<PeriodoDto?>? value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnCarreraFiltroChanged(OpcionSeleccion<CarreraDto?>? value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnSoloActivasChanged(bool value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
@@ -242,6 +249,7 @@ public partial class ComisionesViewModel : PageViewModelBase
 
         _materias = materias.ToList();
         _periodos = periodos.ToList();
+        _carreras = carreras.ToList();
         MateriasPorId = _materias.ToDictionary(materia => materia.Id);
 
         MateriasFiltro.Clear();
@@ -270,25 +278,104 @@ public partial class ComisionesViewModel : PageViewModelBase
 
     protected override void Rebuild()
     {
+        if (!_actualizandoFiltros)
+            ReconstruirOpcionesFiltro();
+
         var selectedId = SelectedComision?.Id;
+        var visibles = AplicarFiltros().ToList();
+
+        Paginar(visibles, Comisiones);
+
+        SelectedComision = Comisiones.FirstOrDefault(comision => comision.Id == selectedId);
+    }
+
+    private IEnumerable<ComisionRow> AplicarFiltros(
+        bool materia = true,
+        bool periodo = true,
+        bool carrera = true,
+        bool soloActivas = true,
+        bool texto = true)
+    {
         var term = SearchText.Trim();
         var idMateria = MateriaFiltro?.Valor?.Id;
         var idPeriodo = PeriodoFiltro?.Valor?.Id;
         var idCarrera = CarreraFiltro?.Valor?.Id;
 
-        var visibles = _todas
-            .Where(row =>
-                (!SoloActivas || row.Activo) &&
-                (idMateria is null || row.Comision.IdMateria == idMateria) &&
-                (idPeriodo is null || row.Comision.IdPeriodo == idPeriodo) &&
-                PerteneceACarrera(row.Comision.IdMateria, idCarrera) &&
-                (term.Length == 0 ||
-                 row.Codigo.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                 row.MateriaNombre.Contains(term, StringComparison.OrdinalIgnoreCase)))
-            .ToList();
+        var consulta = _todas.AsEnumerable();
+        if (soloActivas && SoloActivas)
+            consulta = consulta.Where(row => row.Activo);
+        if (materia && idMateria is not null)
+            consulta = consulta.Where(row => row.Comision.IdMateria == idMateria);
+        if (periodo && idPeriodo is not null)
+            consulta = consulta.Where(row => row.Comision.IdPeriodo == idPeriodo);
+        if (carrera && idCarrera is not null)
+            consulta = consulta.Where(row => PerteneceACarrera(row.Comision.IdMateria, idCarrera));
+        if (texto && term.Length > 0)
+        {
+            consulta = consulta.Where(row =>
+                row.Codigo.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                row.MateriaNombre.Contains(term, StringComparison.OrdinalIgnoreCase));
+        }
 
-        Paginar(visibles, Comisiones);
+        return consulta;
+    }
 
-        SelectedComision = Comisiones.FirstOrDefault(comision => comision.Id == selectedId);
+    private void ReconstruirOpcionesFiltro()
+    {
+        _actualizandoFiltros = true;
+        try
+        {
+            var idMateria = MateriaFiltro?.Valor?.Id;
+            var idPeriodo = PeriodoFiltro?.Valor?.Id;
+            var idCarrera = CarreraFiltro?.Valor?.Id;
+
+            var materiasBase = AplicarFiltros(materia: false)
+                .Select(row => row.Comision.IdMateria).ToHashSet();
+            MateriasFiltro.Clear();
+            MateriasFiltro.Add(new OpcionSeleccion<MateriaDto?>(null, "Todas las materias"));
+            foreach (var materia in _materias.Where(m => materiasBase.Contains(m.Id))
+                         .OrderBy(m => m.Codigo).ThenBy(m => m.Nombre))
+            {
+                MateriasFiltro.Add(new OpcionSeleccion<MateriaDto?>(
+                    materia, $"{materia.Codigo} · {materia.Nombre}"));
+            }
+            MateriaFiltro = Seleccionar(MateriasFiltro, idMateria, o => o.Valor?.Id);
+
+            var periodosBase = AplicarFiltros(periodo: false)
+                .Select(row => row.Comision.IdPeriodo).ToHashSet();
+            PeriodosFiltro.Clear();
+            PeriodosFiltro.Add(new OpcionSeleccion<PeriodoDto?>(null, "Todos los períodos"));
+            foreach (var periodo in _periodos.Where(p => periodosBase.Contains(p.Id)))
+            {
+                PeriodosFiltro.Add(new OpcionSeleccion<PeriodoDto?>(
+                    periodo, EnumTextos.Periodo(periodo.Anio, periodo.Tipo)));
+            }
+            PeriodoFiltro = Seleccionar(PeriodosFiltro, idPeriodo, o => o.Valor?.Id);
+
+            var carrerasBase = AplicarFiltros(carrera: false)
+                .Select(row => MateriasPorId.TryGetValue(row.Comision.IdMateria, out var m) ? m.IdCarrera : (int?)null)
+                .Where(id => id is not null)
+                .Select(id => id!.Value)
+                .ToHashSet();
+            CarrerasFiltro.Clear();
+            CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(null, "Todas las carreras"));
+            foreach (var carrera in _carreras.Where(c => carrerasBase.Contains(c.Id)).OrderBy(c => c.Nombre))
+                CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(carrera, carrera.Nombre));
+            CarreraFiltro = Seleccionar(CarrerasFiltro, idCarrera, o => o.Valor?.Id);
+        }
+        finally
+        {
+            _actualizandoFiltros = false;
+        }
+    }
+
+    private static OpcionSeleccion<T?> Seleccionar<T>(
+        IEnumerable<OpcionSeleccion<T?>> opciones, int? id, Func<OpcionSeleccion<T?>, int?> idDe)
+        where T : class
+    {
+        var lista = opciones.ToList();
+        return id is null
+            ? lista[0]
+            : lista.FirstOrDefault(o => idDe(o) == id) ?? lista[0];
     }
 }

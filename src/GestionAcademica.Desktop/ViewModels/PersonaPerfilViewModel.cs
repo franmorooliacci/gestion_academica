@@ -28,6 +28,7 @@ public partial class PersonaPerfilViewModel : PageViewModelBase
 
     private List<RolDto> _roles = [];
     private int? _idPersona;
+    private bool _actualizandoFiltros;
 
     public PersonaPerfilViewModel(
         IPersonasApi api,
@@ -40,10 +41,9 @@ public partial class PersonaPerfilViewModel : PageViewModelBase
         _confirmation = confirmation;
         _navigation = navigation;
 
-        CargosFiltro = new[] { new OpcionSeleccion<CargoDocente?>(null, "Todos los cargos") }
-            .Concat(Enum.GetValues<CargoDocente>()
-                .Select(cargo => new OpcionSeleccion<CargoDocente?>(cargo, EnumTextos.CargoDocente(cargo))))
-            .ToList();
+        CargosFiltro.Add(new OpcionSeleccion<CargoDocente?>(null, "Todos los cargos"));
+        foreach (var cargo in Enum.GetValues<CargoDocente>())
+            CargosFiltro.Add(new OpcionSeleccion<CargoDocente?>(cargo, EnumTextos.CargoDocente(cargo)));
 
         PaginadorInscripciones = new PaginadorViewModel(RebuildAlumno, pageSize: 10);
         PaginadorCursadas = new PaginadorViewModel(RebuildAlumno, pageSize: 10);
@@ -67,9 +67,11 @@ public partial class PersonaPerfilViewModel : PageViewModelBase
 
     public ObservableCollection<AsignacionDocenteDto> Asignaciones { get; } = [];
 
-    public ObservableCollection<OpcionSeleccion<int?>> CarrerasFiltro { get; } = [];
+    public ObservableCollection<OpcionSeleccion<int?>> CarrerasFiltroAlumno { get; } = [];
 
-    public IReadOnlyList<OpcionSeleccion<EstadoInscripcionCarrera?>> EstadosInscripcionFiltro { get; } =
+    public ObservableCollection<OpcionSeleccion<int?>> CarrerasFiltroProfesor { get; } = [];
+
+    public ObservableCollection<OpcionSeleccion<EstadoInscripcionCarrera?>> EstadosInscripcionFiltro { get; } =
     [
         new(null, "Todos los estados"),
         new(EstadoInscripcionCarrera.Activa, "Activa"),
@@ -77,7 +79,7 @@ public partial class PersonaPerfilViewModel : PageViewModelBase
         new(EstadoInscripcionCarrera.Graduado, "Graduado"),
     ];
 
-    public IReadOnlyList<OpcionSeleccion<CargoDocente?>> CargosFiltro { get; }
+    public ObservableCollection<OpcionSeleccion<CargoDocente?>> CargosFiltro { get; } = [];
 
     // ---------------- Datos personales ----------------
 
@@ -169,23 +171,23 @@ public partial class PersonaPerfilViewModel : PageViewModelBase
         PuedeDarDeBaja = value is not null;
     }
 
-    partial void OnSearchAlumnoChanged(string value) => FiltrarAlumno();
+    partial void OnSearchAlumnoChanged(string value) { if (!_actualizandoFiltros) FiltrarAlumno(); }
 
-    partial void OnCarreraFiltroAlumnoChanged(OpcionSeleccion<int?>? value) => FiltrarAlumno();
+    partial void OnCarreraFiltroAlumnoChanged(OpcionSeleccion<int?>? value) { if (!_actualizandoFiltros) FiltrarAlumno(); }
 
-    partial void OnEstadoInscripcionFiltroChanged(OpcionSeleccion<EstadoInscripcionCarrera?>? value) => FiltrarAlumno();
+    partial void OnEstadoInscripcionFiltroChanged(OpcionSeleccion<EstadoInscripcionCarrera?>? value) { if (!_actualizandoFiltros) FiltrarAlumno(); }
 
-    partial void OnSearchProfesorChanged(string value) => FiltrarProfesor();
+    partial void OnSearchProfesorChanged(string value) { if (!_actualizandoFiltros) FiltrarProfesor(); }
 
-    partial void OnCarreraFiltroProfesorChanged(OpcionSeleccion<int?>? value) => FiltrarProfesor();
+    partial void OnCarreraFiltroProfesorChanged(OpcionSeleccion<int?>? value) { if (!_actualizandoFiltros) FiltrarProfesor(); }
 
-    partial void OnCargoFiltroChanged(OpcionSeleccion<CargoDocente?>? value) => FiltrarProfesor();
+    partial void OnCargoFiltroChanged(OpcionSeleccion<CargoDocente?>? value) { if (!_actualizandoFiltros) FiltrarProfesor(); }
 
-    partial void OnSoloActivasProfesorChanged(bool value) => FiltrarProfesor();
+    partial void OnSoloActivasProfesorChanged(bool value) { if (!_actualizandoFiltros) FiltrarProfesor(); }
 
-    partial void OnFechaDesdeFiltroChanged(DateTime? value) => FiltrarProfesor();
+    partial void OnFechaDesdeFiltroChanged(DateTime? value) { if (!_actualizandoFiltros) FiltrarProfesor(); }
 
-    partial void OnFechaHastaFiltroChanged(DateTime? value) => FiltrarProfesor();
+    partial void OnFechaHastaFiltroChanged(DateTime? value) { if (!_actualizandoFiltros) FiltrarProfesor(); }
 
     private void FiltrarAlumno()
     {
@@ -297,8 +299,6 @@ public partial class PersonaPerfilViewModel : PageViewModelBase
             _todasAsignaciones.Clear();
             _todasAsignaciones.AddRange(perfil.AsignacionesDocentes);
 
-            BuildCarrerasFiltro(perfil);
-
             // Selecciona la primera pestaña realmente visible: si la persona es solo
             // docente, la pestaña de alumno está colapsada y no debe quedar seleccionada.
             SelectedTab = EsAlumno ? 0 : EsProfesor ? 1 : 0;
@@ -312,36 +312,117 @@ public partial class PersonaPerfilViewModel : PageViewModelBase
         Rebuild();
     }
 
-    private void BuildCarrerasFiltro(PersonaPerfilDto perfil)
-    {
-        var carreras = new Dictionary<int, string>();
-
-        foreach (var inscripcion in perfil.InscripcionesCarrera)
-            carreras.TryAdd(inscripcion.IdCarrera, inscripcion.CarreraNombre);
-
-        foreach (var asignacion in perfil.AsignacionesDocentes)
-        {
-            if (asignacion.IdCarrera != 0)
-                carreras.TryAdd(asignacion.IdCarrera, asignacion.CarreraNombre);
-        }
-
-        CarrerasFiltro.Clear();
-        CarrerasFiltro.Add(new OpcionSeleccion<int?>(null, "Todas las carreras"));
-        foreach (var carrera in carreras.OrderBy(par => par.Value))
-            CarrerasFiltro.Add(new OpcionSeleccion<int?>(carrera.Key, carrera.Value));
-
-        CarreraFiltroAlumno = CarrerasFiltro[0];
-        CarreraFiltroProfesor = CarrerasFiltro[0];
-    }
-
     protected override void Rebuild()
     {
         RebuildAlumno();
         RebuildProfesor();
     }
 
+    private void ReconstruirFiltrosAlumno()
+    {
+        _actualizandoFiltros = true;
+        try
+        {
+            var term = SearchAlumno.Trim();
+            var idCarrera = CarreraFiltroAlumno?.Valor;
+            var estadoActual = EstadoInscripcionFiltro?.Valor;
+
+            var baseInscripciones = _todasInscripciones
+                .Where(inscripcion => term.Length == 0 ||
+                                      inscripcion.CarreraNombre.Contains(term, StringComparison.OrdinalIgnoreCase));
+
+            var carreras = baseInscripciones
+                .Where(inscripcion => estadoActual is null || inscripcion.Estado == estadoActual)
+                .GroupBy(inscripcion => inscripcion.IdCarrera)
+                .ToDictionary(g => g.Key, g => g.First().CarreraNombre);
+            CarrerasFiltroAlumno.Clear();
+            CarrerasFiltroAlumno.Add(new OpcionSeleccion<int?>(null, "Todas las carreras"));
+            foreach (var carrera in carreras.OrderBy(par => par.Value))
+                CarrerasFiltroAlumno.Add(new OpcionSeleccion<int?>(carrera.Key, carrera.Value));
+            CarreraFiltroAlumno = idCarrera is null
+                ? CarrerasFiltroAlumno[0]
+                : CarrerasFiltroAlumno.FirstOrDefault(o => o.Valor == idCarrera) ?? CarrerasFiltroAlumno[0];
+
+            var carreraElegida = CarreraFiltroAlumno.Valor;
+            var estadosBase = baseInscripciones
+                .Where(inscripcion => carreraElegida is null || inscripcion.IdCarrera == carreraElegida)
+                .Select(inscripcion => inscripcion.Estado)
+                .ToHashSet();
+            EstadosInscripcionFiltro.Clear();
+            EstadosInscripcionFiltro.Add(new OpcionSeleccion<EstadoInscripcionCarrera?>(null, "Todos los estados"));
+            foreach (var estado in Enum.GetValues<EstadoInscripcionCarrera>().Where(estadosBase.Contains))
+            {
+                EstadosInscripcionFiltro.Add(new OpcionSeleccion<EstadoInscripcionCarrera?>(
+                    estado, EnumTextos.EstadoInscripcionCarrera(estado)));
+            }
+            EstadoInscripcionFiltro = estadoActual is null
+                ? EstadosInscripcionFiltro[0]
+                : EstadosInscripcionFiltro.FirstOrDefault(o => o.Valor == estadoActual)
+                  ?? EstadosInscripcionFiltro[0];
+        }
+        finally
+        {
+            _actualizandoFiltros = false;
+        }
+    }
+
+    private void ReconstruirFiltrosProfesor()
+    {
+        _actualizandoFiltros = true;
+        try
+        {
+            var term = SearchProfesor.Trim();
+            var idCarrera = CarreraFiltroProfesor?.Valor;
+            var cargoActual = CargoFiltro?.Valor;
+            var desde = FechaDesdeFiltro?.Date;
+            var hasta = FechaHastaFiltro?.Date;
+
+            var baseAsignaciones = _todasAsignaciones
+                .Where(asignacion => !SoloActivasProfesor || asignacion.Activo)
+                .Where(asignacion => desde is null || asignacion.FechaDesde.ToDateTime(TimeOnly.MinValue) >= desde.Value)
+                .Where(asignacion => hasta is null || asignacion.FechaDesde.ToDateTime(TimeOnly.MinValue) <= hasta.Value)
+                .Where(asignacion => term.Length == 0 ||
+                                     asignacion.MateriaNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                                     (asignacion.ComisionCodigo?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                                     asignacion.CarreraNombre.Contains(term, StringComparison.OrdinalIgnoreCase));
+
+            var carreras = baseAsignaciones
+                .Where(asignacion => cargoActual is null || asignacion.Cargo == cargoActual)
+                .Where(asignacion => asignacion.IdCarrera != 0)
+                .GroupBy(asignacion => asignacion.IdCarrera)
+                .ToDictionary(g => g.Key, g => g.First().CarreraNombre);
+            CarrerasFiltroProfesor.Clear();
+            CarrerasFiltroProfesor.Add(new OpcionSeleccion<int?>(null, "Todas las carreras"));
+            foreach (var carrera in carreras.OrderBy(par => par.Value))
+                CarrerasFiltroProfesor.Add(new OpcionSeleccion<int?>(carrera.Key, carrera.Value));
+            CarreraFiltroProfesor = idCarrera is null
+                ? CarrerasFiltroProfesor[0]
+                : CarrerasFiltroProfesor.FirstOrDefault(o => o.Valor == idCarrera) ?? CarrerasFiltroProfesor[0];
+
+            var carreraElegida = CarreraFiltroProfesor.Valor;
+            var cargosBase = baseAsignaciones
+                .Where(asignacion => carreraElegida is null || asignacion.IdCarrera == carreraElegida)
+                .Select(asignacion => asignacion.Cargo)
+                .ToHashSet();
+            CargosFiltro.Clear();
+            CargosFiltro.Add(new OpcionSeleccion<CargoDocente?>(null, "Todos los cargos"));
+            foreach (var cargo in Enum.GetValues<CargoDocente>().Where(cargosBase.Contains))
+                CargosFiltro.Add(new OpcionSeleccion<CargoDocente?>(cargo, EnumTextos.CargoDocente(cargo)));
+            CargoFiltro = cargoActual is null
+                ? CargosFiltro[0]
+                : CargosFiltro.FirstOrDefault(o => o.Valor == cargoActual) ?? CargosFiltro[0];
+        }
+        finally
+        {
+            _actualizandoFiltros = false;
+        }
+    }
+
     private void RebuildAlumno()
     {
+        if (!_actualizandoFiltros)
+            ReconstruirFiltrosAlumno();
+
         var term = SearchAlumno.Trim();
         var idCarrera = CarreraFiltroAlumno?.Valor;
         var estado = EstadoInscripcionFiltro?.Valor;
@@ -378,6 +459,9 @@ public partial class PersonaPerfilViewModel : PageViewModelBase
 
     private void RebuildProfesor()
     {
+        if (!_actualizandoFiltros)
+            ReconstruirFiltrosProfesor();
+
         var term = SearchProfesor.Trim();
         var idCarrera = CarreraFiltroProfesor?.Valor;
         var cargo = CargoFiltro?.Valor;
@@ -389,8 +473,8 @@ public partial class PersonaPerfilViewModel : PageViewModelBase
                 (!SoloActivasProfesor || asignacion.Activo) &&
                 (idCarrera is null || asignacion.IdCarrera == idCarrera) &&
                 (cargo is null || asignacion.Cargo == cargo) &&
-                (desde is null || asignacion.FechaDesde.ToDateTime(TimeOnly.MinValue) >= desde) &&
-                (hasta is null || asignacion.FechaDesde.ToDateTime(TimeOnly.MinValue) <= hasta) &&
+                (desde is null || asignacion.FechaDesde.ToDateTime(TimeOnly.MinValue) >= desde.Value) &&
+                (hasta is null || asignacion.FechaDesde.ToDateTime(TimeOnly.MinValue) <= hasta.Value) &&
                 (term.Length == 0 ||
                  asignacion.MateriaNombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
                  (asignacion.ComisionCodigo?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||

@@ -36,6 +36,7 @@ public partial class MateriasViewModel : PageViewModelBase
 
     private List<CarreraDto> _carreras = [];
     private List<MateriaDto> _materias = [];
+    private bool _actualizandoFiltros;
 
     public MateriasViewModel(
         IMateriasApi api,
@@ -74,18 +75,21 @@ public partial class MateriasViewModel : PageViewModelBase
 
     partial void OnSearchTextChanged(string value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnCarreraFiltroChanged(OpcionSeleccion<CarreraDto?>? value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
 
     partial void OnSoloActivasChanged(bool value)
     {
+        if (_actualizandoFiltros) return;
         ResetPage();
         Rebuild();
     }
@@ -279,21 +283,61 @@ public partial class MateriasViewModel : PageViewModelBase
 
     protected override void Rebuild()
     {
-        var selectedId = SelectedMateria?.Id;
-        var term = SearchText.Trim();
-        var idCarrera = CarreraFiltro?.Valor?.Id;
+        if (!_actualizandoFiltros)
+            ReconstruirOpcionesFiltro();
 
-        var visibles = _todas
-            .Where(row =>
-                (!SoloActivas || row.Activa) &&
-                (idCarrera is null || row.Materia.IdCarrera == idCarrera) &&
-                (term.Length == 0 ||
-                 row.Nombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                 row.Codigo.Contains(term, StringComparison.OrdinalIgnoreCase)))
-            .ToList();
+        var selectedId = SelectedMateria?.Id;
+        var visibles = AplicarFiltros().ToList();
 
         Paginar(visibles, Materias);
 
         SelectedMateria = Materias.FirstOrDefault(materia => materia.Id == selectedId);
+    }
+
+    private IEnumerable<MateriaRow> AplicarFiltros(
+        bool carrera = true,
+        bool soloActivas = true,
+        bool texto = true)
+    {
+        var term = SearchText.Trim();
+        var idCarrera = CarreraFiltro?.Valor?.Id;
+
+        var consulta = _todas.AsEnumerable();
+        if (soloActivas && SoloActivas)
+            consulta = consulta.Where(row => row.Activa);
+        if (carrera && idCarrera is not null)
+            consulta = consulta.Where(row => row.Materia.IdCarrera == idCarrera);
+        if (texto && term.Length > 0)
+        {
+            consulta = consulta.Where(row =>
+                row.Nombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                row.Codigo.Contains(term, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return consulta;
+    }
+
+    private void ReconstruirOpcionesFiltro()
+    {
+        _actualizandoFiltros = true;
+        try
+        {
+            var idCarrera = CarreraFiltro?.Valor?.Id;
+            var carrerasBase = AplicarFiltros(carrera: false)
+                .Select(row => row.Materia.IdCarrera).ToHashSet();
+
+            CarrerasFiltro.Clear();
+            CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(null, "Todas las carreras"));
+            foreach (var carrera in _carreras.Where(c => carrerasBase.Contains(c.Id)).OrderBy(c => c.Nombre))
+                CarrerasFiltro.Add(new OpcionSeleccion<CarreraDto?>(carrera, carrera.Nombre));
+
+            CarreraFiltro = idCarrera is null
+                ? CarrerasFiltro[0]
+                : CarrerasFiltro.FirstOrDefault(o => o.Valor?.Id == idCarrera) ?? CarrerasFiltro[0];
+        }
+        finally
+        {
+            _actualizandoFiltros = false;
+        }
     }
 }

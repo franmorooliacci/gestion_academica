@@ -83,9 +83,7 @@
 
               <DataGridTextColumn Header="DNI" Binding="{Binding Dni}" Width="110" ElementStyle="{StaticResource GA.Grid.Text}" />
 
-              <DataGridTextColumn Header="Apellido" Binding="{Binding Apellido}" Width="*" ElementStyle="{StaticResource GA.Grid.Text}" />
-
-              <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="*" ElementStyle="{StaticResource GA.Grid.Text}" />
+              <DataGridTextColumn Header="Persona" Binding="{Binding NombreCompleto}" Width="1.5*" ElementStyle="{StaticResource GA.Grid.Text}" />
 
               <DataGridTextColumn Header="Email" Binding="{Binding Email}" Width="1.4*" ElementStyle="{StaticResource GA.Grid.Text}" />
 
